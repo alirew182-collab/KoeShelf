@@ -29,6 +29,24 @@ void main() {
     online: () async => true,
   );
 
+  test('стирание: начатая загрузка прекращается и ничего не записывает', () async {
+    final slow = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => slow.close(force: true));
+    slow.listen((r) async {
+      r.response.contentLength = 1000000;
+      r.response.add(List.filled(1000, 1));
+      await r.response.flush();
+    });
+    final m = manager();
+    addTearDown(m.dispose);
+    await m.enqueue('http://127.0.0.1:${slow.port}/a.mp4', title: 'Тест');
+    await db.select(db.downloadJobs).watchSingle().firstWhere((j) => j.state == 'running');
+    await m.stopAll();
+    expect(await db.select(db.downloadJobs).get(), isEmpty);
+    expect(await db.select(db.localMedia).get(), isEmpty);
+    expect(await db.select(db.notifications).get(), isEmpty);
+  });
+
   setUp(() async {
     db = memoryDb();
     dir = await Directory.systemTemp.createTemp('koeshelf_test');

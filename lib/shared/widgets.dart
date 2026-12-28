@@ -325,6 +325,8 @@ class EmptyState extends StatelessWidget {
     this.text,
     this.action,
     this.onAction,
+    this.second,
+    this.onSecond,
     this.compact = false,
   });
 
@@ -332,8 +334,8 @@ class EmptyState extends StatelessWidget {
   final bool compact;
   final IconData icon;
   final String title;
-  final String? text, action;
-  final VoidCallback? onAction;
+  final String? text, action, second;
+  final VoidCallback? onAction, onSecond;
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
@@ -362,6 +364,7 @@ class EmptyState extends StatelessWidget {
                 SizedBox(height: compact ? 12 : 20),
                 FilledButton(onPressed: onAction, child: Text(action!)),
               ],
+              if (second != null) TextButton(onPressed: onSecond, child: Text(second!)),
             ],
           ),
         ),

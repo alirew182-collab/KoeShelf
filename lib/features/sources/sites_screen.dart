@@ -69,6 +69,7 @@ class _SitesScreenState extends ConsumerState<SitesScreen> {
             icon: const Icon(Icons.add_rounded),
             label: Text(tr('Добавить сайт')),
           ),
+          Text(tr('Искать через:')),
           for (final e in searchEngines.entries)
             ChoiceChip(
               label: Text(e.value.$1),

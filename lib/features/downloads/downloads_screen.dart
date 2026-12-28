@@ -274,11 +274,20 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
           IconButton(
             tooltip: c.localDir == null ? tr('Отменить загрузку') : tr('Удалить с устройства'),
             icon: Icon(c.localDir == null ? Icons.close_rounded : Icons.delete_outline_rounded),
-            onPressed: () => c.localDir == null ? repo.cancel(c.id) : repo.removeLocal(c),
+            onPressed: () async {
+              if (c.localDir == null) return repo.cancel(c.id);
+              final ok = await confirm(
+                context,
+                tr('Удалить главу с устройства?'),
+                tr('Место чтения останется. Главу можно скачать снова.'),
+                action: tr('Удалить'),
+              );
+              if (ok) await repo.removeLocal(c);
+            },
           ),
         ],
       ),
-      onTap: () => context.push('/chapter/${c.id}'),
+      onTap: () => context.push('/chapter/${Uri.encodeComponent(c.id)}'),
     );
   }
 

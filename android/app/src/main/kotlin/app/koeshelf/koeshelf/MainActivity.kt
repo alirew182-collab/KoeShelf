@@ -6,11 +6,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.view.WindowManager
 import com.googlecode.tesseract.android.TessBaseAPI
 import com.ryanheise.audioservice.AudioServiceActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -45,7 +47,10 @@ class MainActivity : AudioServiceActivity() {
     }
 
     /** Приглашение koeshelf://join#… из мессенджера или с QR-кода. */
-    private fun linkOf(i: Intent?): String? = i?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString
+    private fun linkOf(i: Intent?): String? = i?.takeIf {
+        // Из списка недавних приходит прежнее намерение: приглашение уже показывали.
+        it.action == Intent.ACTION_VIEW && it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+    }?.dataString
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -61,6 +66,17 @@ class MainActivity : AudioServiceActivity() {
             "share" -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, call.arguments as String)
                 startActivity(Intent.createChooser(send, null))
+                result.success(null)
+            }
+            "private" -> {
+                val on = call.arguments == true
+                if (Build.VERSION.SDK_INT >= 33) {
+                    setRecentsScreenshotEnabled(!on)
+                } else if (on) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
                 result.success(null)
             }
             "free" -> result.success(filesDir.usableSpace)

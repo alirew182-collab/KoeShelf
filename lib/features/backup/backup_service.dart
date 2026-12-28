@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:drift/drift.dart';
 
+import '../../core/network/safe_image.dart' show withoutSecrets;
 import '../../core/app_dir.dart';
 import '../../core/database/database.dart';
 import '../../core/errors.dart';
@@ -53,6 +54,8 @@ class BackupService {
     // Без истории или с ней — решает хозяин этого устройства.
     'save_history',
     'safe_search',
+    'anime_mild',
+    'excluded_genres',
   };
 
   /// Таблицы, которых в копии нет намеренно: их данные приложение получит заново
@@ -269,7 +272,14 @@ class BackupService {
       ],
       'tables': {
         for (final t in _plain.entries)
-          t.key: [for (final r in await _db.customSelect('SELECT * FROM ${t.key}').get()) r.data],
+          t.key: [
+            for (final r in await _db.customSelect('SELECT * FROM ${t.key}').get())
+              // Ключ входа из адреса страницы в файл копии не попадает.
+              if (r.data case {'kind': 'web', 'target': final String url})
+                {...r.data, 'target': withoutSecrets(url)}
+              else
+                r.data,
+          ],
       },
       'settings': {
         for (final s in await _db.select(_db.settingsTable).get())
@@ -740,7 +750,9 @@ class BackupService {
         // Чужая копия не должна подсунуть сетевую папку или файл с диска вместо страницы.
         final target = '${data[name == 'bookmarks' ? 'target' : 'url'] ?? ''}';
         if (name == 'web_places' && !_page(target) ||
-            name == 'bookmarks' && !_page(target) && !RegExp(r'^/read/[\w%.:-]+').hasMatch(target)) {
+            name == 'bookmarks' &&
+                !_page(target) &&
+                !RegExp(r"^/(read|chapter)/[\w%.:~!*'()-]+(\?p=\d+)?$").hasMatch(target)) {
           continue;
         }
         // Номера своих файлов на другом устройстве другие: чужой номер открыл бы не ту книгу.

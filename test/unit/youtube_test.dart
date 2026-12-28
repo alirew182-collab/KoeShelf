@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koeshelf/app/settings.dart';
@@ -159,6 +162,42 @@ void main() {
     expect(list.where((e) => e.dedupeKey == 'video:v2'), hasLength(1));
     expect(list.firstWhere((e) => e.dedupeKey == 'video:v2').body, contains('Главы 26–30'));
     expect(await db.select(db.videos).get(), hasLength(2));
+  });
+
+  test('повторно прочитанная лента не делает старые видео новыми', () async {
+    videos = [for (var i = 0; i < 5; i++) ('old$i', 'Тест: Башня $i | ${i + 1} глава | Озвучка манги')];
+    await channels.add(channel);
+    await db.update(db.channels).write(const ChannelsCompanion(notify: Value(true)));
+    TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('dev.fluttercommunity.plus/connectivity'),
+      (_) async => ['wifi'],
+    );
+    videos.add(('new1', 'Тест: Башня 9 | 9 глава | Озвучка манги'));
+    await channels.refreshAll(force: true, lookups: 0);
+    expect([for (final n in await db.select(db.notifications).get()) n.dedupeKey], ['video:new1']);
+  });
+
+  test('ручной выбор во время узнавания остаётся за человеком', () async {
+    final right = await works.upsert(fixtureWork('9', title: 'Совсем другое'));
+    await db.into(db.channels).insert(ChannelsCompanion.insert(id: channel, title: 'Тест'));
+    await db
+        .into(db.videos)
+        .insert(
+          VideosCompanion.insert(
+            id: 'v7',
+            channelId: channel,
+            title: 'Тест: Неведомое | 1 глава | Озвучка манги',
+          ),
+        );
+    // Каталог отвечает, и ровно в это время человек выбирает сам.
+    await matching.run(
+      onlineLimit: 5,
+      onProgress: (_, _) => unawaited(
+        db.update(db.videos).write(VideosCompanion(workId: Value(right), manual: const Value(true))),
+      ),
+    );
+    final v = await db.select(db.videos).getSingle();
+    expect((v.workId, v.manual), (right, true));
   });
 
   test('правка пользователя переживает обновление и действует на похожие видео', () async {

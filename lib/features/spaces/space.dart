@@ -276,6 +276,11 @@ class OwnerDesk {
     if (doc.gone) return 'gone';
     final me = doc.member(pub);
     if (t == 'join') return _join(pub, m, now ?? DateTime.now());
+    if (t == 'leave' && pending.any((x) => x.pub == pub)) {
+      pending.removeWhere((x) => x.pub == pub);
+      came.remove(pub);
+      return 'ok';
+    }
     if (me == null) return 'denied';
     final target = isHex(m['pub'], 32) ? doc.member(m['pub'] as String) : null;
     final grant = m['role'] is String ? Role.values.where((r) => r.name == m['role']).firstOrNull : null;

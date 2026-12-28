@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../core/i18n.dart';
 
@@ -31,14 +32,17 @@ String errorText(Object e) {
     return switch (e.type) {
       DioExceptionType.connectionTimeout ||
       DioExceptionType.receiveTimeout ||
-      DioExceptionType.sendTimeout => tr('Сервер не ответил вовремя. Попробуйте ещё раз.'),
-      DioExceptionType.connectionError => tr('Нет соединения с интернетом.'),
-      _ when code == 404 => tr('Не найдено на сервере.'),
+      DioExceptionType.sendTimeout => tr('Сайт не ответил вовремя. Попробуйте ещё раз.'),
+      DioExceptionType.connectionError => tr(
+        'Не удалось соединиться с сайтом. Проверьте интернет. Если другие сайты открываются, попробуйте позже.',
+      ),
+      _ when code == 404 => tr('Страница не найдена.'),
       _ when code == 429 => tr('Слишком много запросов. Подождите минуту.'),
-      _ when code != null => tr('Сервер ответил ошибкой {0}.', [code]),
+      _ when code != null => tr('Сайт ответил ошибкой {0}. Попробуйте позже.', [code]),
       _ => tr('Не удалось связаться с сайтом. Проверьте интернет и попробуйте ещё раз.'),
     };
   }
   if (e is SocketException || e is HttpException) return tr('Связь оборвалась. Попробуйте ещё раз.');
-  return tr('Что-то пошло не так: {0}', [e]);
+  debugPrint('$e');
+  return tr('Что-то пошло не так. Попробуйте ещё раз.');
 }

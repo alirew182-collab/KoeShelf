@@ -273,6 +273,24 @@ void main() {
     expect(e.dub.lines.where((l) => l.file != null).length, 2);
   });
 
+  test('набранная фраза отменяется целиком, а прежние шаги остаются', () async {
+    final (c, _) = box(_Engine());
+    final s = c.read(studioProvider);
+    final e = await DubEditor.open(s, await s.create('Тест'));
+    addTearDown(e.close);
+    e.edit(() => e.dub.addText('Раз.'));
+    for (var i = 1; i <= 80; i++) {
+      e.edit(() => e.dub.lines.first.text = 'а' * i, field: 'text1');
+    }
+    e.undo();
+    expect(e.dub.lines.first.text, 'Раз.');
+    e.undo();
+    expect(e.dub.lines, isEmpty);
+    e.redo();
+    e.redo();
+    expect(e.dub.lines.first.text, 'а' * 80);
+  });
+
   test('10 закладка на свой файл после восстановления на другом устройстве', () async {
     final (_, a) = box();
     final (_, b) = box();

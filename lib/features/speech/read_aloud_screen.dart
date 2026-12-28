@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:crypto/crypto.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -57,6 +59,13 @@ class _ReadAloudScreenState extends ConsumerState<ReadAloudScreen> {
         );
   }
 
+  bool _reveal(int i) {
+    final c = keys[i]?.currentContext;
+    if (c == null) return false;
+    unawaited(Scrollable.ensureVisible(c, alignment: 0.3, duration: const Duration(milliseconds: 260)));
+    return true;
+  }
+
   Future<void> _paste() async {
     final d = await Clipboard.getData(Clipboard.kTextPlain);
     if (!mounted) return;
@@ -83,9 +92,10 @@ class _ReadAloudScreenState extends ConsumerState<ReadAloudScreen> {
     if (now != null && now.paragraph != seen) {
       seen = now.paragraph;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final c = keys[now.paragraph]?.currentContext;
-        if (c != null) {
-          Scrollable.ensureVisible(c, alignment: 0.3, duration: const Duration(milliseconds: 260));
+        if (!_reveal(now.paragraph) && scroll.hasClients) {
+          // Абзац далеко и ещё не построен: сначала прыжок примерно к нему.
+          scroll.jumpTo(scroll.position.maxScrollExtent * now.paragraph / l.length);
+          WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(now.paragraph));
         }
       });
     }
@@ -143,47 +153,46 @@ class _ReadAloudScreenState extends ConsumerState<ReadAloudScreen> {
                   ),
                 )
               : SelectionArea(
-                  child: SingleChildScrollView(
+                  // Целая книга: строятся только видимые абзацы.
+                  child: ListView.builder(
                     controller: scroll,
                     padding: const EdgeInsets.fromLTRB(20, 16, 20, 40),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final (i, p) in l.indexed)
-                          Padding(
-                            key: keys[i] ??= GlobalKey(),
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                SelectionContainer.disabled(
-                                  child: IconButton(
-                                    tooltip: tr('Читать отсюда'),
-                                    visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                                    onPressed: () => _read(i),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Text.rich(
-                                    spokenSpan(
-                                      p,
-                                      now?.paragraph == i ? now : null,
-                                      t.colorScheme.primaryContainer,
-                                    ),
-                                    style: t.textTheme.bodyLarge!.copyWith(height: 1.6),
-                                  ),
-                                ),
-                              ],
+                    itemCount: l.length,
+                    itemBuilder: (_, i) {
+                      final p = l[i];
+                      return Padding(
+                        key: keys[i] ??= GlobalKey(),
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SelectionContainer.disabled(
+                              child: IconButton(
+                                tooltip: tr('Читать отсюда'),
+                                visualDensity: VisualDensity.compact,
+                                icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                                onPressed: () => _read(i),
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
+                            Expanded(
+                              child: Text.rich(
+                                spokenSpan(
+                                  p,
+                                  now?.paragraph == i ? now : null,
+                                  t.colorScheme.primaryContainer,
+                                ),
+                                style: t.textTheme.bodyLarge!.copyWith(height: 1.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ),
         ),
       ),
-      floatingActionButton: s.active
+      floatingActionButton: s.active && !editing
           ? null
           : FloatingActionButton.extended(
               onPressed: () => _read(null),

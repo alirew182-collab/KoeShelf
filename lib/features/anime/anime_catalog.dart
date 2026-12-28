@@ -159,129 +159,145 @@ class _AnimeCatalogScreenState extends ConsumerState<AnimeCatalogScreen> {
       if (!mounted || mine != run) return;
       page++;
       final known = {for (final a in list) a.id};
-      list.addAll(next.where((a) => !known.contains(a.id)));
-      end = next.isEmpty;
+      final fresh = next.where((a) => !known.contains(a.id)).toList();
+      list.addAll(fresh);
+      end = fresh.isEmpty;
     } catch (e) {
       if (!mounted || mine != run) return;
       error = errorText(e);
     }
     setState(() => loading = false);
+    if (error == null && !end) _fill();
   }
+
+  /// Большое окно вмещает страницу целиком: прокрутки нет, поэтому догружаем сами.
+  void _fill() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _grid && scroll.hasClients && scroll.position.extentAfter < 900) unawaited(_more());
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = pagePadding(context);
     final first = ref.watch(animeRowProvider(animeRows.values.first));
     final title = all == null ? null : tr(animeRows.entries.firstWhere((e) => e.value == all).key);
-    return Scaffold(
-      appBar: AppBar(
-        leading: _grid
-            ? IconButton(
-                tooltip: tr('К подборкам'),
-                icon: const Icon(Icons.arrow_back_rounded),
-                onPressed: () {
-                  text.clear();
-                  _open();
-                },
-              )
-            : null,
-        title: Text(title ?? tr('Аниме')),
-      ),
-      body: CustomScrollView(
-        controller: scroll,
-        slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(p, 4, p, 12),
-            sliver: SliverToBoxAdapter(
-              child: TextField(
-                controller: text,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: tr('Найти аниме'),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  suffixIcon: text.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: tr('Очистить'),
-                          icon: const Icon(Icons.close_rounded),
-                          onPressed: () {
-                            text.clear();
-                            _open();
-                          },
-                        ),
-                ),
-                onChanged: (v) {
-                  wait?.cancel();
-                  wait = Timer(const Duration(milliseconds: 450), () {
-                    if (mounted && v.trim() != search) _open(find: v.trim());
-                  });
-                },
-              ),
-            ),
-          ),
-          if (_grid) ...[
+    // «Назад» из поиска и полного списка ведёт к подборкам, а не из раздела.
+    return PopScope(
+      canPop: !_grid,
+      onPopInvokedWithResult: (done, _) {
+        if (done) return;
+        text.clear();
+        _open();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: _grid
+              ? IconButton(
+                  tooltip: tr('К подборкам'),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  onPressed: () {
+                    text.clear();
+                    _open();
+                  },
+                )
+              : null,
+          title: Text(title ?? tr('Аниме')),
+        ),
+        body: CustomScrollView(
+          controller: scroll,
+          slivers: [
             SliverPadding(
-              padding: EdgeInsets.symmetric(horizontal: p),
-              sliver: SliverGrid.builder(
-                gridDelegate: workGrid(context),
-                itemCount: list.length,
-                itemBuilder: (_, i) => AnimeTile(list[i]),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: error != null
-                    ? EmptyState(
-                        compact: true,
-                        icon: Icons.cloud_off_rounded,
-                        title: tr('Не удалось загрузить'),
-                        text: error,
-                        action: tr('Повторить'),
-                        onAction: _more,
-                      )
-                    : loading
-                    ? const Loading()
-                    : list.isEmpty
-                    ? EmptyState(icon: Icons.search_off_rounded, title: tr('Ничего не нашлось'))
-                    : null,
-              ),
-            ),
-          ] else ...[
-            if (first.hasError)
-              SliverToBoxAdapter(
-                child: EmptyState(
-                  icon: Icons.cloud_off_rounded,
-                  title: tr('Каталог аниме не загрузился'),
-                  text: errorText(first.error!),
-                  action: tr('Повторить'),
-                  onAction: () {
-                    for (final q in animeRows.values) {
-                      ref.invalidate(animeRowProvider(q));
-                    }
+              padding: EdgeInsets.fromLTRB(p, 4, p, 12),
+              sliver: SliverToBoxAdapter(
+                child: TextField(
+                  controller: text,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    hintText: tr('Найти аниме'),
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: text.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: tr('Очистить'),
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () {
+                              text.clear();
+                              _open();
+                            },
+                          ),
+                  ),
+                  onChanged: (v) {
+                    wait?.cancel();
+                    wait = Timer(const Duration(milliseconds: 450), () {
+                      if (mounted && v.trim() != search) _open(find: v.trim());
+                    });
                   },
                 ),
               ),
-            if (first.value case final List<RemoteAnime> l when l.isNotEmpty)
-              SliverToBoxAdapter(
-                child: HeroCarousel([
-                  for (final a in l.take(6))
-                    HeroItem(
-                      title: a.label,
-                      facts: animeFacts(a),
-                      cover: a.posterUrl ?? a.coverUrl,
-                      action: tr('Смотреть'),
-                      onTap: () => context.push('/anime/${a.id}'),
-                    ),
-                ]),
+            ),
+            if (_grid) ...[
+              SliverPadding(
+                padding: EdgeInsets.symmetric(horizontal: p),
+                sliver: SliverGrid.builder(
+                  gridDelegate: workGrid(context),
+                  itemCount: list.length,
+                  itemBuilder: (_, i) => AnimeTile(list[i]),
+                ),
               ),
-            for (final r in animeRows.entries)
               SliverToBoxAdapter(
-                child: AnimeRow(tr(r.key), r.value, onMore: () => _open(query: r.value)),
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: error != null
+                      ? EmptyState(
+                          compact: true,
+                          icon: Icons.cloud_off_rounded,
+                          title: tr('Не удалось загрузить'),
+                          text: error,
+                          action: tr('Повторить'),
+                          onAction: _more,
+                        )
+                      : loading
+                      ? const Loading()
+                      : list.isEmpty
+                      ? EmptyState(icon: Icons.search_off_rounded, title: tr('Ничего не нашлось'))
+                      : null,
+                ),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            ] else ...[
+              if (first.hasError)
+                SliverToBoxAdapter(
+                  child: EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: tr('Каталог аниме не загрузился'),
+                    text: errorText(first.error!),
+                    action: tr('Повторить'),
+                    onAction: () {
+                      for (final q in animeRows.values) {
+                        ref.invalidate(animeRowProvider(q));
+                      }
+                    },
+                  ),
+                ),
+              if (first.value case final List<RemoteAnime> l when l.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: HeroCarousel([
+                    for (final a in l.take(6))
+                      HeroItem(
+                        title: a.label,
+                        facts: animeFacts(a),
+                        cover: a.posterUrl ?? a.coverUrl,
+                        action: tr('Смотреть'),
+                        onTap: () => context.push('/anime/${a.id}'),
+                      ),
+                  ]),
+                ),
+              for (final r in animeRows.entries)
+                SliverToBoxAdapter(
+                  child: AnimeRow(tr(r.key), r.value, onMore: () => _open(query: r.value)),
+                ),
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

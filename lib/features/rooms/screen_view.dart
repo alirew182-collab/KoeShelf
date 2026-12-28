@@ -95,14 +95,19 @@ class _ScreenState extends State<Screen> {
 
   @override
   void dispose() {
+    // Показ закончился: чёрный экран вместо картинки никому не нужен.
+    if (_big case final r? when r.isActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => r.isActive ? r.navigator?.removeRoute(r) : null);
+    }
     unawaited(view.dispose().catchError((_) {}));
     super.dispose();
   }
 
   Widget _picture() => RTCVideoView(view, objectFit: RTCVideoViewObjectFit.RTCVideoViewObjectFitContain);
 
+  Route<void>? _big;
   void _full() => Navigator.of(context, rootNavigator: true).push(
-    MaterialPageRoute<void>(
+    _big = MaterialPageRoute<void>(
       fullscreenDialog: true,
       builder: (c) => Scaffold(
         backgroundColor: Colors.black,
@@ -172,7 +177,7 @@ class _PickState extends State<_Pick> {
           SegmentedButton<ScreenQuality>(
             segments: [
               ButtonSegment(value: ScreenQuality.light, label: Text(tr('Экономно'))),
-              ButtonSegment(value: ScreenQuality.normal, label: Text(tr('Обычно'))),
+              ButtonSegment(value: ScreenQuality.normal, label: Text(tr('Обычное качество'))),
               ButtonSegment(value: ScreenQuality.sharp, label: Text(tr('Чётко'))),
             ],
             selected: {quality},

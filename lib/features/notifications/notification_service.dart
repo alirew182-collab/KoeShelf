@@ -38,6 +38,12 @@ class NotificationService {
         },
       );
       _plugin = p;
+      if (Platform.isAndroid) {
+        // Приложение было закрыто и открылось нажатием на уведомление.
+        final d = await p.getNotificationAppLaunchDetails();
+        final to = d?.didNotificationLaunchApp ?? false ? d?.notificationResponse?.payload : null;
+        if (to != null && to.isNotEmpty) onOpen?.call(to);
+      }
     } catch (_) {
       // Система не поддерживает уведомления: лента внутри приложения продолжит работать.
     }
@@ -72,7 +78,8 @@ class NotificationService {
   }
 
   /// Создаёт записи о новых видео с учётом подписок и настроек.
-  Future<void> publishNewVideos(Set<String> channels, {required DateTime since}) async {
+  /// [only] — видео, которых раньше не было: повторно прочитанная лента новой их не делает.
+  Future<void> publishNewVideos(Set<String> channels, {required DateTime since, Set<String>? only}) async {
     if (channels.isEmpty) return;
     final s = _settings();
     final rows =
@@ -91,6 +98,7 @@ class NotificationService {
       final v = r.readTable(_db.videos), c = r.readTable(_db.channels);
       final w = r.readTableOrNull(_db.works), l = r.readTableOrNull(_db.libraryEntries);
       if (s.dubLanguage != 'all' && v.language != s.dubLanguage) continue;
+      if (only != null && !only.contains(v.id)) continue;
       if (v.type == 'review' || v.type == 'other') continue;
       var followed = w != null && (subs.contains('work:${w.id}') || (l?.favorite ?? false));
       if (w != null && !followed) {

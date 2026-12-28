@@ -146,7 +146,13 @@ class _LineSheetState extends ConsumerState<LineSheet> {
   Future<void> _stop() async {
     _clock?.cancel();
     await _level?.cancel();
-    final path = await recorder.stop();
+    String? path;
+    try {
+      path = await recorder.stop();
+    } catch (_) {
+      // Микрофон отключили на ходу: лист всё равно должен закрываться.
+      if (mounted) toast(context, tr('Запись прервалась. Проверьте микрофон и запишите ещё раз.'));
+    }
     widget.onRecord?.call(0, false);
     if (!mounted) return;
     setState(() {
@@ -155,7 +161,8 @@ class _LineSheetState extends ConsumerState<LineSheet> {
     });
     final l = line;
     if (path == null || l == null) return;
-    await guard(context, () => e.attach(l, path, 'voice', trim: true));
+    final done = path;
+    await guard(context, () => e.attach(l, done, 'voice', trim: true));
   }
 
   Future<void> _speak() => _busy(() async {
@@ -254,7 +261,7 @@ class _LineSheetState extends ConsumerState<LineSheet> {
               maxLines: 7,
               style: t.textTheme.titleLarge!.copyWith(height: 1.4),
               decoration: InputDecoration(hintText: tr('Текст фразы')),
-              onChanged: (v) => e.edit(() => l.text = v),
+              onChanged: (v) => e.edit(() => l.text = v, field: 'text$id'),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -358,6 +365,7 @@ class _LineSheetState extends ConsumerState<LineSheet> {
                         () => l
                           ..from = v.start.round()
                           ..length = max(50, (v.end - v.start).round()),
+                        field: 'trim$id',
                       ),
               ),
               Row(
@@ -370,7 +378,10 @@ class _LineSheetState extends ConsumerState<LineSheet> {
                       value: l.volume.clamp(0, 4),
                       onChanged: locked
                           ? null
-                          : (v) => e.edit(() => l.volume = double.parse(v.toStringAsFixed(2))),
+                          : (v) => e.edit(
+                              () => l.volume = double.parse(v.toStringAsFixed(2)),
+                              field: 'volume$id',
+                            ),
                     ),
                   ),
                 ],
@@ -387,20 +398,22 @@ class _LineSheetState extends ConsumerState<LineSheet> {
                   (v) => e.edit(() {
                     l.start = v;
                     e.dub.sort();
-                  }),
+                  }, field: 'start$id'),
                   key: ValueKey('s$id'),
                 ),
                 _Number(
                   tr('Длина, с'),
                   l.length,
-                  (v) =>
-                      e.edit(() => l.length = has ? min(max(50, v), max(50, l.full - l.from)) : max(50, v)),
+                  (v) => e.edit(
+                    () => l.length = has ? min(max(50, v), max(50, l.full - l.from)) : max(50, v),
+                    field: 'length$id',
+                  ),
                   key: ValueKey('l$id'),
                 ),
                 _Number(
                   tr('Пауза после, с'),
                   l.pause,
-                  (v) => e.edit(() => l.pause = v),
+                  (v) => e.edit(() => l.pause = v, field: 'pause$id'),
                   key: ValueKey('p$id'),
                 ),
               ],

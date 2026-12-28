@@ -127,6 +127,7 @@ class LibraryRepository {
 
   Future<void> clearHistory() async {
     await _db.delete(_db.watchHistory).go();
+    await _db.setSyncValue('recent_searches', '[]');
   }
 
   // Подписки

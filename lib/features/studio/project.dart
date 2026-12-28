@@ -545,6 +545,8 @@ class DubEditor extends ChangeNotifier {
   final player = Player(configuration: ownFiles);
   final _undo = <String>[], _redo = <String>[];
   late String _last;
+  String? _field;
+  DateTime _edited = DateTime(0);
   Timer? _save;
   String? _mixed;
   bool closed = false;
@@ -559,12 +561,18 @@ class DubEditor extends ChangeNotifier {
   bool get canRedo => _redo.isNotEmpty;
 
   /// Любая правка: помнит прежнее состояние и сохраняет проект.
-  void edit(void Function() f) {
+  /// [field] — что правят: буквы одной фразы и движение одного ползунка отменяются вместе.
+  void edit(void Function() f, {String? field}) {
     f();
     final now = dub.toJson();
     if (now == _last) return;
-    _undo.add(_last);
-    if (_undo.length > 60) _undo.removeAt(0);
+    final t = DateTime.now();
+    if (field == null || field != _field || t.difference(_edited).inSeconds >= 2) {
+      _undo.add(_last);
+      if (_undo.length > 60) _undo.removeAt(0);
+    }
+    _field = field;
+    _edited = t;
     _redo.clear();
     _changed(now);
   }
@@ -578,6 +586,7 @@ class DubEditor extends ChangeNotifier {
 
   void _swap(List<String> a, List<String> b) {
     if (a.isEmpty) return;
+    _field = null;
     b.add(_last);
     final s = a.removeLast();
     dub = Dub.parse(s);

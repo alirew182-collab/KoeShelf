@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +7,8 @@ import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/core/app_dir.dart';
 import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/features/anime/anime_library.dart';
+import 'package:koeshelf/features/spaces/invite_sheet.dart';
+import 'package:koeshelf/features/spaces/spaces.dart';
 import 'package:koeshelf/features/catalog/shikimori_api.dart';
 import 'package:koeshelf/features/chapters/chapters_list.dart';
 import 'package:koeshelf/features/player/sleep.dart';
@@ -82,6 +85,61 @@ void main() {
       expect(await repo.shelve(free), isFalse);
       expect(await a.container.read(libraryProvider).watchEntry(free).first, isNull);
     });
+    await close(t);
+  });
+
+  testWidgets('вторая закладка на той же странице заменяет заметку', (t) async {
+    final a = await pumpApp(
+      t,
+      net: net(),
+      settings: {'reader_mode': 'pages', 'tip_pages': '9', 'tip_bars': '9'},
+    );
+    final db = a.container.read(dbProvider);
+    await live(t, () async {
+      await fresh(db);
+      await chapter(db, root, 'f1', 'ru', '1', pages: 2);
+    });
+    GoRouter.of(t.element(find.byType(Scaffold).first)).push('/chapter/f1');
+    await settle(t, 14);
+    for (final note in ['Тест: первая', 'Тест: вторая']) {
+      if (find.text('Отметить это место').evaluate().isEmpty) {
+        await t.tap(find.text('Ещё').last);
+        await settle(t);
+        await t.ensureVisible(find.text('Закладки').last);
+        await t.tap(find.text('Закладки').last);
+        await settle(t);
+      }
+      await t.tap(find.text('Отметить это место'));
+      await settle(t);
+      await t.enterText(find.byType(TextField).last, note);
+      await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton)));
+      await settle(t);
+    }
+    final l = await live(t, () => db.select(db.bookmarks).get());
+    expect([for (final b in l) b.note], ['Тест: вторая']);
+    await close(t);
+  });
+
+  testWidgets('приглашение: отправленная ссылка переживает смену срока, неотправленная — нет', (t) async {
+    final a = await pumpApp(t, size: const Size(800, 1400));
+    final hub = a.container.read(spacesProvider);
+    final s = await live(t, () => hub.create(name: 'Тест: клуб', myName: 'Я', relays: []));
+    unawaited(showInvite(t.element(find.byType(Scaffold).first), s));
+    await settle(t);
+    List<String> links() => [for (final i in s.desk!.invites) i.secret];
+    expect(links(), hasLength(1));
+    final first = links().single;
+    await t.tap(find.text('день'));
+    await settle(t);
+    expect(links(), hasLength(1), reason: 'её никто не видел');
+    expect(links().single, isNot(first));
+    final sent = links().single;
+    await t.tap(find.text('Скопировать ссылку'));
+    await settle(t, 2);
+    await t.tap(find.text('месяц'));
+    await settle(t);
+    expect(links(), hasLength(2));
+    expect(links(), contains(sent), reason: 'она уже у друга');
     await close(t);
   });
 

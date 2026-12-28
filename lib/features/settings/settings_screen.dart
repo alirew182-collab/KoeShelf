@@ -58,7 +58,12 @@ final _sizesProvider = FutureProvider.autoDispose<({int db, int covers, int down
   return (
     db: pages.read<int>('n'),
     covers: await _dirSize(Directory(p.join((await getTemporaryDirectory()).path, 'covers'))),
-    downloads: files.read<int>('n'),
+    downloads:
+        files.read<int>('n') +
+        [
+          for (final x in ['chapters', 'voices', 'translate', 'speech', 'studio'])
+            await _dirSize(Directory(p.join((await appDataDir()).path, x))),
+        ].fold<int>(0, (a, b) => a + b),
   );
 });
 final _quotaProvider = FutureProvider.autoDispose((ref) => ref.watch(youtubeProvider).usage());
@@ -189,6 +194,14 @@ class SettingsScreen extends ConsumerWidget {
                   if (on) await ref.read(notifierProvider).requestPermission();
                 },
               ),
+              toggle(
+                tr('Скрывать аниме 17+'),
+                'anime_mild',
+                s.animeMild,
+                sub: tr(
+                  'По данным Shikimori. Аниме без отметки о возрасте остаются. На сайты в браузере это не действует.',
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.sd_storage_outlined),
                 title: Text(tr('Место на устройстве')),
@@ -196,7 +209,7 @@ class SettingsScreen extends ConsumerWidget {
                 subtitle: Text(
                   sizes == null
                       ? tr('Считаю…')
-                      : tr('База {0} · обложки {1} · файлы {2}', [
+                      : tr('Данные {0} · обложки {1} · скачанное {2}', [
                           formatBytes(sizes.db),
                           formatBytes(sizes.covers),
                           formatBytes(sizes.downloads),
@@ -209,13 +222,20 @@ class SettingsScreen extends ConsumerWidget {
                 () => showDialog<void>(context: context, builder: (_) => const PinDialog()),
                 sub: s.raw['pin'] == null ? tr('Не задан') : tr('Включён'),
               ),
-              action(tr('Сохранить мои данные'), Icons.save_alt_rounded, () async {
-                final text = await guard(context, ref.read(backupProvider).export);
-                if (text != null && context.mounted) {
-                  final d = DateTime.now().toIso8601String().substring(0, 10);
-                  await saveTextFile(context, 'koeshelf-$d.json', text);
-                }
-              }, sub: tr('Полка, каналы, прогресс и настройки')),
+              action(
+                tr('Сохранить мои данные'),
+                Icons.save_alt_rounded,
+                () async {
+                  final text = await guard(context, ref.read(backupProvider).export);
+                  if (text != null && context.mounted) {
+                    final d = DateTime.now().toIso8601String().substring(0, 10);
+                    await saveTextFile(context, 'koeshelf-$d.json', text);
+                  }
+                },
+                sub: tr(
+                  'Полка, история, закладки, заметки и проекты. Файл не зашифрован: храните его у себя.',
+                ),
+              ),
               action(
                 tr('Вернуть мои данные из файла'),
                 Icons.settings_backup_restore_rounded,
@@ -597,19 +617,17 @@ class SettingsScreen extends ConsumerWidget {
 
                   head(tr('Приватность')),
                   toggle(
-                    tr('Скрывать аниме 17+'),
-                    'anime_mild',
-                    s.animeMild,
-                    sub: tr(
-                      'По данным Shikimori. Аниме без отметки о возрасте остаются. На сайты в браузере это не действует.',
-                    ),
-                  ),
-                  toggle(
                     tr('Вести историю'),
                     'save_history',
                     s.saveHistory,
-                    sub: tr('Без истории сохраняется только место остановки в видео и его адрес'),
-                    then: (v) async => v ? null : await forgetBrowser(),
+                    sub: tr(
+                      'Без неё не записываются просмотры и запросы. Место, где вы остановились, и прочитанные главы остаются.',
+                    ),
+                    then: (v) async {
+                      if (v) return;
+                      await forgetBrowser();
+                      await ref.read(dbProvider).setSyncValue('recent_searches', '[]');
+                    },
                   ),
                   toggle(
                     tr('Безопасный поиск'),
@@ -756,7 +774,7 @@ class SettingsScreen extends ConsumerWidget {
       title: Text(tr('Горячие клавиши')),
       content: Text(
         tr(
-          'Ctrl+F — поиск\nCtrl+1…4 — главные разделы\nCtrl+R — обновить каналы\nCtrl+, — настройки\nAlt+← — назад\nF11 — полный экран\n\nВ плеере: пробел — пауза, ← и → — перемотка, ↑ и ↓ — громкость, M — без звука, F — на весь экран, Shift+N и Shift+P — следующее и предыдущее.\n\nВ читалке: ← и → — страницы, Home и End — начало и конец, F — на весь экран.',
+          'Ctrl+F — поиск\nCtrl+1…5 — главные разделы\nCtrl+R — обновить каналы\nCtrl+, — настройки\nAlt+← — назад\nF11 — полный экран\n\nВ плеере: пробел — пауза, ← и → — перемотка, ↑ и ↓ — громкость, M — без звука, F — на весь экран, Shift+N и Shift+P — следующее и предыдущее.\n\nВ читалке: ← и → — страницы, Home и End — начало и конец, F — на весь экран.',
         ),
         style: TextStyle(height: 1.6),
       ),
@@ -784,6 +802,8 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
 
   Future<void> _save() async {
     final n = ref.read(settingsProvider.notifier), old = ref.read(settingsProvider).ownKey;
+    // Окно могут закрыть во время проверки: верный ключ всё равно останется.
+    final app = ProviderScope.containerOf(context, listen: false);
     final v = c.text.trim();
     if (v.isEmpty) {
       await n.set('youtube_key', null);
@@ -797,8 +817,8 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
     await n.set('youtube_key', v);
     try {
       // Самый дешёвый запрос: одна единица квоты.
-      await ref.read(youtubeProvider).channels(ids: ['UC_x5XG1OV2P6uZZ5FSM9Ttw']);
-      ref.invalidate(_quotaProvider);
+      await app.read(youtubeProvider).channels(ids: ['UC_x5XG1OV2P6uZZ5FSM9Ttw']);
+      app.invalidate(_quotaProvider);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       await n.set('youtube_key', old.isEmpty ? null : old);
@@ -897,6 +917,7 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   // Иначе загрузка создала бы стёртые папки заново.
   device.cancel();
   await chapters.stopAll();
+  await app.read(downloadsProvider).stopAll();
   if (room.inside) await room.leave();
   await hub.wipe();
   await speech.pause();

@@ -211,7 +211,11 @@ WatchSource currentSource(AppSettings s) =>
 
 String _site(String url) {
   final p = (Uri.tryParse(url)?.host ?? '').split('.');
-  return p.length < 2 ? '' : p.sublist(p.length - 2).join('.');
+  if (p.length < 2) return '';
+  // com.ua и co.uk — общие окончания, а не сайты.
+  const common = {'com', 'co', 'net', 'org', 'edu', 'gov', 'ac'};
+  final n = p.length > 2 && p.last.length == 2 && common.contains(p[p.length - 2]) ? 3 : 2;
+  return p.sublist(p.length - n).join('.');
 }
 
 /// Известный сайт, которому принадлежит адрес.
@@ -254,13 +258,14 @@ Future<void> addSource(BuildContext context, WidgetRef ref, {bool read = false})
 Future<void> saveSource(WidgetRef ref, String url, {bool read = false}) async {
   final t = checkTemplate(url), s = ref.read(settingsProvider);
   final name = Uri.parse(t.replaceAll('{q}', 'x')).host.replaceFirst('www.', '');
+  final was = s.customSources.where((m) => m['url'] == t).firstOrNull;
   await ref
       .read(settingsProvider.notifier)
       .set(
         'custom_sources',
         jsonEncode([
           ...s.customSources.where((m) => m['url'] != t),
-          {'name': name, 'url': t, if (read) 'read': '1'},
+          {'name': name, 'url': t, ...?was, if (read) 'read': '1'},
         ]),
       );
 }

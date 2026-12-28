@@ -42,6 +42,9 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
   bool guest = false, busy = false;
   SpaceLink? link;
 
+  /// Ссылка уже у друга: смена условий делает новую, а прежнюю не трогает.
+  bool sent = false;
+
   @override
   void initState() {
     super.initState();
@@ -65,19 +68,22 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
         role: guest ? Role.guest : Role.member,
         room: widget.room,
       );
-      // Ссылка с прежними условиями ещё никому не ушла.
-      if (old != null) await hub.act(widget.space, {'t': 'uninvite', 's': old.secret});
+      if (old != null && !sent) await hub.act(widget.space, {'t': 'uninvite', 's': old.secret});
       return n;
     });
     if (mounted) {
       setState(() {
-        link = l ?? link;
+        if (l != null) {
+          link = l;
+          sent = false;
+        }
         busy = false;
       });
     }
   }
 
   Future<void> _share() async {
+    sent = true;
     final shared = await guard(context, () => shareText(inviteMessage(widget.space, link!)));
     if (shared == false && mounted) toast(context, tr('Приглашение скопировано. Вставьте его в чат другу.'));
   }
@@ -113,6 +119,7 @@ class _InviteSheetState extends ConsumerState<InviteSheet> {
               onPressed: l == null || busy
                   ? null
                   : () {
+                      sent = true;
                       Clipboard.setData(ClipboardData(text: inviteUrl(l)));
                       toast(context, tr('Ссылка скопирована.'));
                     },

@@ -30,7 +30,7 @@ abstract interface class RoomTarget {
   Future<void> goTo(Map<String, dynamic> pos, double secondsAgo);
 }
 
-enum RoomMode { follow, free, paused }
+enum RoomMode { follow, free }
 
 class RoomMember {
   RoomMember(Map<String, dynamic> j)

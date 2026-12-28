@@ -82,6 +82,9 @@ String sectionOf(String path, {bool wide = false}) {
   if (any(['/anime', '/dubs', '/sites', '/channels', '/channel', '/review'])) return '/anime';
   if (any(['/rooms', '/room', '/space'])) return '/rooms';
   if (wide && any(['/studio', '/guides', '/settings'])) return path;
+  if (any(['/services', '/voices', '/listen', '/notifications', '/bookmarks', '/subscriptions'])) {
+    return wide && path == '/services' ? '/settings' : '/library';
+  }
   if (any(['/library', '/history', '/downloads', '/subscriptions', '/studio', '/settings'])) {
     return '/library';
   }

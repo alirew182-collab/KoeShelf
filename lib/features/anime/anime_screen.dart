@@ -75,7 +75,10 @@ class AnimeScreen extends ConsumerStatefulWidget {
 }
 
 class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
-  final yt = YoutubeController(), playerKey = GlobalKey();
+  final yt = YoutubeController();
+
+  /// Новый у каждого видео: по прежнему ключу плеер остался бы со старой страницей.
+  var playerKey = GlobalKey();
   late final LibraryRepository lib;
   late final bool history;
   String? video, error;
@@ -108,6 +111,7 @@ class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
     if (!mounted) return;
     setState(() {
       video = id;
+      playerKey = GlobalKey();
       error = null;
       start = p == null || p.finished ? 0 : p.positionSec;
       pos = dur = saved = watched = 0;
@@ -235,6 +239,8 @@ class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
               text: error,
               action: tr('Открыть на YouTube'),
               onAction: () => openUrl(context, 'https://www.youtube.com/watch?v=$video'),
+              second: tr('Повторить'),
+              onSecond: () => _play(video!),
             ),
           )
         : YoutubeView(

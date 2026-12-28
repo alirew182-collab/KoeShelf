@@ -408,6 +408,9 @@ class ExtensionHost private constructor(private val app: Application) {
         var img = u.getQueryParameter("img").orEmpty()
         val page = Page(u.getQueryParameter("i")?.toIntOrNull() ?: 0, u.getQueryParameter("u").orEmpty(), img.ifEmpty { null })
         if (img.isEmpty()) {
+            // Источник сам откроет этот адрес: он тоже не должен вести в домашнюю сеть.
+            val to = Uri.parse(page.url).host.orEmpty()
+            if (to.isNotEmpty() && to != Uri.parse(s.baseUrl).host && home(to)) throw ExtError("source", "Адрес картинки не из интернета")
             img = s.getImageUrl(page)
             page.imageUrl = img
         }

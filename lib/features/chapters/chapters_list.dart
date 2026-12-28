@@ -124,6 +124,9 @@ class ChaptersList extends ConsumerStatefulWidget {
 class _ChaptersListState extends ConsumerState<ChaptersList> {
   late String language = ref.read(settingsProvider).contentLanguage;
   bool loading = true, all = false, newFirst = false;
+
+  /// Человек сам нажал «Обновить главы»: ход и ошибку показываем и над готовым списком.
+  bool asked = false;
   final _long = ScrollController(), _find = TextEditingController();
 
   @override
@@ -258,6 +261,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                 onSelected: (v) {
                   switch (v) {
                     case 'refresh':
+                      asked = true;
                       _sync(force: true);
                     case 'source':
                       _source();
@@ -291,6 +295,13 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
             ],
           ),
         ),
+        if (asked && list.isNotEmpty && (loading || error != null))
+          Padding(
+            padding: EdgeInsets.fromLTRB(p, 0, p, 10),
+            child: loading
+                ? const LinearProgressIndicator()
+                : Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
         if (loading && list.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: p, vertical: 12),

@@ -133,7 +133,7 @@ class _Follows extends ConsumerWidget {
       children: [
         head(tr('Произведения')),
         if (works.isEmpty)
-          Text(tr('Нажмите колокольчик на странице произведения, чтобы узнавать о новых озвучках.')),
+          Text(tr('Нажмите колокольчик на странице произведения, чтобы узнавать о новых главах и озвучках.')),
         for (final w in works)
           ListTile(
             contentPadding: EdgeInsets.zero,

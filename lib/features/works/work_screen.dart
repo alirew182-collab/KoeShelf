@@ -183,12 +183,12 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
       appBar: AppBar(
         actions: [
           IconButton(
-            tooltip: following ? tr('Не следить за новыми озвучками') : tr('Следить за новыми озвучками'),
+            tooltip: following ? tr('Не следить за новым') : tr('Следить за новыми главами и озвучками'),
             icon: Icon(following ? Icons.notifications_active_rounded : Icons.notification_add_outlined),
             onPressed: () => guard(
               context,
               () => lib.subscribe('work', '$id', !following),
-              done: following ? tr('Подписка отключена.') : tr('Сообщим о новых озвучках.'),
+              done: following ? tr('Подписка отключена.') : tr('Сообщим о новых главах и озвучках.'),
             ),
           ),
           PopupMenuButton<String>(
@@ -200,7 +200,9 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
               PopupMenuItem(value: 'video', child: Text(tr('Добавить видео по ссылке'))),
               PopupMenuItem(value: 'title', child: Text(tr('Добавить название'))),
               PopupMenuItem(value: 'collection', child: Text(tr('Коллекции'))),
-              PopupMenuItem(value: 'delete', child: Text(tr('Удалить из каталога'))),
+              // Карточку из общего каталога убирают с полки, а не стирают вместе с оценкой и местом.
+              if (!const {'shikimori', 'mangadex', 'mdx'}.contains(w.source))
+                PopupMenuItem(value: 'delete', child: Text(tr('Удалить карточку'))),
             ],
           ),
           const SizedBox(width: 8),
@@ -525,7 +527,6 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
                     if (w.artist != null && w.artist != w.author) tr('Художник: {0}', [w.artist]),
                   ].join('   '),
                 ),
-              Text(tr('Возраст: источник не указал')),
               const SizedBox(height: 14),
               Wrap(
                 spacing: 28,

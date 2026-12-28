@@ -82,6 +82,9 @@ class YoutubeView extends StatefulWidget {
 }
 
 class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
+  Future<void> Function(String js)? _mine;
+  void _control(Future<void> Function(String js) f) => widget.controller._run = _mine = f;
+
   wf.WebViewController? _android;
   ww.WebviewController? _windows;
   HttpServer? _server;
@@ -143,7 +146,7 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
     a.setMediaPlaybackRequiresUserGesture(false);
     a.setCustomWidgetCallbacks(onShowCustomWidget: _enter, onHideCustomWidget: _leave);
     c.loadHtmlString(playerHtml(widget.id, widget.start), baseUrl: _origin);
-    widget.controller._run = c.runJavaScript;
+    _control(c.runJavaScript);
     _android = c;
   }
 
@@ -216,7 +219,7 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
       await c.loadUrl('http://127.0.0.1:${server.port}/');
       // Экран закрыли, пока страница открывалась: иначе видео играло бы невидимо.
       if (!mounted) return await releaseWebView(c);
-      widget.controller._run = (js) async => c.executeScript(js);
+      _control((js) async => c.executeScript(js));
       setState(() => _windows = c);
     } catch (_) {
       if (page != null && _windows == null) await releaseWebView(page);
@@ -227,7 +230,8 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller._run = null;
+    // Следующее видео уже могло занять пульт: чужое управление не отключаем.
+    if (widget.controller._run == _mine) widget.controller._run = null;
     for (final s in _subs) {
       s.cancel();
     }
@@ -244,7 +248,11 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
     child: _android != null
         ? wf.WebViewWidget(controller: _android!)
         : _windows != null
-        ? ww.Webview(_windows!)
+        ? ww.Webview(
+            _windows!,
+            // Как на Android: камера, микрофон и место сайтам не даются.
+            permissionRequested: (_, _, _) => ww.WebviewPermissionDecision.deny,
+          )
         : const Center(child: CircularProgressIndicator()),
   );
 }

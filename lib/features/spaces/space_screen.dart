@@ -637,9 +637,19 @@ class _Staff extends StatelessWidget {
 
 /// Уменьшает картинку до 96 точек: она едет в каждом обновлении сервера.
 Future<Uint8List> smallPng(Uint8List bytes) async {
-  final c = await ui.instantiateImageCodec(bytes, targetWidth: 96, targetHeight: 96);
+  // Середина картинки без искажений: короткая сторона — 96 точек, лишнее обрезается.
+  final c = await ui.instantiateImageCodecWithSize(
+    await ui.ImmutableBuffer.fromUint8List(bytes),
+    getTargetSize: (w, h) =>
+        w > h ? const ui.TargetImageSize(height: 96) : const ui.TargetImageSize(width: 96),
+  );
   final f = await c.getNextFrame();
-  final d = await f.image.toByteData(format: ui.ImageByteFormat.png);
+  final to = const Rect.fromLTWH(0, 0, 96, 96), r = ui.PictureRecorder();
+  final from = Rect.fromCenter(center: Offset(f.image.width / 2, f.image.height / 2), width: 96, height: 96);
+  Canvas(r).drawImageRect(f.image, from, to, Paint());
+  final cut = await r.endRecording().toImage(96, 96);
+  final d = await cut.toByteData(format: ui.ImageByteFormat.png);
+  cut.dispose();
   f.image.dispose();
   c.dispose();
   return d!.buffer.asUint8List();

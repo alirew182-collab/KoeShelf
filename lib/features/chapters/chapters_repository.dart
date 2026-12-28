@@ -6,6 +6,7 @@ import 'dart:math' show min;
 import 'package:crypto/crypto.dart' show sha1;
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide Column;
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:path/path.dart' as p;
 
 import '../../core/app_dir.dart';
@@ -651,6 +652,7 @@ class ChaptersRepository {
     _stop.add(id);
     _queue.removeWhere((c) => c.id == id);
     loading.remove(id);
+    if (id != _now) unawaited(_clear(id));
     _changes.add(null);
     unawaited(_remember());
   }
@@ -697,6 +699,22 @@ class ChaptersRepository {
   Timer? _again;
   bool _closed = false;
 
+  /// Глава, которая скачивается сейчас.
+  String? _now;
+
+  /// Неполная глава нигде не видна, а место занимает: после отмены её страницы убираются.
+  Future<void> _clear(String id) async {
+    try {
+      final c = await (db.select(db.chapters)..where((t) => t.id.equals(id))).getSingleOrNull();
+      final dir = await _folder(id);
+      // Пока искали, главу могли поставить снова.
+      if (c?.localDir != null || loading.containsKey(id) || !dir.existsSync()) return;
+      await dir.delete(recursive: true);
+    } catch (e) {
+      debugPrint('неполная глава: $e');
+    }
+  }
+
   /// Хранилище больше не нужно: повтор загрузки не должен проснуться после него.
   void close() {
     _closed = true;
@@ -720,6 +738,7 @@ class ChaptersRepository {
         waiting = online == null || await online!() ? null : tr('Ждёт разрешённую сеть');
         if (waiting != null) break;
         final c = _queue.removeAt(0);
+        _now = c.id;
         try {
           await _download(c);
           _fails = 0;
@@ -748,11 +767,14 @@ class ChaptersRepository {
                 : errorText(e);
           }
         }
+        if (_stop.contains(c.id)) await _clear(c.id);
+        _now = null;
         await _remember();
         _changes.add(null);
       }
     } finally {
       _busy = false;
+      _now = null;
       _changes.add(null);
     }
   }

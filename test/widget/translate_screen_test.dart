@@ -123,7 +123,7 @@ void main() {
     await t.tap(find.text('Перевести'));
     await settle(t);
     expect(find.textContaining('Текст этой и следующих страниц уйдёт'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Перевести'));
+    await t.tap(find.text('Через интернет'));
     for (var i = 0; i < 60 && find.textContaining('Перевод: The hero').evaluate().isEmpty; i++) {
       await settle(t, 1);
     }

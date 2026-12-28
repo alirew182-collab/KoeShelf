@@ -207,6 +207,8 @@ class SettingsNotifier extends Notifier<AppSettings> {
       'custom_sources',
       'pin',
       'terms',
+      // Без этой отметки снова подключились бы каналы, от которых человек отказался.
+      'auto_channels',
     };
     bool kept(String k) => keep.contains(k) || k.startsWith('ep_') || k.startsWith('device_');
     final db = ref.read(dbProvider);

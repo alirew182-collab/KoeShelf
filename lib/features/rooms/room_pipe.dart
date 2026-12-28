@@ -13,13 +13,20 @@ class SocketPipe implements RoomPipe {
   SocketPipe(this._ws);
   final WebSocket _ws;
   static Future<SocketPipe> dial(Uri at) async {
-    final ws = await WebSocket.connect('$at').timeout(const Duration(seconds: 8));
+    final ws = await WebSocket.connect(
+      '$at',
+      compression: CompressionOptions.compressionOff,
+    ).timeout(const Duration(seconds: 8));
     ws.pingInterval = const Duration(seconds: 10);
     return SocketPipe(ws);
   }
 
   @override
-  Stream<String> get incoming => _ws.where((m) => m is String).cast<String>();
+  Stream<String> get incoming => _ws.where((m) {
+    // Столько комната не присылает никогда: это чужой или сломанный сервер.
+    if (m is String && m.length > 2 << 20) unawaited(_ws.close(1009));
+    return m is String && m.length <= 2 << 20;
+  }).cast<String>();
   @override
   bool get open => _ws.readyState == WebSocket.open;
   @override

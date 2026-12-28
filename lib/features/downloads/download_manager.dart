@@ -211,9 +211,27 @@ class DownloadManager {
     return ok;
   }
 
+  bool _halt = false;
+
+  /// Стирание данных: загрузки прекращаются и больше ничего не записывают.
+  Future<void> stopAll() async {
+    _halt = true;
+    try {
+      for (var i = 0; i < 100 && (_pumping || _tasks.isNotEmpty); i++) {
+        for (final t in _tasks.values.where((t) => !t.cancel.isCancelled)) {
+          t.cancel.cancel();
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      await _db.delete(_db.downloadJobs).go();
+    } finally {
+      _halt = false;
+    }
+  }
+
   bool _pumping = false;
   Future<void> pump() async {
-    if (_disposed || _pumping) return;
+    if (_disposed || _halt || _pumping) return;
     _pumping = true;
     try {
       if (!await _online()) return;

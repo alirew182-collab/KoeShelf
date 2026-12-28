@@ -72,6 +72,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   Future<void> _remember(String q) async {
+    if (!ref.read(settingsProvider).saveHistory) return;
     recent = [q, ...recent.where((e) => e != q)].take(12).toList();
     await db.setSyncValue('recent_searches', jsonEncode(recent));
   }
@@ -114,6 +115,19 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         .take(12)
         .toList();
     final ids = [for (final w in local.take(5)) w.work.id];
+    // SQLite различает большие и маленькие русские буквы, поэтому названия сравниваем сами.
+    String low(String s) => s.toLowerCase().replaceAll('ё', 'е');
+    final titles =
+        await (db.selectOnly(db.videos)
+              ..addColumns([db.videos.id, db.videos.title])
+              ..where(db.videos.removed.equals(false))
+              ..orderBy([OrderingTerm.desc(db.videos.publishedAt)]))
+            .get();
+    final want = low(q);
+    final named = [
+      for (final r in titles)
+        if (low(r.read(db.videos.title)!).contains(want)) r.read(db.videos.id)!,
+    ].take(40).toList();
     final vids = await watchVideos(
       db,
       where: (v) {
@@ -122,7 +136,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             : v.workId.isIn(ids) &
                   v.chapterFrom.isSmallerOrEqualValue(chapter) &
                   v.chapterTo.isBiggerOrEqualValue(chapter);
-        final byTitle = v.title.contains(q);
+        final byTitle = v.id.isIn(named);
         return v.removed.equals(false) & (byChapter == null ? byTitle : byChapter | byTitle);
       },
       limit: 20,

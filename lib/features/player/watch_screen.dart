@@ -228,6 +228,11 @@ class _WatchScreenState extends ConsumerState<WatchScreen> with KeepsPlace imple
               text: blocked,
               action: tr('Открыть на YouTube'),
               onAction: () => openUrl(context, url),
+              second: v.removed || !v.embeddable ? null : tr('Повторить'),
+              onSecond: () => setState(() {
+                if (pos > 0) start = pos;
+                error = null;
+              }),
             ),
           )
         : YoutubeView(

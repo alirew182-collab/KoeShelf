@@ -164,6 +164,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     room = ref.read(roomProvider);
     chapters = ref.read(chaptersProvider);
     shown.addListener(_follow);
+    if (_keepFull) {
+      _keepFull = false;
+      full = true;
+      bars = false;
+    }
     _open();
   }
 
@@ -386,7 +391,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     if (_paged) {
       // Лист «Глава прочитана»: тот же жест открывает следующую.
       if (atEnd && d > 0) {
-        next == null ? setState(() => bars = true) : context.pushReplacement(next!);
+        next == null ? setState(() => bars = true) : _turn(next!);
         return;
       }
       return pages.currentState?.step(d);
@@ -450,6 +455,15 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     return true;
   }
 
+  /// Полный экран переходит к следующей главе вместе с человеком.
+  static bool _keepFull = false;
+  bool _handed = false;
+
+  void _turn(String to) {
+    _keepFull = _handed = full;
+    context.pushReplacement(to);
+  }
+
   Future<void> _fullscreen() async {
     full = !full;
     if (Platform.isWindows) {
@@ -471,7 +485,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     if (images != null && speech.key.split('#').first == route) unawaited(speech.stop());
     _rest?.cancel();
     _sleepy();
-    if (Platform.isAndroid) {
+    if (_handed) {
+      // Полный экран принимает следующая глава.
+    } else if (Platform.isAndroid) {
       unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     } else if (full) {
       unawaited(windowManager.setFullScreen(false));
@@ -488,7 +504,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     if (error != null) {
       return Scaffold(
         appBar: AppBar(),
-        body: EmptyState(icon: Icons.broken_image_outlined, title: tr('Не открывается'), text: error),
+        body: EmptyState(
+          icon: Icons.broken_image_outlined,
+          title: tr('Не открывается'),
+          text: error,
+          action: tr('Повторить'),
+          onAction: () {
+            setState(() => error = null);
+            _open();
+          },
+        ),
       );
     }
     if (!ready) return const Scaffold(body: Loading());
@@ -528,7 +553,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                     ],
                   )
                 : FilledButton.icon(
-                    onPressed: () => context.pushReplacement(next!),
+                    onPressed: () => _turn(next!),
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: Text(tr('Следующая глава')),
                   ),
@@ -537,7 +562,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                 padding: const EdgeInsets.only(top: 14),
                 child: Text(tr('Перевёл компьютер, возможны ошибки.'), style: t.textTheme.bodySmall),
               ),
-            if (chapter case final Chapter c)
+            // Источник отвечает за свои главы сам: у него нет страницы на MangaDex.
+            if (chapter case final Chapter c when !c.id.startsWith('mdx:'))
+              if (c.team case final String team)
+                Padding(
+                  padding: const EdgeInsets.only(top: 18),
+                  child: Text(tr('Перевод: {0}', [team]), style: t.textTheme.bodySmall),
+                ),
+            if (chapter case final Chapter c when c.id.startsWith('mdx:'))
               Padding(
                 padding: const EdgeInsets.only(top: 18),
                 child: TextButton(
@@ -800,7 +832,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                                     if (prev != null)
                                       Expanded(
                                         child: TextButton(
-                                          onPressed: () => context.pushReplacement(prev!),
+                                          onPressed: () => _turn(prev!),
                                           child: Text(
                                             chapter == null ? tr('Предыдущая') : tr('Предыдущая глава'),
                                             textAlign: TextAlign.center,
@@ -812,7 +844,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                                     if (next != null)
                                       Expanded(
                                         child: TextButton(
-                                          onPressed: () => context.pushReplacement(next!),
+                                          onPressed: () => _turn(next!),
                                           child: Text(
                                             chapter == null ? tr('Следующая') : tr('Следующая глава'),
                                             textAlign: TextAlign.center,
@@ -1079,17 +1111,26 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                 hint: tr('Заметка, можно оставить пустой'),
                 lines: 3,
               );
-              if (note == null) return;
-              await db
-                  .into(db.bookmarks)
-                  .insertOnConflictUpdate(
-                    BookmarksCompanion.insert(
-                      kind: 'page',
-                      target: '$route?p=$page',
-                      title: title,
-                      note: Value(note.isEmpty ? null : note),
+              if (note == null || !context.mounted) return;
+              final text = Value(note.isEmpty ? null : note);
+              await guard(
+                context,
+                () => db
+                    .into(db.bookmarks)
+                    .insert(
+                      BookmarksCompanion.insert(
+                        kind: 'page',
+                        target: '$route?p=$page',
+                        title: title,
+                        note: text,
+                      ),
+                      // На странице одна закладка: новая заметка заменяет прежнюю.
+                      onConflict: DoUpdate(
+                        (_) => BookmarksCompanion(note: text),
+                        target: [db.bookmarks.kind, db.bookmarks.target],
+                      ),
                     ),
-                  );
+              );
             },
           ),
           for (final b in s.data ?? const <Bookmark>[])

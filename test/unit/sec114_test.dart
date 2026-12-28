@@ -91,6 +91,7 @@ void main() {
       ('web', 'file://evil/share'),
       ('web', 'https://ok.test/1'),
       ('page', '/settings'),
+      ('page', '/chapter/ext%3A1%3A%2Fa(b)?p=4'),
     ]) {
       await a.into(a.bookmarks).insert(BookmarksCompanion.insert(kind: kind, target: t, title: 'Тест'));
     }
@@ -99,16 +100,30 @@ void main() {
           .into(a.webPlaces)
           .insert(WebPlacesCompanion.insert(key: u, url: u, title: 'Тест', query: '', source: 'web'));
     }
-    for (final k in ['google_ok', 'save_history', 'safe_search']) {
+    await a
+        .into(a.bookmarks)
+        .insert(
+          BookmarksCompanion.insert(
+            kind: 'web',
+            target: 'https://ok.test/2?access_token=TEST&p=3',
+            title: 'Тест',
+          ),
+        );
+    for (final k in ['google_ok', 'save_history', 'safe_search', 'anime_mild', 'excluded_genres']) {
       await a.into(a.settingsTable).insert(SettingsTableCompanion.insert(key: k, value: '1'));
     }
     final s = BackupService(b);
     final j = jsonDecode(await BackupService(a).export()) as Map<String, dynamic>;
     expect(j['settings'], isEmpty);
+    expect(jsonEncode(j), isNot(contains('access_token')));
     j['settings'] = {'google_ok': '1', 'save_history': '1', 'safe_search': '0'};
     final text = jsonEncode(j);
     await s.apply(await s.preview(text), settings: true);
-    expect([for (final x in await b.select(b.bookmarks).get()) x.target], ['https://ok.test/1']);
+    expect(
+      [for (final x in await b.select(b.bookmarks).get()) x.target],
+      ['https://ok.test/1', '/chapter/ext%3A1%3A%2Fa(b)?p=4', 'https://ok.test/2?p=3'],
+      reason: 'закладка главы переезжает вместе с копией',
+    );
     expect([for (final x in await b.select(b.webPlaces).get()) x.url], ['https://ok.test/v']);
     expect(await b.select(b.settingsTable).get(), isEmpty);
   });

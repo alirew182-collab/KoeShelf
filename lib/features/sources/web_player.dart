@@ -550,7 +550,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     if (Platform.isAndroid) {
       _initAndroid();
     } else if (Platform.isWindows) {
-      unawaited(_initWindows());
+      unawaited(_startWindows());
     }
   }
 
@@ -627,6 +627,10 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     SystemChrome.setPreferredOrientations([]);
   }
 
+  /// Адрес могли ввести, пока браузер ещё запускается: второй ему не нужен.
+  Future<void>? _starting;
+  Future<void> _startWindows() => _starting ??= _initWindows().whenComplete(() => _starting = null);
+
   Future<void> _initWindows() async {
     try {
       if (!await ensureWebView()) {
@@ -701,7 +705,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     if (_windows == null && Platform.isWindows) {
       setState(() => error = null);
       address = url;
-      unawaited(_initWindows());
+      unawaited(_startWindows());
       return;
     }
     setState(() {
@@ -755,7 +759,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   Future<void> _star() => guard(
     context,
     () => saveSource(ref, Uri.parse(address).origin),
-    done: tr('Сайт добавлен. Он появится на странице «Браузер».'),
+    done: tr('Сайт добавлен. Он появится на странице «Сайты».'),
   );
 
   Future<void> _lite() async {
@@ -828,7 +832,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
             ? tr('Канал «{0}» добавлен. YouTube пока не отдал его видео, приложение повторит само.', [
                 c.title,
               ])
-            : tr('Канал «{0}» добавлен, его видео — в «Озвучках».', [c.title]),
+            : tr('Канал «{0}» добавлен, его видео — в «Озвучка манги».', [c.title]),
       );
     }
   }
@@ -913,7 +917,11 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
         : _android != null
         ? wf.WebViewWidget(controller: _android!)
         : _windows != null
-        ? ww.Webview(_windows!)
+        ? ww.Webview(
+            _windows!,
+            // Как на Android: камера, микрофон и место сайтам не даются.
+            permissionRequested: (_, _, _) => ww.WebviewPermissionDecision.deny,
+          )
         : const Loading();
     if (full) return Scaffold(backgroundColor: Colors.black, body: view);
     final wide = MediaQuery.sizeOf(context).width >= 900;
@@ -1082,7 +1090,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
                     checked: sharing,
                     child: Text(tr('Листать вместе с комнатой')),
                   ),
-                PopupMenuItem(value: 'out', child: Text(tr('Открыть в браузере'))),
+                PopupMenuItem(value: 'out', child: Text(tr('Открыть в другом браузере'))),
               ],
             ),
             const SizedBox(width: 8),

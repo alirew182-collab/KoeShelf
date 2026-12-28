@@ -116,8 +116,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 if (v == 'rename') {
                   final n = await askText(context, tr('Название коллекции'), initial: c.name);
                   if (n == null || n.isEmpty || !context.mounted) return;
-                  await guard(context, () => lib.renameCollection(c.id, n));
-                  setState(() => collection = c.copyWith(name: n));
+                  final ok = await guard(context, () async {
+                    await lib.renameCollection(c.id, n);
+                    return true;
+                  });
+                  if (ok != null && mounted) setState(() => collection = c.copyWith(name: n));
                 } else if (await confirm(
                   context,
                   tr('Удалить коллекцию «{0}»?', [c.name]),

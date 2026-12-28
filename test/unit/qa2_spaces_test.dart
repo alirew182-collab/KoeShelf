@@ -137,6 +137,33 @@ void main() {
     expect(so.doc!.members.length, 2);
   });
 
+  test('S6 вышел без интернета: владелец узнаёт, когда связь вернулась, даже после перезапуска', () async {
+    final (o, so) = await owner();
+    final link = await o.hub.invite(so);
+    final a = device('Аня'), sa = await a.hub.join(link, 'Аня');
+    await until(() => sa.active);
+    final port = r.port, kept = [...r.events];
+    await r.stop();
+    await a.hub.forget(sa);
+    expect(a.hub.spaces, isEmpty);
+    a.c.dispose();
+    a.open();
+    r = await FakeRelay.start(port);
+    r.events.addAll(kept);
+    await a.hub.load();
+    expect(a.hub.spaces, isEmpty, reason: 'в списке сервера уже нет');
+    await until(() => so.doc!.members.length == 1, 'владелец узнал', 60);
+  }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('S7 отозванная заявка пропадает у владельца', () async {
+    final (o, so) = await owner(Access.approve);
+    final link = await o.hub.invite(so);
+    final a = device('Аня'), sa = await a.hub.join(link, 'Аня');
+    await until(() => so.desk!.pending.length == 1 && sa.status == 'wait', 'заявка пришла');
+    await a.hub.forget(sa);
+    await until(() => so.desk!.pending.isEmpty, 'заявки больше нет');
+  });
+
   test('T1 прежний spaces.json', () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final dir = Directory.systemTemp.createTempSync('koeqt');

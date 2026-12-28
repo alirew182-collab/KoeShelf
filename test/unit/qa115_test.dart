@@ -122,6 +122,20 @@ void main() {
     first.close();
     expect((await db.select(db.chapters).get()).where((x) => x.localDir != null), isEmpty);
 
+    // Сервер отказал, человек отменил: недокачанная папка не остаётся занимать место.
+    busy = true;
+    final broken = repo(true)..download([(await db.select(db.chapters).get()).first]);
+    while ((broken.loading['mdx:1'] ?? 0) >= 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    final folder = Directory('${root.path}/chapters/mdx_1');
+    expect(folder.existsSync(), isTrue);
+    broken.cancel('mdx:1');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    expect(folder.existsSync(), isFalse);
+    broken.close();
+    busy = false;
+
     // Приложение закрыто, работает фоновая задача: обычная глава скачана, глава расширения дождётся запуска.
     await db.setSyncValue('chapter_queue', 'mdx:1\next:11:/тест');
     final quiet = repo(true);

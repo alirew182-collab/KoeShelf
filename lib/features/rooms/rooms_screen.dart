@@ -100,7 +100,7 @@ class _RoomsScreenState extends ConsumerState<RoomsScreen> {
   // Создаются в initState: поле сервера бывает не показано, а читать ref при закрытии уже нельзя.
   late final TextEditingController name, server;
   final invite = TextEditingController(), title = TextEditingController();
-  String kind = 'read';
+  static const kind = 'read';
   double limit = 8;
   bool chat = false, own = true, busy = false;
 
@@ -209,18 +209,6 @@ class _RoomsScreenState extends ConsumerState<RoomsScreen> {
             decoration: InputDecoration(labelText: tr('Название'), counterText: ''),
           ),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final k in roomKinds.entries)
-                ChoiceChip(
-                  label: Text(k.value),
-                  selected: kind == k.key,
-                  onSelected: (_) => setState(() => kind = k.key),
-                ),
-            ],
-          ),
           Row(
             children: [
               Text(tr('Мест: {0}', [limit.round()])),
@@ -242,51 +230,53 @@ class _RoomsScreenState extends ConsumerState<RoomsScreen> {
             value: chat,
             onChanged: (v) => setState(() => chat = v),
           ),
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            shape: const Border(),
-            title: Text(tr('Для опытных')),
-            subtitle: Text(own ? tr('На этом устройстве') : tr('На своём сервере')),
-            children: [
-              RadioGroup<bool>(
-                groupValue: own,
-                onChanged: (v) => setState(() => own = v!),
-                child: Column(
-                  children: [
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: true,
-                      title: Text(tr('На этом устройстве')),
-                      subtitle: Text(
-                        tr(
-                          'Для тех, кто в одной сети с вами, например дома. Приложение должно оставаться открытым.',
+          // Свой отдельный сервер видит только тот, кто уже им пользуется: друзьям из интернета служит «Создать сервер».
+          if (server.text.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              shape: const Border(),
+              title: Text(tr('Для опытных')),
+              subtitle: Text(own ? tr('На этом устройстве') : tr('На своём сервере')),
+              children: [
+                RadioGroup<bool>(
+                  groupValue: own,
+                  onChanged: (v) => setState(() => own = v!),
+                  child: Column(
+                    children: [
+                      RadioListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: true,
+                        title: Text(tr('На этом устройстве')),
+                        subtitle: Text(
+                          tr(
+                            'Для тех, кто в одной сети с вами, например дома. Приложение должно оставаться открытым.',
+                          ),
                         ),
                       ),
-                    ),
-                    RadioListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: false,
-                      title: Text(tr('На своём сервере')),
-                      subtitle: Text(
-                        tr(
-                          'Для друзей из интернета. Как запустить сервер бесплатно, написано в разделе «Помощь».',
+                      RadioListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: false,
+                        title: Text(tr('На своём сервере')),
+                        subtitle: Text(
+                          tr(
+                            'Для друзей из интернета. Как запустить сервер бесплатно, написано в разделе «Помощь».',
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              if (!own)
-                TextField(
-                  controller: server,
-                  autocorrect: false,
-                  decoration: InputDecoration(
-                    labelText: tr('Адрес сервера'),
-                    hintText: 'https://rooms.example.org',
+                    ],
                   ),
                 ),
-            ],
-          ),
+                if (!own)
+                  TextField(
+                    controller: server,
+                    autocorrect: false,
+                    decoration: InputDecoration(
+                      labelText: tr('Адрес сервера'),
+                      hintText: 'https://rooms.example.org',
+                    ),
+                  ),
+              ],
+            ),
           const SizedBox(height: 16),
           Align(
             alignment: Alignment.centerLeft,
@@ -374,16 +364,6 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (r.hosting && Platform.isAndroid)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(
-                tr(
-                  'Не сворачивайте приложение: комната работает на вашем телефоне и закроется, если Android его остановит.',
-                ),
-                style: t.textTheme.bodySmall,
-              ),
-            ),
           if (!r.online)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -435,7 +415,7 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
             Text(
               r.space == null
                   ? tr(
-                      'Комната работает на вашем устройстве и видна только в вашей сети Wi-Fi. Не сворачивайте приложение надолго.',
+                      'Комната работает на вашем устройстве и видна только в вашей сети Wi-Fi. Не закрывайте приложение: комната закроется у всех.',
                     )
                   : tr('Комната открыта на вашем устройстве. Если закрыть приложение, она закроется у всех.'),
               style: t.textTheme.bodySmall,
@@ -472,7 +452,6 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                   segments: [
                     ButtonSegment(value: RoomMode.follow, label: Text(tr('Вместе со всеми'))),
                     ButtonSegment(value: RoomMode.free, label: Text(tr('Сам по себе'))),
-                    ButtonSegment(value: RoomMode.paused, label: Text(tr('Пауза'))),
                   ],
                   selected: {r.mode},
                   onSelectionChanged: (v) => r.setMode(v.first),
@@ -559,7 +538,7 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                   if (m.maker) tr('создатель'),
                   if (m.watch) tr('наблюдатель'),
                   if (!m.online) tr('нет связи'),
-                  if (m.ready) tr('на месте'),
+                  if (m.ready) tr('готов'),
                   if (m.at.isNotEmpty) m.at,
                 ].join(' · '),
               ),

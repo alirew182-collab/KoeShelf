@@ -44,6 +44,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   @override
   void dispose() {
     _text.dispose();
+    scroll.dispose();
     super.dispose();
   }
 
@@ -88,7 +89,15 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       error = errorText(x);
     }
     setState(() => loading = false);
+    if (error == null && !end) _fill();
   }
+
+  /// Большое окно вмещает страницу целиком: прокрутки нет, поэтому догружаем сами.
+  void _fill() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && scroll.hasClients && scroll.position.extentAfter < 900) _more();
+  });
+
+  final scroll = ScrollController();
 
   void _search() {
     final asked = _text.text.trim().isNotEmpty || filters != null;
@@ -163,6 +172,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
           return false;
         },
         child: CustomScrollView(
+          controller: scroll,
           slivers: [
             SliverPadding(
               padding: EdgeInsets.fromLTRB(p, 12, p, 12),

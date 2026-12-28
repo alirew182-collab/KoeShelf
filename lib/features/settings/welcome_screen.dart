@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/language.dart';
 import '../../app/providers.dart';
 import '../../shared/widgets.dart';
+import '../../core/database/database.dart';
 import '../../core/i18n.dart';
 
 /// Самый первый экран: на каком языке показывать приложение.
@@ -116,6 +117,10 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     )..where((t) => t.state.equals('candidate') & t.language.equals(lang))).get();
     for (final x in list) {
       await c.setState(x.id, 'tracked');
+      // Человек эти каналы не выбирал: они наполняют полки, но не присылают уведомления.
+      await (db.update(
+        db.channels,
+      )..where((t) => t.id.equals(x.id))).write(const ChannelsCompanion(notify: Value(false)));
     }
     // Список ещё не загрузился — каналы подключатся при следующем запуске.
     if (list.isNotEmpty) await settings.set('auto_channels', 1);

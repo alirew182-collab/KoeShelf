@@ -148,7 +148,7 @@ class ChannelsRepository {
         _yt.hasKey
             ? (await _yt.videos([id])).firstOrNull?.channelId ?? (throw AppError(tr('Видео не найдено.')))
             : throw AppError(
-                tr('Откройте канал этого видео в разделе «Браузер» и нажмите «Добавить канал».'),
+                tr('Откройте канал этого видео в «Смотреть» → «Сайты» и нажмите «Добавить канал».'),
               ),
       null => throw AppError(
         tr('Не похоже на канал YouTube. Подойдёт ссылка, @имя или ID, который начинается с UC.'),
@@ -191,7 +191,9 @@ class ChannelsRepository {
   Future<String> _resolveHandle(String h) async {
     if (!_yt.hasKey) {
       throw AppError(
-        tr('Откройте этот канал в разделе «Браузер» и нажмите «Добавить канал»: так ключ YouTube не нужен.'),
+        tr(
+          'Откройте этот канал в «Смотреть» → «Сайты» и нажмите «Добавить канал»: так ключ YouTube не нужен.',
+        ),
       );
     }
     final c = (await _yt.channels(handle: h)).firstOrNull;
@@ -228,6 +230,9 @@ class ChannelsRepository {
           ),
         ),
       );
+
+  /// Видео, найденные этим обновлением впервые.
+  final _fresh = <String>{};
 
   Future<int> _saveVideos(List<YtVideo> list) async {
     final known = {
@@ -269,6 +274,7 @@ class ChannelsRepository {
         );
       }
     });
+    _fresh.addAll(list.map((v) => v.id).where((id) => !known.contains(id)));
     return list.length - known.length;
   }
 
@@ -423,6 +429,7 @@ class ChannelsRepository {
     }
     if (due.isEmpty) return;
     final started = DateTime.now();
+    _fresh.clear();
     var failed = 0;
     String? fatal = extra;
     final notify = <String>{};
@@ -477,7 +484,7 @@ class ChannelsRepository {
         ),
       );
       await _checkRemoved();
-      await _notifier.publishNewVideos(notify, since: started);
+      await _notifier.publishNewVideos(notify, since: started, only: {..._fresh});
     } catch (e) {
       fatal ??= errorText(e);
     }

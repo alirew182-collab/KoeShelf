@@ -62,7 +62,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
   /// Сначала локальные записи, затем следующая страница из сети.
   Future<void> _more() async {
     if (loading || (localEnd && remoteEnd)) return;
-    final e = epoch;
+    final e = epoch, had = items.length;
     setState(() {
       loading = true;
       error = null;
@@ -91,7 +91,22 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
       remotePage = remotePage > 0 ? remotePage - 1 : 0;
       remoteEnd = localEnd = true;
     }
-    if (mounted) setState(() => loading = false);
+    if (!mounted) return;
+    setState(() => loading = false);
+    if (error == null && items.length > had) _fill();
+  }
+
+  /// Большое окно вмещает страницу целиком: прокрутки нет, поэтому догружаем сами.
+  void _fill() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && scroll.hasClients && scroll.position.extentAfter < 900) _more();
+  });
+
+  final scroll = ScrollController();
+
+  @override
+  void dispose() {
+    scroll.dispose();
+    super.dispose();
   }
 
   static List<WorkCard> _merge(List<WorkCard> a, List<WorkCard> b) {
@@ -200,6 +215,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 return false;
               },
               child: CustomScrollView(
+                controller: scroll,
                 slivers: [
                   SliverToBoxAdapter(
                     child: Padding(

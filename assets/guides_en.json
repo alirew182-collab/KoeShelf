@@ -54,7 +54,7 @@
   "intro": "The app translates a Russian chapter right on the pages.",
   "steps": [
    "Open a story and tap “Read with translation”.",
-   "The first time, choose how: “On this device” downloads a translator once and then works offline, the text goes nowhere. “AI” is more accurate but receives the page text and needs the internet.",
+   "The first time, choose how: “On this device” downloads a translator once and then works offline, the text goes nowhere. “Over the internet” is more accurate, but the page text goes to an AI and it needs the internet.",
    "Tap a line to see it large and in the original. If you turn pages, press and hold it.",
    "“Original” at the top turns translation off, “Translate” turns it on.",
    "Names come out differently? Add them in Settings → Advanced → Name dictionary.",
@@ -692,43 +692,5 @@
    "The archive opens"
   ],
   "links": []
- },
- {
-  "id": "rooms",
-  "title": "A room on your own machine (advanced)",
-  "intro": "Usually you do not need this: “Together” → “Create a server” works right away. This way is for those who want to keep everything on their own machine.",
-  "steps": [
-   "Take the server folder from the KoeShelf sources and install Dart.",
-   "Run in it: dart pub get, then dart run bin/server.dart.",
-   "To try it out, open a second terminal and get a temporary address: cloudflared tunnel --url http://localhost:8787",
-   "Copy the https://… address into Server address and create a room.",
-   "Send the invitation link to your friends.",
-   "For permanent use build the image: docker build -t koeshelf-rooms . and run it on your server behind HTTPS."
-  ],
-  "tools": "Dart or Docker, cloudflared. Cloudflare’s quick tunnel is free but has no guarantees and is meant for trials.",
-  "example": "A home computer runs the server and the tunnel, five friends read a chapter together.",
-  "mistakes": [
-   "Opening the port without HTTPS: commands and chat travel unencrypted.",
-   "Closing the terminal: the room disappears."
-  ],
-  "checklist": [
-   "The address starts with https://",
-   "A friend joined by the link",
-   "The server is stopped afterwards"
-  ],
-  "links": [
-   {
-    "title": "Cloudflare: quick tunnels",
-    "url": "https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/"
-   },
-   {
-    "title": "Docker: installation",
-    "url": "https://docs.docker.com/get-docker/"
-   },
-   {
-    "title": "Dart: installation",
-    "url": "https://dart.dev/get-dart"
-   }
-  ]
  }
 ]

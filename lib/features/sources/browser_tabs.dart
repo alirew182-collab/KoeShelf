@@ -380,7 +380,7 @@ class _WebShelfScreenState extends ConsumerState<WebShelfScreen> {
         return EmptyState(
           icon: Icons.bookmark_border_rounded,
           title: tr('Закладок нет'),
-          text: tr('Их ставят звёздочкой в браузере и кнопкой в читалке.'),
+          text: tr('Их ставят в меню «Ещё» браузера и кнопкой в читалке.'),
         );
       }
       return ListView(

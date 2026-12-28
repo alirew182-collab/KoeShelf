@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart' show Hmac, Pbkdf2, SecretKey;
@@ -9,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/errors.dart';
 import '../core/i18n.dart';
+import '../core/links.dart' show appChannel;
 import '../features/rooms/call.dart';
 import '../shared/widgets.dart';
 import 'providers.dart';
@@ -60,7 +62,9 @@ class AppLock extends Notifier<bool> {
     final s = ref.read(settingsProvider).raw, n = ref.read(settingsProvider.notifier);
     if (wait() > Duration.zero) return false;
     final parts = (s['pin'] ?? '').split(' ');
-    if (parts.length != 2) return true;
+    if (s['pin'] == null) return true;
+    // Испорченная запись не открывает вход: остаётся начать заново.
+    if (parts.length != 2) return false;
     if (await _hash(code, parts.first) == parts.last) {
       await n.set('pin_miss', null);
       return true;
@@ -114,6 +118,12 @@ class _LockGateState extends ConsumerState<LockGate> {
     super.initState();
     final l = ref.read(lockProvider.notifier);
     _life = AppLifecycleListener(onHide: l.leave, onShow: l.back);
+    // Android хранит снимок экрана для списка недавних приложений: с кодом его быть не должно.
+    if (Platform.isAndroid) {
+      ref.listenManual(settingsProvider.select((s) => s.raw['pin'] != null), (_, on) {
+        unawaited(appChannel.invokeMethod<void>('private', on).catchError((Object _) {}));
+      }, fireImmediately: true);
+    }
   }
 
   @override
@@ -359,7 +369,7 @@ class _PinDialogState extends ConsumerState<PinDialog> {
           children: [
             Text(
               tr(
-                'Код спросят при запуске и после минуты в свёрнутом виде. Он закрывает экран, но не шифрует файлы на диске. Запомните его: восстановить нельзя.',
+                'Код спросят при запуске и после минуты в свёрнутом виде. Он закрывает экран, но не шифрует файлы на диске. Запомните его: восстановить нельзя. В уведомлениях названия остаются видны.',
               ),
             ),
             if (has) ...[const SizedBox(height: 12), PinField(old, label: tr('Прежний код'))],

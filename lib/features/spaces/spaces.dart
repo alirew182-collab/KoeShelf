@@ -195,6 +195,9 @@ class SpacesHub extends ChangeNotifier {
   /// Где лежит файл с серверами; null — папка данных приложения.
   final Directory? folder;
   final spaces = <Space>[];
+
+  /// Отсюда вышли, но владелец ещё не знает: просьба ждёт связи и переживает перезапуск.
+  final _leaving = <Space>[];
   final notes = StreamController<String>.broadcast();
   Future<void>? _loaded;
   bool _disposed = false;
@@ -214,7 +217,9 @@ class SpacesHub extends ChangeNotifier {
           try {
             s = Space.parse(j);
           } catch (_) {}
-          if (s == null) {
+          if (s != null && !s.mine && (j as Map)['leaving'] == true) {
+            _leaving.add(s);
+          } else if (s == null) {
             bad = true;
           } else if (byId(s.id) == null) {
             spaces.add(s);
@@ -242,6 +247,10 @@ class SpacesHub extends ChangeNotifier {
         unawaited(_send(s, {'t': 'join', 's': s.invite, 'name': s.myName ?? ''}));
       }
     }
+    for (final s in _leaving) {
+      _open(s);
+      unawaited(_bye(s));
+    }
     notifyListeners();
   }();
 
@@ -253,7 +262,13 @@ class SpacesHub extends ChangeNotifier {
     if (_disposed && spaces.isEmpty) return;
     try {
       final f = await _file, part = File('${f.path}.part');
-      await part.writeAsString(jsonEncode([for (final s in spaces) s.toJson()]), flush: true);
+      await part.writeAsString(
+        jsonEncode([
+          for (final s in spaces) s.toJson(),
+          for (final s in _leaving) {...s.toJson(), 'leaving': true},
+        ]),
+        flush: true,
+      );
       await part.rename(f.path);
       _retry?.cancel();
       _retry = null;
@@ -272,8 +287,9 @@ class SpacesHub extends ChangeNotifier {
   /// «Удалить все данные»: серверы и ключи этого устройства.
   Future<void> wipe() async {
     await load();
-    final all = [...spaces];
+    final all = [...spaces, ..._leaving];
     spaces.clear();
+    _leaving.clear();
     for (final s in all) {
       await _shut(s);
     }
@@ -600,6 +616,7 @@ class SpacesHub extends ChangeNotifier {
           : desk.pending.any((w) => w.pub == pub)
           ? 'wait'
           : s.answers[pub]?.values.lastOrNull ?? 'removed';
+      final sent = jsonEncode(s.answers[pub]);
       final k = await NostrCrypto.instance.shared(s.secretKey, pub);
       final grant = await seal(k, {
         'status': status == 'ok' && m == null ? 'removed' : status,
@@ -611,8 +628,11 @@ class SpacesHub extends ChangeNotifier {
         },
       }, 'grant ${s.id} $pub');
       if (await pool.publish(await _event(s, 'g:$pub', grant, to: pub))) {
-        s._regrant.remove(pub);
-        if (m == null) s.answers.remove(pub);
+        // Пока ответ уходил, человек мог попросить ещё о чём-то: тогда отвечаем и на это.
+        if (jsonEncode(s.answers[pub]) == sent) {
+          s._regrant.remove(pub);
+          if (m == null) s.answers.remove(pub);
+        }
       } else {
         ok = false;
       }
@@ -641,7 +661,7 @@ class SpacesHub extends ChangeNotifier {
   // ---------- Участник ----------
 
   Future<void> _fromOwner(Space s, NostrEvent e) async {
-    if (e.pub != s.id) return;
+    if (e.pub != s.id || _leaving.contains(s)) return;
     if (e.tag('d') == 's') return _readDoc(s, e);
     final k = await NostrCrypto.instance.shared(s.secretKey, s.id);
     final g = await unseal(k, e.content, 'grant ${s.id} ${s.me}');
@@ -839,13 +859,27 @@ class SpacesHub extends ChangeNotifier {
 
   /// Убрать сервер с этого устройства. Свой перед этим удаляется для всех.
   Future<void> forget(Space s) async {
-    if (!s.mine && s.active) {
-      await _send(s, {'t': 'leave'}).timeout(const Duration(seconds: 5), onTimeout: () => false);
-    }
+    final tell = !s.mine && (s.active || {'asked', 'wait'}.contains(s.status));
     spaces.remove(s);
-    await _shut(s);
+    if (tell) _leaving.add(s);
     notifyListeners();
     await _save();
+    if (tell) return _bye(s).timeout(const Duration(seconds: 5), onTimeout: () {});
+    await _shut(s);
+  }
+
+  /// Сообщает владельцу об уходе. Нет связи — повторяем, пока не дойдёт.
+  Future<void> _bye(Space s) async {
+    if (_disposed || !_leaving.contains(s)) return;
+    if (!await _send(s, {'t': 'leave'})) {
+      if (!_disposed && _leaving.contains(s)) {
+        s._flush = Timer(const Duration(seconds: 30), () => unawaited(_bye(s)));
+      }
+      return;
+    }
+    _leaving.remove(s);
+    await _shut(s);
+    if (!_disposed) await _save();
   }
 
   // ---------- Перенос своего сервера ----------
@@ -992,7 +1026,7 @@ class SpacesHub extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _retry?.cancel();
-    for (final s in spaces) {
+    for (final s in [...spaces, ..._leaving]) {
       unawaited(_shut(s));
     }
     unawaited(notes.close());

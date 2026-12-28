@@ -108,6 +108,7 @@ void main() {
     final db = a.container.read(dbProvider);
     final l = await t.runAsync(() => (db.select(db.channels)..where((c) => c.state.equals('tracked'))).get());
     expect(l, isNotEmpty, reason: 'каналы подключены без вопросов');
+    expect(l!.where((c) => c.notify), isEmpty, reason: 'человек их не выбирал: уведомлений нет');
     await close(t);
   });
 

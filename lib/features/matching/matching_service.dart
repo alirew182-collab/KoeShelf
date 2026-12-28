@@ -64,14 +64,14 @@ class MatchingService {
           b.update(
             _db.videos,
             _parsed(p, v, MatchResult(id ?? 0, id == null ? 0 : 1)),
-            where: (t) => t.id.equals(v.id),
+            where: (t) => t.id.equals(v.id) & t.manual.equals(false),
           );
           continue;
         }
         final skip = _notDub(p) && !_picked.contains(v.id);
         final m = skip ? null : matcher.match(p.candidates);
         if (m?.auto ?? false) matched++;
-        b.update(_db.videos, _parsed(p, v, m), where: (t) => t.id.equals(v.id));
+        b.update(_db.videos, _parsed(p, v, m), where: (t) => t.id.equals(v.id) & t.manual.equals(false));
         if (!(m?.auto ?? false) && key.length > 4 && !skip) {
           unknown.putIfAbsent(key, () => []).add((v, p));
         }
@@ -108,7 +108,9 @@ class MatchingService {
         final m = own != null ? MatchResult(own, 1) : matcher.match(p.candidates);
         if (m == null) continue;
         if (m.auto) matched++;
-        await (_db.update(_db.videos)..where((t) => t.id.equals(v.id))).write(_parsed(p, v, m));
+        await (_db.update(
+          _db.videos,
+        )..where((t) => t.id.equals(v.id) & t.manual.equals(false))).write(_parsed(p, v, m));
       }
     }
     return matched;
@@ -166,7 +168,9 @@ class MatchingService {
           continue;
         }
         for (final (v, p) in unknown[q.$1]!) {
-          await (_db.update(_db.videos)..where((t) => t.id.equals(v.id))).write(_parsed(p, v, m));
+          await (_db.update(
+            _db.videos,
+          )..where((t) => t.id.equals(v.id) & t.manual.equals(false))).write(_parsed(p, v, m));
         }
         if (m.auto) {
           matched += unknown[q.$1]!.length;

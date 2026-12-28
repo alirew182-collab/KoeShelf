@@ -613,7 +613,12 @@ class _Block extends ConsumerWidget {
     final title = homeBlocks[id]!;
     switch (id) {
       case 'continue':
-        final l = ref.watch(resumeProvider).value ?? const <ResumeItem>[];
+        // Самое свежее уже стоит в большой карточке сверху.
+        final top = ref.watch(_lastProvider);
+        final l = [
+          for (final x in ref.watch(resumeProvider).value ?? const <ResumeItem>[])
+            if (top == null || top.work != null || x.title != top.title || x.image != top.cover) x,
+        ];
         if (l.isEmpty) return const SizedBox.shrink();
         final w = isWide(context) ? 288.0 : 232.0;
         return Column(
@@ -724,7 +729,7 @@ class _Block extends ConsumerWidget {
                 itemCount: l.length,
                 itemBuilder: (_, i) => InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: () => context.push('/channel/${l[i].channel.id}'),
+                  onTap: () => context.push('/channel/${Uri.encodeComponent(l[i].channel.id)}'),
                   child: SizedBox(
                     width: 100,
                     child: Column(
