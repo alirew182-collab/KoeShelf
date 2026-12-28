@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
@@ -496,23 +497,26 @@ class _Tabs extends StatelessWidget {
     child: Row(
       children: [
         Expanded(
-          child: ListView(
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.fromLTRB(pagePadding(context), 6, 8, 2),
-            children: [
-              for (final (p, name) in tabs)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Center(
-                    child: ChoiceChip(
-                      label: Text(name),
-                      selected: path == p,
-                      showCheckmark: false,
-                      onSelected: (_) => context.go(p),
+            child: Row(
+              children: [
+                for (final (p, name) in tabs)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _InView(
+                      path == p,
+                      child: ChoiceChip(
+                        label: Text(name),
+                        selected: path == p,
+                        showCheckmark: false,
+                        onSelected: (_) => context.go(p),
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         if (tabs.first.$1 == '/library')
@@ -613,4 +617,34 @@ class RefreshBar extends ConsumerWidget {
             ),
           ),
   );
+}
+
+/// Открытая вкладка видна целиком, даже если на узком экране она не помещалась.
+class _InView extends StatefulWidget {
+  const _InView(this.selected, {required this.child});
+  final bool selected;
+  final Widget child;
+  @override
+  State<_InView> createState() => _InViewState();
+}
+
+class _InViewState extends State<_InView> {
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && widget.selected) unawaited(Scrollable.ensureVisible(context, alignment: 0.5));
+  });
+
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(_InView old) {
+    super.didUpdateWidget(old);
+    if (widget.selected && !old.selected) _show();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

@@ -36,6 +36,19 @@ void main() {
     await close(t);
   });
 
+  testWidgets('с карточки можно сразу начать читать вместе', (t) async {
+    await pumpApp(t, route: '/work/{id}', size: small);
+    await t.tap(find.byType(PopupMenuButton<String>).first);
+    await settle(t, 6);
+    await t.tap(find.text('Читать и смотреть вместе'));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await settle(t, 6);
+    // Своего сервера ещё нет: сразу предлагают его создать, а не отправляют искать раздел.
+    expect(find.text('Создать и позвать друга'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
   testWidgets('настройки: главное сверху, остальное спрятано', (t) async {
     final a = await pumpApp(t, route: '/settings', size: small);
     expect(find.text('Размер текста'), findsOneWidget);

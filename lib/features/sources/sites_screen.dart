@@ -80,7 +80,7 @@ class _SitesScreenState extends ConsumerState<SitesScreen> {
       ),
     );
     return Scaffold(
-      appBar: AppBar(title: Text(widget.read ? tr('Читать на сайтах') : tr('Браузер'))),
+      appBar: AppBar(title: Text(widget.read ? tr('Читать на сайтах') : tr('Смотреть на сайтах'))),
       body: ListView(
         padding: const EdgeInsets.only(bottom: 28),
         children: [

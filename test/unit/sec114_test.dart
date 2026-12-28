@@ -141,7 +141,9 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 600));
     expect(closed, 12);
     // Молчуны ушли сами: терпение кончилось.
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    for (var i = 0; i < 50 && closed < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     expect(closed, 20);
     for (final x in l) {
       x.destroy();

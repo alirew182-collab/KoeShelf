@@ -202,15 +202,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               const SizedBox(width: 8),
             ],
           ),
-          floatingActionButton: part != null
-              ? null
-              : FloatingActionButton.extended(
-                  onPressed: loading ? null : _add,
-                  icon: const Icon(Icons.add_link_rounded),
-                  label: Text(tr('Добавить по ссылке')),
-                ),
           body: ListView(
-            padding: const EdgeInsets.only(bottom: 100),
+            padding: const EdgeInsets.only(bottom: 32),
             children: [
               if (loading) const LinearProgressIndicator(minHeight: 2) else const SizedBox(height: 2),
               if (part case final v?)
@@ -273,6 +266,19 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                       'Не хватает произведений? Другие сайты подключаются по ссылке на набор источников для Mihon. Есть такая ссылка — нажмите «Добавить по ссылке», и сайты появятся здесь, в поиске и на карточках. Без неё всё остальное работает как обычно.',
                     ),
                     style: t.textTheme.bodyMedium,
+                  ),
+                ),
+              // Кнопка в самом списке: поверх него она закрывала текст.
+              if (part == null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(p, 16, p, 0),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: loading ? null : _add,
+                      icon: const Icon(Icons.add_link_rounded),
+                      label: Text(tr('Добавить по ссылке')),
+                    ),
                   ),
                 ),
               if (repos.isNotEmpty) ...[

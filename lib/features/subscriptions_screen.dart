@@ -41,7 +41,7 @@ class SubscriptionsScreen extends ConsumerWidget {
     length: 2,
     child: Scaffold(
       appBar: AppBar(
-        title: Text(tr('Подписки')),
+        title: Text(tr('Слежу')),
         actions: [
           IconButton(
             tooltip: tr('Обновить каналы'),

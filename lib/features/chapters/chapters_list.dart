@@ -170,9 +170,13 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
       if (!mounted) return;
       if (l.isEmpty || mixed && more == otherLanguage(language)) {
         if (l.isNotEmpty) setState(() => loading = false);
-        await repo
-            .sync(id, more, force: force)
-            .then((n) => english = more != otherLanguage(language) && (n ?? 0) > 0, onError: (_) {});
+        try {
+          final n = await repo.sync(id, more, force: force);
+          english = more != otherLanguage(language) && (n ?? 0) > 0;
+        } catch (e) {
+          // Второй язык — запасной: без него показываем то, что есть.
+          debugPrint('главы, $more: $e');
+        }
       }
     }
     if (!mounted) return;
