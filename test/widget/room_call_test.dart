@@ -51,7 +51,7 @@ void main() {
     await t.ensureVisible(find.text('Говорить голосом'));
     await t.tap(find.text('Говорить голосом'));
     await settle(t);
-    expect(find.textContaining('нигде не записывается'), findsOneWidget);
+    expect(find.textContaining('разговор не записывает'), findsOneWidget);
     await t.tap(find.text('Отмена'));
     await settle(t);
     expect(me.mine?.mic, isNull);

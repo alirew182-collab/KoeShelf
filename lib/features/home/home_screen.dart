@@ -276,6 +276,9 @@ typedef _Last = ({
   String? cover,
   IconData icon,
   int? work,
+
+  /// Ключ просмотра: такую запись можно убрать прямо с карточки.
+  String? key,
   void Function(BuildContext, WidgetRef) open,
 });
 
@@ -290,6 +293,7 @@ final _lastProvider = Provider.autoDispose<_Last?>((ref) {
           cover: x.image,
           icon: x.icon,
           work: null,
+          key: x.key,
           open: x.open,
         ),
       ),
@@ -302,6 +306,7 @@ final _lastProvider = Provider.autoDispose<_Last?>((ref) {
           cover: w.coverUrl,
           icon: Icons.menu_book_rounded,
           work: w.id,
+          key: null,
           open: (context, ref) =>
               context.push(_reading(p, c, p.finished ? ref.read(afterChapterProvider(c)).value : null).$2),
         ),
@@ -316,6 +321,7 @@ final _lastProvider = Provider.autoDispose<_Last?>((ref) {
             cover: null,
             icon: Icons.menu_book_rounded,
             work: null,
+            key: null,
             open: (context, ref) => openMedia(context, ref, m),
           ),
         ),
@@ -430,6 +436,12 @@ class _ContinueCard extends ConsumerWidget {
                         ],
                       ),
                     ),
+                    if (last.key case final key?)
+                      IconButton(
+                        tooltip: tr('Убрать из списка'),
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => forgetResume(ref.read(dbProvider), key),
+                      ),
                   ],
                 ),
               ),
@@ -617,7 +629,7 @@ class _Block extends ConsumerWidget {
         final top = ref.watch(_lastProvider);
         final l = [
           for (final x in ref.watch(resumeProvider).value ?? const <ResumeItem>[])
-            if (top == null || top.work != null || x.title != top.title || x.image != top.cover) x,
+            if (top?.key != x.key) x,
         ];
         if (l.isEmpty) return const SizedBox.shrink();
         final w = isWide(context) ? 288.0 : 232.0;

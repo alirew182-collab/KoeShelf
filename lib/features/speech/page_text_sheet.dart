@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
-import '../../app/providers.dart';
 import '../reader/translate.dart' show askTranslate, translateBy;
 import '../voices/voices_screen.dart' show ensureVoice;
 import 'speech.dart';

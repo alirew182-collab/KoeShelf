@@ -2183,5 +2183,6 @@
  "Полка, история, закладки, заметки и проекты. Файл не зашифрован: храните его у себя.": "Library, history, bookmarks, notes and projects. The file is not encrypted: keep it to yourself.",
  "В интернет-сервис ({0}) уйдут ваш вопрос, для советов — до 12 названий, которые вам понравились, и названия видео, которые приложение не узнало само. Имя, история и файлы не отправляются. Выключить можно в настройках.": "The online service ({0}) will receive your question, up to 12 titles you liked for suggestions, and the names of videos the app could not recognize itself. Your name, history and files are not sent. You can turn this off in settings.",
  "KoeShelf разговор не записывает. Звук идёт между устройствами, поэтому участники, а также Cloudflare и Google, которые помогают соединиться, увидят ваш сетевой адрес (IP). Говорите с теми, кого знаете.": "KoeShelf does not record the call. Sound goes between devices, so participants, as well as Cloudflare and Google, which help you connect, will see your network address (IP). Talk with people you know.",
- "Запись прервалась. Проверьте микрофон и запишите ещё раз.": "Recording stopped. Check the microphone and record again."
+ "Запись прервалась. Проверьте микрофон и запишите ещё раз.": "Recording stopped. Check the microphone and record again.",
+ "Не сворачивайте приложение: вас могут перестать слышать.": "Keep the app open: others may stop hearing you if it is in the background."
 }

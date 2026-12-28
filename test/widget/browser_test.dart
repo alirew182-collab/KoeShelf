@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/features/ai/advise_screen.dart';
-import 'package:koeshelf/features/player/resume.dart';
 import 'package:koeshelf/features/sources/web_player.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -71,9 +70,13 @@ void main() {
           );
     });
     await settle(t);
-    expect(find.textContaining('с 12:34'), findsNWidgets(2), reason: 'большая карточка и строка списка');
+    expect(
+      find.textContaining('с 12:34'),
+      findsOneWidget,
+      reason: 'только большая карточка, ниже не повторяется',
+    );
     await shot(t, a, 'resume');
-    final card = find.ancestor(of: find.text('Тест: свой фильм'), matching: find.byType(ResumeCard));
+    final card = find.ancestor(of: find.text('Тест: свой фильм'), matching: find.byType(Card));
     await t.tap(find.descendant(of: card, matching: find.byTooltip('Убрать из списка')));
     await settle(t);
     expect(find.textContaining('с 12:34'), findsNothing);
