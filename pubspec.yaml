@@ -1,0 +1,73 @@
+name: koeshelf
+description: "KoeShelf: каталог манги, манхвы и маньхуа с русской озвучкой"
+publish_to: 'none'
+version: 1.1.5+6
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  archive: ^4.8.0
+  bip340: ^0.3.1
+  audio_service: ^0.18.19
+  cached_network_image: ^4.1.2
+  connectivity_plus: ^7.3.2
+  crypto: ^3.0.7
+  cryptography: ^2.9.0
+  dio: ^5.11.1
+  drift: ^2.36.0
+  drift_flutter: ^0.3.1
+  ffi: ^2.1.4
+  file_picker: ^13.6.3
+  flutter:
+    sdk: flutter
+  flutter_cache_manager: ^3.6.0
+  flutter_local_notifications: ^23.2.0
+  flutter_localizations:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
+  html: ^0.15.8
+  intl: ^0.20.3
+  koeshelf_rooms:
+    path: server
+  material_ui: ^1.1.0
+  media_kit: ^1.2.6
+  media_kit_libs_video: ^1.0.7
+  media_kit_video: ^2.0.1
+  path: ^1.9.1
+  path_provider: ^2.1.7
+  record: ^7.2.0
+  pdfrx: 2.4.5
+  sherpa_onnx: ^2.0.4
+  pointycastle: ^4.0.0
+  url_launcher: ^6.3.3
+  webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_windows:
+    path: third_party/webview_windows
+  window_manager: ^0.5.1
+  xml: ^6.6.1
+  workmanager: ^0.10.11
+  audio_session: ^0.2.4
+  wakelock_plus: ^1.8.2
+  qr: ^4.0.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  drift_dev: ^2.36.0
+  build_runner: ^2.17.2
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - assets/icons/
+    - assets/i18n/
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Onest
+      fonts:
+        - asset: assets/fonts/Onest.ttf

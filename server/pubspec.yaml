@@ -1,0 +1,8 @@
+name: koeshelf_rooms
+description: Сервер комнат KoeShelf. Передаёт только команды и позицию, без файлов и видео.
+publish_to: 'none'
+version: 1.0.0
+environment:
+  sdk: ^3.11.0
+dev_dependencies:
+  test: any

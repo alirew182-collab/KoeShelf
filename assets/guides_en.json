@@ -1,0 +1,699 @@
+[
+ {
+  "id": "read",
+  "title": "How to read",
+  "intro": "From the home screen to a page in three taps.",
+  "steps": [
+   "Tap “Read” and choose a cover.",
+   "Tap the big button under the title: it opens the right chapter.",
+   "Turn pages by tapping the edge or scroll down. Change this in “More” → “How to turn pages”.",
+   "Tap the middle of the screen to hide or show the buttons.",
+   "Next time open “Home” → “Continue”: the book opens on the same page."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "find",
+  "title": "How to find manga or anime",
+  "intro": "A Russian, English or Japanese title will do.",
+  "steps": [
+   "On the home screen tap “Find manga, anime or a book”.",
+   "Type the title or a part of it.",
+   "Do not remember the title? Open “Read” → “Pick something for me” and describe the story.",
+   "To keep it, tap “Add to library” on its page. Everything you saved is under “Mine”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "sites",
+  "title": "How to open and add a site",
+  "intro": "Sites open right in the app and it remembers your place.",
+  "steps": [
+   "To read, open “Read” → “Sites”; for video, “Watch” → “Sites”.",
+   "Choose a site from the list or type its address at the top.",
+   "To keep a site in the list, tap “Add a website” and paste the address.",
+   "On a chapter page tap “Reader view”: only text and pictures remain, without ads."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "translate",
+  "title": "How to read when there are no English chapters",
+  "intro": "The app translates a Russian chapter right on the pages.",
+  "steps": [
+   "Open a story and tap “Read” or “Read with translation”.",
+   "The first time, agree to the translation: the text of the pages is sent to an AI service.",
+   "Tap a line to see it large and in the original. If you turn pages, press and hold it.",
+   "The “Original” button at the top turns translation off, “Translate” turns it on.",
+   "A computer translates, so mistakes happen. You need the internet."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "server",
+  "title": "How to create a server and invite a friend",
+  "intro": "Your friend can be in any country. It is free.",
+  "steps": [
+   "Open “Together” and tap “Create a server”.",
+   "Tap “Create and invite a friend” and send the link any way you like.",
+   "Your friend opens the link, or copies the message and taps “Together” → “Join by link”.",
+   "When a friend joins for the first time, your app must be open.",
+   "Who can join, what members can do and which links work is in “Server settings”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "room",
+  "title": "How to read and watch together",
+  "intro": "A room shares the place, not the files: everyone opens the book or video on their own device.",
+  "steps": [
+   "Open the server and enter a room.",
+   "Open a book, chapter or video: the same opens for the others.",
+   "Ahead or behind? Tap “Catch up”.",
+   "Want to read separately? Choose “On my own”.",
+   "Without internet, on the same Wi-Fi: “Together” → “Room without internet”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "voices",
+  "title": "How to turn on reading aloud",
+  "intro": "Voices run on your device, without internet.",
+  "steps": [
+   "Open a book or a chapter and tap “Listen”.",
+   "The first time the app offers “Download voices”. Better do it on Wi-Fi.",
+   "Tap the triangle next to a name to hear the voice, and the name to choose it.",
+   "To change the voice or speed later: “Settings” → “Voice”.",
+   "A name sounds wrong? “Voice” → “Advanced” → “How to read names”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "fix",
+  "title": "If something does not work",
+  "intro": "The most common cases.",
+  "steps": [
+   "A chapter or video does not open: check the internet and try again. Still no? Open another site from the list on its page.",
+   "A friend cannot join: open your app and send a new link, the old one may have expired.",
+   "The room is gone: the host closed the app or lost connection. When they return, the room opens again.",
+   "The voice is silent: “Settings” → “Voice”, tap the triangle next to a name.",
+   "Too small: “Settings” → “Text size”.",
+   "Afraid of losing your library: “Settings” → “Save my data”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "start",
+  "title": "How to start narrating",
+  "intro": "A finished one-minute clip teaches more than a perfect microphone.",
+  "steps": [
+   "Take your own text or a work whose author allows narration.",
+   "Open “Studio” and tap “Narrate text or video”.",
+   "Paste the text: every line becomes a cue.",
+   "Record three cues in a row and listen on headphones.",
+   "Re-record what is hard to understand and keep the rest.",
+   "Save the audio as WAV and play it to one friend."
+  ],
+  "tools": "A phone or computer with a microphone, headphones, a quiet room.",
+  "example": "An excerpt of 8 cues: 15 minutes to record, 10 to listen and fix.",
+  "mistakes": [
+   "Starting with a whole chapter and giving up halfway.",
+   "Buying gear before the first recording.",
+   "Checking on speakers: noise is not audible that way."
+  ],
+  "checklist": [
+   "You have the right to narrate this text",
+   "Cues are clear at low volume",
+   "No other voices in the background"
+  ],
+  "links": [
+   {
+    "title": "YouTube: copyright",
+    "url": "https://support.google.com/youtube/answer/2797466?hl=en"
+   },
+   {
+    "title": "Android: text-to-speech",
+    "url": "https://support.google.com/accessibility/android/answer/6006983?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "text",
+  "title": "Preparing the text",
+  "intro": "Text for the eyes and text for the voice are different things.",
+  "steps": [
+   "Read the excerpt aloud once without recording.",
+   "Break long sentences up: one cue, one breath.",
+   "Name the speakers: “Lina: You came?”",
+   "Decide how names and terms are pronounced.",
+   "Spell out symbols and abbreviations: “10 km” becomes “ten kilometres”.",
+   "Add the text to the project with Add → Paste text."
+  ],
+  "tools": "Any text editor, the “How to read names” list under “Voice”.",
+  "example": "Before: “He, without looking back, left, slamming the door.” After: “He left. Never looked back. The door slammed.”",
+  "mistakes": [
+   "Reading out what the picture already shows.",
+   "Leaving footnotes in the middle of a sentence."
+  ],
+  "checklist": [
+   "Every cue fits one breath",
+   "Every cue has a speaker",
+   "Names are always pronounced the same way"
+  ],
+  "links": []
+ },
+ {
+  "id": "roles",
+  "title": "Characters and voices",
+  "intro": "A listener should know who speaks without a caption.",
+  "steps": [
+   "List the characters and mark the main ones: they need the most distinct voices.",
+   "Give each one a single trait: pace, pitch or loudness.",
+   "Create the characters in the project and pick colours.",
+   "Record one test line for each and compare.",
+   "Record all lines of one character in a row, then the next."
+  ],
+  "tools": "Characters in Studio: track colour and a system voice for synthesis.",
+  "example": "The old man speaks slowly with pauses, the teenager fast without them. No change of timbre was needed.",
+  "mistakes": [
+   "Distorting the voice until words are lost.",
+   "Imitating a known actor or any person without consent."
+  ],
+  "checklist": [
+   "Main characters are recognisable with eyes closed",
+   "A voice stays the same to the end of the chapter",
+   "Other people’s voices are used only with consent"
+  ],
+  "links": []
+ },
+ {
+  "id": "record",
+  "title": "Recording your voice",
+  "intro": "The room matters more than the price of the microphone.",
+  "steps": [
+   "Choose a room with soft furniture and curtains, close the window.",
+   "Keep the microphone a palm away, slightly to the side: fewer pops on “p” and “b”.",
+   "Put headphones on and record a test line.",
+   "Watch the level bar: it should not turn red on loud words.",
+   "Press Record, wait for the countdown and read.",
+   "Made a mistake? Stop and record that cue again: the others stay untouched."
+  ],
+  "tools": "A phone, headset or USB microphone; the built-in countdown and silence trimming.",
+  "example": "A phone under a blanket sounded cleaner than a studio microphone in an empty kitchen.",
+  "mistakes": [
+   "Speaking right into the microphone.",
+   "Changing places in the middle of a chapter: the sound will change too.",
+   "Recording next to a fridge or a fan."
+  ],
+  "checklist": [
+   "Notifications are off",
+   "The bar never turns red",
+   "The start and end of a cue are not cut"
+  ],
+  "links": [
+   {
+    "title": "Audacity: noise reduction",
+    "url": "https://manual.audacityteam.org/man/noise_reduction.html"
+   }
+  ]
+ },
+ {
+  "id": "noise",
+  "title": "Cleaning up noise",
+  "intro": "It is easier not to record noise than to remove it.",
+  "steps": [
+   "Listen to the pauses on headphones: that is where hum is audible.",
+   "Find the source, remove it and record again.",
+   "Turn on noise suppression on the phone or headset if there is one: the app also asks the microphone to suppress steady noise.",
+   "Move the trim handles to drop breaths and clicks at the edges.",
+   "For strong noise open the WAV in Audacity and apply light noise reduction.",
+   "Bring the file back with Take from file."
+  ],
+  "tools": "Trimming in the cue window; Audacity, a free editor.",
+  "example": "A 6 dB hum reduced gently: the voice stayed natural and the background stopped distracting.",
+  "mistakes": [
+   "Turning reduction up to the maximum: the voice becomes metallic.",
+   "Cleaning one cue out of ten: the difference stands out."
+  ],
+  "checklist": [
+   "Pauses are quiet",
+   "The voice does not gurgle",
+   "All cues are processed the same way"
+  ],
+  "links": [
+   {
+    "title": "Audacity: noise reduction",
+    "url": "https://manual.audacityteam.org/man/noise_reduction.html"
+   }
+  ]
+ },
+ {
+  "id": "sync",
+  "title": "Syncing with video",
+  "intro": "A line must start with the lips; the end is forgiven.",
+  "steps": [
+   "Add a video with Add → Video to dub. The file stays where it is.",
+   "Import subtitles: they give you the timing at once.",
+   "Open a cue and record: the video plays along.",
+   "If a phrase is longer than the shot, shorten the text instead of speeding up.",
+   "Correct the start of a cue in the Start field.",
+   "Watch the whole scene without stopping."
+  ],
+  "tools": "Video next to the cues, the Start and Length fields.",
+  "example": "“I will never forgive you for this” did not fit 1.2 s. “Never” did.",
+  "mistakes": [
+   "Tuning every cue before watching the whole scene.",
+   "Using a video you are not allowed to dub."
+  ],
+  "checklist": [
+   "Starts match the lips",
+   "No overlaps",
+   "Original pauses are kept"
+  ],
+  "links": []
+ },
+ {
+  "id": "timeline",
+  "title": "Working with the timeline",
+  "intro": "The timeline shows what is hard to hear: overlaps and gaps.",
+  "steps": [
+   "Zoom in on the place you need.",
+   "Drag a clip left or right to change its time.",
+   "Press a clip to open the cue and trim it.",
+   "A red frame means one character overlaps themselves: move the clips apart.",
+   "Place in a row puts cues one after another with their pauses.",
+   "Made a mistake? Ctrl+Z or the Undo button."
+  ],
+  "tools": "Ctrl+Space plays, Ctrl+Enter adds a cue.",
+  "example": "A 0.3 s pause inside a dialogue and 1.5 s between scenes.",
+  "mistakes": [
+   "Equal pauses everywhere: speech becomes mechanical.",
+   "Music louder than the voice."
+  ],
+  "checklist": [
+   "No red frames",
+   "There is air between scenes",
+   "Voice levels are even"
+  ],
+  "links": []
+ },
+ {
+  "id": "subs",
+  "title": "Subtitles",
+  "intro": "Subtitles are for those who cannot hear or watch without sound.",
+  "steps": [
+   "Import an SRT or VTT file, or write the text in the cues.",
+   "Keep a cue within two lines.",
+   "Leave a phrase on screen for at least a second.",
+   "If everything is off by the same time, use Shift all cues.",
+   "Find typos with the cue search.",
+   "Save SRT for YouTube, or VTT when speaker names matter."
+  ],
+  "tools": "SRT and WebVTT import and export in Studio; size and background in the file player.",
+  "example": "Subtitles were half a second early: a shift of 0.5 fixed the whole file.",
+  "mistakes": [
+   "Translating long phrases word for word: nobody can read them in time.",
+   "Publishing someone’s translation without their permission."
+  ],
+  "checklist": [
+   "Timing matches speech",
+   "No typos",
+   "The translator is credited"
+  ],
+  "links": [
+   {
+    "title": "YouTube: add subtitles",
+    "url": "https://support.google.com/youtube/answer/2734796?hl=en"
+   },
+   {
+    "title": "W3C: WebVTT format",
+    "url": "https://www.w3.org/TR/webvtt1/"
+   }
+  ]
+ },
+ {
+  "id": "export",
+  "title": "Export",
+  "intro": "Studio saves audio and subtitles. The video is assembled in an editor.",
+  "steps": [
+   "Press Even out voice levels.",
+   "Listen to the whole project at least once.",
+   "Press “Save to device” → “Audio (WAV)”.",
+   "Save the subtitles as SRT.",
+   "Open a video editor, put the WAV under the video or pictures and render.",
+   "Save the project archive: you can continue from it later."
+  ],
+  "tools": "Any video editor: the app does not render video.",
+  "example": "A 10-minute chapter takes about 100 MB as WAV: 10 MB per minute.",
+  "mistakes": [
+   "Deleting the project right after export.",
+   "Saving a WAV to a disk without free space."
+  ],
+  "checklist": [
+   "The project was heard to the end",
+   "WAV, SRT and archive are saved",
+   "The video opens on another device"
+  ],
+  "links": [
+   {
+    "title": "YouTube: upload videos",
+    "url": "https://support.google.com/youtube/answer/57407?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "team",
+  "title": "Working as a team",
+  "intro": "Agreements before the start cost less than arguments after release.",
+  "steps": [
+   "Name the roles: text, voices, editing, checking.",
+   "Write down who owns the recordings and how income is shared, if any.",
+   "Build a project with characters and send its archive to the team.",
+   "Everyone records their character and returns the archive.",
+   "One person gathers all WAVs into one project with Take from file.",
+   "Give people channel permissions, never the password."
+  ],
+  "tools": "The project as one file and a room with chat. The app has no voice calls: use any calling app.",
+  "example": "Three people per chapter: two record, the third edits and listens first.",
+  "mistakes": [
+   "Sharing the channel password.",
+   "Publishing a recording of someone who changed their mind."
+  ],
+  "checklist": [
+   "Everyone agrees to publish",
+   "Names in the credits are checked",
+   "No passwords were shared"
+  ],
+  "links": [
+   {
+    "title": "YouTube: channel permissions",
+    "url": "https://support.google.com/youtube/answer/9481328?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "channel",
+  "title": "Your YouTube channel",
+  "intro": "Only the owner can create a channel: the app does not do it for you.",
+  "steps": [
+   "Sign in to YouTube and press Create a channel.",
+   "Pick a name that is easy to say aloud.",
+   "Verify your phone: without it you cannot set custom thumbnails or upload long videos.",
+   "Turn on two-step verification for the Google account.",
+   "Say in the channel description what you narrate and in which language.",
+   "Add an e-mail so that authors can reach you."
+  ],
+  "tools": "A Google account and a phone.",
+  "example": "“Manhwa narration, a new chapter every Friday” beats “Welcome to my channel”.",
+  "mistakes": [
+   "Using another channel’s name with one letter changed.",
+   "Keeping the password in a group chat."
+  ],
+  "checklist": [
+   "Phone verified",
+   "Two-step verification on",
+   "There is a contact for authors"
+  ],
+  "links": [
+   {
+    "title": "YouTube: create a channel",
+    "url": "https://support.google.com/youtube/answer/1646861?hl=en"
+   },
+   {
+    "title": "YouTube: channel permissions",
+    "url": "https://support.google.com/youtube/answer/9481328?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "design",
+  "title": "Channel design",
+  "intro": "An icon is seen at the size of a fingernail: detail is lost.",
+  "steps": [
+   "Choose two colours and one typeface for the whole channel.",
+   "Make the icon from one letter or a simple sign.",
+   "Check the banner on a phone: its edges are cropped.",
+   "Make a playlist for every work.",
+   "Pin the video people should start with."
+  ],
+  "tools": "Any image editor and the preview in YouTube Studio.",
+  "example": "A dark background and one light letter: easy to spot among subscriptions.",
+  "mistakes": [
+   "Using someone’s art as the icon without permission.",
+   "Changing the style every week."
+  ],
+  "checklist": [
+   "The icon reads at 32 pixels",
+   "The banner is intact on a phone",
+   "Art is yours or licensed"
+  ],
+  "links": [
+   {
+    "title": "YouTube: channel branding",
+    "url": "https://support.google.com/youtube/answer/10456525?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "cover",
+  "title": "Title, description and cover",
+  "intro": "They decide whether anyone opens the video.",
+  "steps": [
+   "Start the title with the work, then the chapters: “The Tower — chapters 1–10”.",
+   "Say what is inside in the first two lines of the description.",
+   "List the author, publisher, translation and voices.",
+   "Link to the official release.",
+   "Keep the cover within four words.",
+   "Take a draft description from Studio: Publication kit."
+  ],
+  "tools": "Publication kit in a project, an image editor.",
+  "example": "“The Tower — chapters 1–10 | narration”. Cover: the hero’s face and “1–10”.",
+  "mistakes": [
+   "Promising what the video does not have.",
+   "Stuffing the description with unrelated tags."
+  ],
+  "checklist": [
+   "Chapter numbers are right",
+   "Authors are credited",
+   "Cover text reads on a phone"
+  ],
+  "links": [
+   {
+    "title": "YouTube: custom thumbnails",
+    "url": "https://support.google.com/youtube/answer/72431?hl=en"
+   },
+   {
+    "title": "YouTube: tips for descriptions",
+    "url": "https://support.google.com/youtube/answer/12948449?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "publish",
+  "title": "Publishing",
+  "intro": "Once published, it can be copied even if you delete it later.",
+  "steps": [
+   "Check the rights: do not publish without permission.",
+   "Upload the video as Unlisted.",
+   "Watch it to the end on a phone and wait for the copyright check.",
+   "Disclose a synthetic voice if it sounds real.",
+   "Add the subtitle file.",
+   "Make it public when everything is checked."
+  ],
+  "tools": "YouTube Studio. The app never publishes anything for you.",
+  "example": "The video stayed unlisted for a day: a missing line was found in that time.",
+  "mistakes": [
+   "Going public at once.",
+   "Hiding that the voice is synthetic."
+  ],
+  "checklist": [
+   "Rights checked",
+   "Watched to the end",
+   "Subtitles added"
+  ],
+  "links": [
+   {
+    "title": "YouTube: upload videos",
+    "url": "https://support.google.com/youtube/answer/57407?hl=en"
+   },
+   {
+    "title": "YouTube: disclosing synthetic content",
+    "url": "https://support.google.com/youtube/answer/14328491?hl=en"
+   },
+   {
+    "title": "YouTube: monetisation policies",
+    "url": "https://support.google.com/youtube/answer/1311392?hl=en"
+   }
+  ]
+ },
+ {
+  "id": "authors",
+  "title": "Authors and licences",
+  "intro": "Crediting an author and having permission are different. You need both.",
+  "steps": [
+   "Find the artist, writer, publisher and translation team.",
+   "Read the terms of each: narration is often restricted separately.",
+   "Write to the author: what you will narrate, where, and whether you earn from it.",
+   "Keep the answer: a dated screenshot.",
+   "Use music with a clear licence and save its name.",
+   "List everyone in the description."
+  ],
+  "tools": "Creative Commons licences, the publisher’s page of the work.",
+  "example": "CC BY allows narration with credit. CC BY-ND forbids derivatives, and a narration is one.",
+  "mistakes": [
+   "Thinking that credit replaces permission.",
+   "Thinking that no ads means anything goes."
+  ],
+  "checklist": [
+   "You have an answer or a licence",
+   "The translation team’s terms are met",
+   "The music licence is saved"
+  ],
+  "links": [
+   {
+    "title": "Creative Commons: licences",
+    "url": "https://creativecommons.org/cc-licenses/"
+   },
+   {
+    "title": "YouTube: licence types",
+    "url": "https://support.google.com/youtube/answer/2797468?hl=en"
+   },
+   {
+    "title": "WIPO: copyright",
+    "url": "https://www.wipo.int/en/web/copyright/"
+   }
+  ]
+ },
+ {
+  "id": "rights",
+  "title": "Checking rights before publishing",
+  "intro": "This is not legal advice. When in doubt, ask the author or a lawyer.",
+  "steps": [
+   "Say whose the pictures, text, translation, voice, music and typeface are.",
+   "Write the basis next to each: own, licence, written permission.",
+   "An empty line means that material must be replaced or removed.",
+   "Check that the permission covers YouTube and income.",
+   "Remember: fair use is decided by a court, and countries differ.",
+   "If you get a claim, take the video down and read it before arguing."
+  ],
+  "tools": "A six-line table in any notes app.",
+  "example": "Pictures: author’s letter; translation: own; voice: own; music: CC BY. Fine to publish.",
+  "mistakes": [
+   "Believing that 10 seconds are always allowed.",
+   "Believing “no copyright infringement intended” changes anything."
+  ],
+  "checklist": [
+   "All six lines are filled",
+   "Permissions are saved",
+   "Platform and income are covered"
+  ],
+  "links": [
+   {
+    "title": "YouTube: copyright",
+    "url": "https://support.google.com/youtube/answer/2797466?hl=en"
+   },
+   {
+    "title": "YouTube: fair use",
+    "url": "https://support.google.com/youtube/answer/9783148?hl=en"
+   },
+   {
+    "title": "WIPO: copyright",
+    "url": "https://www.wipo.int/en/web/copyright/"
+   }
+  ]
+ },
+ {
+  "id": "backup",
+  "title": "Backups",
+  "intro": "A recording that exists in one place will be lost one day.",
+  "steps": [
+   "Save the project archive after every session.",
+   "Put a copy on another device or disk.",
+   "Once a month save a data backup in Settings: library, bookmarks, positions.",
+   "Once a month open an archive to see that it is intact.",
+   "Video is not included in the archive: save it separately."
+  ],
+  "tools": "“Whole project as one file” in Studio, “Save my data” in Settings.",
+  "example": "Three copies: on the computer, on an external disk and in the cloud.",
+  "mistakes": [
+   "Keeping the archive on the same disk.",
+   "Never checking that a copy opens."
+  ],
+  "checklist": [
+   "The archive is newer than the last recording",
+   "A copy is on another device",
+   "The archive opens"
+  ],
+  "links": []
+ },
+ {
+  "id": "rooms",
+  "title": "A room on your own machine (advanced)",
+  "intro": "Usually you do not need this: “Together” → “Create a server” works right away. This way is for those who want to keep everything on their own machine.",
+  "steps": [
+   "Take the server folder from the KoeShelf sources and install Dart.",
+   "Run in it: dart pub get, then dart run bin/server.dart.",
+   "To try it out, open a second terminal and get a temporary address: cloudflared tunnel --url http://localhost:8787",
+   "Copy the https://… address into Server address and create a room.",
+   "Send the invitation link to your friends.",
+   "For permanent use build the image: docker build -t koeshelf-rooms . and run it on your server behind HTTPS."
+  ],
+  "tools": "Dart or Docker, cloudflared. Cloudflare’s quick tunnel is free but has no guarantees and is meant for trials.",
+  "example": "A home computer runs the server and the tunnel, five friends read a chapter together.",
+  "mistakes": [
+   "Opening the port without HTTPS: commands and chat travel unencrypted.",
+   "Closing the terminal: the room disappears."
+  ],
+  "checklist": [
+   "The address starts with https://",
+   "A friend joined by the link",
+   "The server is stopped afterwards"
+  ],
+  "links": [
+   {
+    "title": "Cloudflare: quick tunnels",
+    "url": "https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/"
+   },
+   {
+    "title": "Docker: installation",
+    "url": "https://docs.docker.com/get-docker/"
+   },
+   {
+    "title": "Dart: installation",
+    "url": "https://dart.dev/get-dart"
+   }
+  ]
+ }
+]

@@ -1,0 +1,22 @@
+﻿# Собирает Windows-версию и складывает переносимый архив в dist/.
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+$keys = @(if (Test-Path keys.json) { '--dart-define-from-file=keys.json' })
+flutter build windows --release @keys
+if ($LASTEXITCODE) { exit $LASTEXITCODE }
+$rel = 'build\windows\x64\runner\Release'
+if (-not (Test-Path "$rel\koeshelf.exe")) { throw "Нет $rel\koeshelf.exe" }
+
+# Библиотеки Visual C++ кладём рядом, чтобы программа запускалась на чистом компьютере.
+$vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+$vs = & $vswhere -latest -products * -property installationPath
+$crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Sort-Object FullName | Select-Object -Last 1
+if (-not $crt) { throw 'Не найдены библиотеки Visual C++ (VC\Redist)' }
+Copy-Item "$($crt.FullName)\msvcp140*.dll", "$($crt.FullName)\vcruntime140*.dll" $rel
+Copy-Item THIRD_PARTY_NOTICES.md $rel
+
+$version = ((Get-Content pubspec.yaml | Select-String '^version:\s*([\d.]+)').Matches[0].Groups[1].Value)
+New-Item -ItemType Directory -Force dist | Out-Null
+$zip = "dist\KoeShelf-$version-windows-x64.zip"
+Compress-Archive -Path "$rel\*" -DestinationPath $zip -Force
+Write-Output $zip

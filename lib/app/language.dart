@@ -1,0 +1,49 @@
+import 'dart:ui';
+
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/date_symbol_data_local.dart';
+
+import '../core/i18n.dart';
+import 'providers.dart';
+
+/// Загружает словарь языка. Русский — исходный, словарь ему не нужен.
+Future<void> loadLanguage(String code) async {
+  await initializeDateFormatting(code);
+  setLang(code, code == 'ru' ? null : await rootBundle.loadString('assets/i18n/$code.json', cache: false));
+}
+
+/// Язык устройства, если приложение его знает.
+String get systemLanguage {
+  final code = PlatformDispatcher.instance.locale.languageCode;
+  return supportedLangs.containsKey(code)
+      ? code
+      : const {'uk', 'be', 'kk', 'ky'}.contains(code)
+      ? 'ru'
+      : 'en';
+}
+
+/// Переключает всё приложение: подписи, язык глав, озвучек и субтитров, подборку каналов.
+/// Полка, прогресс и открытый экран остаются на месте.
+Future<void> changeLanguage(WidgetRef ref, String code) async {
+  final settings = ref.read(settingsProvider.notifier), channels = ref.read(channelsProvider);
+  final started = ref.read(settingsProvider).onboarded;
+  await loadLanguage(code);
+  for (final k in ['content_language', 'dub_language', 'subtitle_language', 'tts_language']) {
+    await settings.set(k, null);
+  }
+  await settings.set('locale', code);
+  await channels.seedSuggestions(track: started);
+  if (started) await channels.refreshAll(lookups: 40);
+}
+
+/// Перестраивает все экраны, не создавая их заново: место на странице и открытый раздел сохраняются.
+void rebuildEverything(BuildContext context) {
+  void visit(Element e) {
+    e.markNeedsBuild();
+    e.visitChildren(visit);
+  }
+
+  (context as Element).visitChildren(visit);
+}
