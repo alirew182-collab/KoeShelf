@@ -283,11 +283,16 @@ Future<void> readTogether(BuildContext context, WidgetRef ref) async {
         )
       : mine.firstOrNull ?? await createSpace(context, ref, open: false);
   if (s == null || !context.mounted) return;
-  await guard(
-    context,
-    () => room.enter(s, s.doc!.rooms.first),
-    done: tr('Комната открыта. Откройте главу — друзья увидят её.'),
-  );
+  await guard(context, () async {
+    await room.enter(s, s.doc!.rooms.first);
+    if (!context.mounted) return;
+    toast(
+      context,
+      room.isHost
+          ? tr('Комната открыта. Откройте главу — друзья увидят её.')
+          : tr('Вы в комнате. Её ведёт другой участник: вы увидите то, что откроет он.'),
+    );
+  });
 }
 
 bool _isInvite(String s) => SpaceLink.parse(s) != null || parseInvite(s)?.server != null;

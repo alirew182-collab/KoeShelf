@@ -26,7 +26,10 @@ bool get extensionsPossible => Platform.isAndroid || Platform.isWindows;
 
 /// Связывает расширения с библиотекой: карточки, главы, обложки, обновления и состояние источников.
 class ExtensionsRepository extends ChangeNotifier {
-  ExtensionsRepository(this.db, this._works, this.engine);
+  ExtensionsRepository(this.db, this._works, this.engine, {this.own});
+
+  /// Язык, на котором человек читает.
+  final String Function()? own;
   final AppDatabase db;
   final WorksRepository _works;
   final ExtensionEngine engine;
@@ -303,15 +306,8 @@ class ExtensionsRepository extends ChangeNotifier {
     for (final e in externalIds.entries.where((e) => e.key.startsWith('ext:'))) {
       final s = source(e.key.substring(4));
       if (s == null || !speaks(s, language)) continue;
-      if (s.lang == 'all') {
-        // Язык таких глав неизвестен: он тот, на котором их запросили впервые, и второй запрос его не меняет.
-        final had =
-            await (db.select(db.chapters)
-                  ..where((t) => t.workId.equals(w.id) & t.source.equals(e.key))
-                  ..limit(1))
-                .getSingleOrNull();
-        if (had != null && had.language != language) continue;
-      }
+      // Язык таких глав неизвестен. Человек выбрал его в самом источнике, поэтому это его язык чтения, а не запасной.
+      if (s.lang == 'all' && language != (own?.call() ?? language)) continue;
       try {
         final l = await _watch(s.id, () => engine.chapters(s.id, e.value, w.title));
         final seen = <String>{};

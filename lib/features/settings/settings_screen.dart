@@ -865,9 +865,12 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
 }
 
 /// Только папки, которые создаёт и наполняет само приложение.
-Future<void> wipeFolders(Directory root, {bool copies = false}) async {
+Future<void> wipeFolders(
+  Directory root, {
+  List<String> only = const ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions'],
+}) async {
   FileSystemException? stuck;
-  for (final x in ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions', if (copies) 'backups']) {
+  for (final x in only) {
     final d = Directory(p.join(root.path, x));
     try {
       if (d.existsSync()) await d.delete(recursive: true);
@@ -882,13 +885,15 @@ Future<void> wipeFolders(Directory root, {bool copies = false}) async {
 /// Стирает всё, что приложение накопило на устройстве. Файлы человека на диске не трогает.
 /// [copies] — вместе с автоматическими копиями: без кода их не должен получить и тот, кто сбросил замок.
 Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
-  final n = ref.read(settingsProvider.notifier), engine = ref.read(extensionEngineProvider);
-  final device = ref.read(deviceTranslatorProvider), channels = ref.read(channelsProvider);
-  final voices = ref.read(voicePackProvider);
-  final room = ref.read(roomProvider), hub = ref.read(spacesProvider), speech = ref.read(speechProvider);
-  final db = ref.read(dbProvider);
-  final chapters = ref.read(chaptersProvider);
-  await ref.read(callProvider).leave();
+  // Стирание долгое, экран за это время могут закрыть: дальше нужен не он, а само приложение.
+  final app = ProviderScope.containerOf(ref.context, listen: false), root = await appDataDir();
+  final n = app.read(settingsProvider.notifier), engine = app.read(extensionEngineProvider);
+  final device = app.read(deviceTranslatorProvider), channels = app.read(channelsProvider);
+  final voices = app.read(voicePackProvider);
+  final room = app.read(roomProvider), hub = app.read(spacesProvider), speech = app.read(speechProvider);
+  final db = app.read(dbProvider);
+  final chapters = app.read(chaptersProvider);
+  await app.read(callProvider).leave();
   // Иначе загрузка создала бы стёртые папки заново.
   device.cancel();
   await chapters.stopAll();
@@ -906,23 +911,32 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   }
   await engine.close();
   await device.close();
+  // Копии — раньше базы: не удалились они — не снимется и замок.
+  if (copies) await wipeFolders(root, only: const ['backups']);
   await db.wipe();
-  await voices.remove();
   Object? stuck;
-  await wipeFolders(await appDataDir(), copies: copies).catchError((Object e) => stuck = e);
-  await wipeTraces();
-  if (Platform.isWindows) {
-    await Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']);
+  for (final step in <Future<void> Function()>[
+    voices.remove,
+    () => wipeFolders(root),
+    wipeTraces,
+    if (Platform.isWindows)
+      () async => Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']),
+    coverCache.emptyCache,
+  ]) {
+    try {
+      await step();
+    } catch (e) {
+      stuck = e;
+    }
   }
-  await coverCache.emptyCache();
   await n.reload();
   // Прежние источники помнили стёртое, а их движок уже закрыт.
-  ref
+  app
     ..invalidate(extensionsProvider)
     ..invalidate(extensionEngineProvider);
   await channels.seedSuggestions();
   if (stuck != null) {
-    throw AppError(
+    throw LeftFiles(
       tr('Часть скачанных файлов занята. Закройте KoeShelf, откройте снова и повторите удаление.'),
     );
   }

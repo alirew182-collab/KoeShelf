@@ -12,6 +12,11 @@ class AppError implements Exception {
   String toString() => message;
 }
 
+/// Данные стёрты, но часть скачанных файлов занята.
+class LeftFiles extends AppError {
+  const LeftFiles(super.message);
+}
+
 class QuotaExhausted extends AppError {
   const QuotaExhausted(super.message);
 }

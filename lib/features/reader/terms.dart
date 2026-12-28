@@ -80,7 +80,7 @@ class _TermsDialogState extends ConsumerState<TermsDialog> {
 
   void _add() {
     final a = en.text.trim(), b = ru.text.trim();
-    if (a.isEmpty && b.isEmpty) return;
+    if (a.isEmpty && b.isEmpty) return setState(() => problem = null);
     if (a.isEmpty || b.isEmpty) return setState(() => problem = tr('Заполните оба поля.'));
     // Больше двухсот записей замедлили бы каждую страницу.
     if (list.length >= 200) return setState(() => problem = tr('В словаре уже 200 записей: удалите лишнее.'));

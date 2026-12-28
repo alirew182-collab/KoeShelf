@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:ui';
 
+import '../features/chapters/chapters_repository.dart';
 import '../features/extensions/extensions_repository.dart' show extensionsPossible;
 import '../features/spaces/spaces.dart';
 
@@ -129,8 +130,7 @@ Future<void> startServices(ProviderContainer c) async {
   if (Platform.isAndroid) {
     answerAlive();
     await Workmanager().initialize(backgroundMain);
-    c.read(chaptersProvider).onQueued = () =>
-        unawaited(_askChapters(c.read(settingsProvider)).catchError((_) {}));
+    ChaptersRepository.onQueued = () => unawaited(_askChapters(c.read(settingsProvider)).catchError((_) {}));
     await syncBackgroundTask(c.read(settingsProvider));
   }
   unawaited(c.read(chaptersProvider).restore());

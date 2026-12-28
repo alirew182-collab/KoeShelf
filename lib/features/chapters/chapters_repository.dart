@@ -616,7 +616,7 @@ class ChaptersRepository {
   final errors = <String, String>{};
 
   /// Появилось, что скачать: на Android просим систему закончить работу, если приложение закроют.
-  void Function()? onQueued;
+  static void Function()? onQueued;
 
   /// Стирание данных: очередь пустеет, начатая глава прерывается на ближайшей странице.
   Future<void> stopAll() async {

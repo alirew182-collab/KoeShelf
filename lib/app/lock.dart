@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/errors.dart';
 import '../core/i18n.dart';
 import '../features/rooms/call.dart';
 import '../shared/widgets.dart';
@@ -132,9 +133,13 @@ class _LockGateState extends ConsumerState<LockGate> {
         ),
         // Свой навигатор: вопрос о сбросе открывается поверх замка, а не под ним.
         if (shut)
-          Navigator(
-            key: lockNavigator,
-            onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _LockScreen(wipe: widget.wipe)),
+          // Замок не сообщает системе своё «возвращаться некуда»: после входа «Назад» закрыла бы приложение.
+          NotificationListener<NavigationNotification>(
+            onNotification: (_) => true,
+            child: Navigator(
+              key: lockNavigator,
+              onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _LockScreen(wipe: widget.wipe)),
+            ),
           ),
       ],
     );
@@ -216,9 +221,12 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
     await guard(context, () async {
       try {
         await wipe();
-      } finally {
+      } on LeftFiles {
+        // Личное уже стёрто, заняты только скачанные файлы. При любой другой ошибке замок остаётся.
         await l.choose(null);
+        rethrow;
       }
+      await l.choose(null);
     });
   }
 

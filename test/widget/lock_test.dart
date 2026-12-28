@@ -104,6 +104,40 @@ void main() {
     await live(t, db.close);
   });
 
+  testWidgets('стирание не удалось: замок остаётся, код цел', (t) async {
+    final db = memoryDb();
+    final c = ProviderContainer(
+      overrides: [
+        dbProvider.overrideWithValue(db),
+        settingsProvider.overrideWith(() => SettingsNotifier({'onboarded': '1', 'pin': 'c29sdA== x'})),
+      ],
+    );
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          home: LockGate(
+            wipe: () async => throw const FileSystemException('Тест: занято'),
+            child: const Text('За замком'),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Забыли код?'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'удалить');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(c.read(lockProvider), isTrue);
+    expect(c.read(settingsProvider).raw['pin'], isNotNull);
+    expect(find.text('Забыли код?'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 10));
+    c.dispose();
+    await live(t, db.close);
+  });
+
   test('сброс с замка забирает и автоматические копии, из настроек — оставляет', () async {
     final root = Directory.systemTemp.createTempSync('koelock');
     for (final x in ['chapters', 'backups', 'моё']) {
@@ -113,7 +147,7 @@ void main() {
         [for (final x in root.listSync()) x.uri.pathSegments.lastWhere((s) => s.isNotEmpty)]..sort();
     await wipeFolders(root);
     expect(left(), ['backups', 'моё']);
-    await wipeFolders(root, copies: true);
+    await wipeFolders(root, only: const ['backups']);
     expect(left(), ['моё']);
     root.deleteSync(recursive: true);
   });

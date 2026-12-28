@@ -92,8 +92,16 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   }
 
   /// Комната закончилась или ведёт другой: в следующей комнате показ включают заново.
+  bool _hosting = false;
   void _ended() {
-    if (sharing && !room.isHost && mounted) share(false);
+    if (!mounted) return;
+    if (sharing && !room.isHost) share(false);
+    if (room.isHost == _hosting) return;
+    // Новая комната — новый вопрос, показывать ли страницу.
+    setState(() {
+      _hosting = room.isHost;
+      privateShown = false;
+    });
   }
 
   Future<Object?> scrolled() => _read(_whereScript);
@@ -520,6 +528,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     lib = ref.read(libraryProvider);
     db = ref.read(dbProvider);
     room = ref.read(roomProvider)..addListener(_ended);
+    _hosting = room.isHost;
     history = ref.read(settingsProvider).saveHistory;
     unawaited(ref.read(localPlayerProvider).pause());
     _show();

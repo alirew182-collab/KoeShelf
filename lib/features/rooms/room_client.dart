@@ -128,7 +128,7 @@ class RoomClient extends ChangeNotifier {
   final notes = StreamController<String>.broadcast();
 
   /// Комната не пустила в разговор: микрофон не должен оставаться включённым.
-  final refused = StreamController<String>.broadcast();
+  final refused = StreamController<String>.broadcast(sync: true);
 
   /// Ведущий открыл другой материал — оболочка приложения переходит к нему.
   final opened = StreamController<Map<String, dynamic>>.broadcast();
@@ -277,6 +277,16 @@ class RoomClient extends ChangeNotifier {
     if (!canStart(s.role, s.doc!)) {
       space = spaceRoom = null;
       throw AppError(tr('Комната ещё не открыта. Её может открыть модератор.'));
+    }
+    // Сервер только что создан или приложение только что открыто: связь появляется через секунду-другую.
+    if (!s.online) {
+      connecting = true;
+      notifyListeners();
+      for (var i = 0; i < 50 && !s.online; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      connecting = false;
+      notifyListeners();
     }
     if (!s.online) {
       space = spaceRoom = null;

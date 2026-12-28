@@ -55,6 +55,7 @@ final extensionsProvider = Provider((ref) {
     ref.watch(dbProvider),
     ref.watch(worksProvider),
     ref.watch(extensionEngineProvider),
+    own: () => ref.read(settingsProvider).contentLanguage,
   );
   extImages = r.image;
   ref.onDispose(r.dispose);

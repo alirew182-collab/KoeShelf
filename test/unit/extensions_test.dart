@@ -177,6 +177,8 @@ void main() {
     await r.addRepo('https://a.test/i.json');
     await r.install('test.11');
     final id = await r.open(engine.catalog.first), chapters = c.read(chaptersProvider);
+    // Запасной язык спросили раньше своего: главы не должны закрепиться за ним.
+    await chapters.sync(id, 'en', force: true);
     await chapters.sync(id, 'ru', force: true);
     final had = (await chapters.watch(id, 'ru').first).length;
     expect(had, greaterThan(0));

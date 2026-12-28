@@ -69,6 +69,13 @@ void main() {
     expect(l, contains('Тест: третий'));
   });
 
+  test('S2б сервер только что создан: комната открывается сразу, без «Нет связи»', () async {
+    final d = device('Хозяин');
+    final s = await d.hub.create(name: 'Тест: клуб', myName: 'Хозяин', relays: [r.url]);
+    await d.room.enter(s, s.doc!.rooms.first);
+    expect(d.room.isHost, isTrue);
+  });
+
   test('S3 хозяин комнаты пропал: комнату можно открыть самому', () async {
     final (o, so) = await owner();
     final link = await o.hub.invite(so);
