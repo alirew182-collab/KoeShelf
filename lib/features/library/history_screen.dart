@@ -81,8 +81,14 @@ class Stats {
     this.week,
     this.voices,
     this.genres,
+    this.read,
+    this.readWeek,
   );
   final int seconds, videos, works, chapters, days;
+
+  /// Главы, дочитанные в приложении: всего и по дням за неделю.
+  final int read;
+  final List<int> readWeek;
 
   /// Секунды за последние семь дней, сегодня — последним.
   final List<int> week;
@@ -117,6 +123,13 @@ final statsProvider = FutureProvider.autoDispose<Stats>((ref) async {
         'JOIN genres g ON g.id = w.genre_id GROUP BY g.id ORDER BY COUNT(*) DESC LIMIT 5',
       )
       .get();
+  final done = await (db.select(db.chapterProgress)..where((x) => x.finished.equals(true))).get();
+  final readWeek = List.filled(7, 0);
+  for (final r in done) {
+    final d = DateTime(r.updatedAt.year, r.updatedAt.month, r.updatedAt.day);
+    final ago = today.difference(d).inHours ~/ 23;
+    if (ago >= 0 && ago < 7) readWeek[6 - ago]++;
+  }
   return Stats(
     rows.fold(0, (a, b) => a + b.seconds),
     await n('SELECT COUNT(*) AS n FROM playback_progress WHERE finished = 1'),
@@ -128,6 +141,8 @@ final statsProvider = FutureProvider.autoDispose<Stats>((ref) async {
     week,
     [for (final r in voices) (r.read<String>('t'), r.read<int>('s'))],
     [for (final r in genres) r.read<String>('t')],
+    done.length,
+    readWeek,
   );
 });
 
@@ -336,8 +351,6 @@ class _StatsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(statsProvider).value, t = Theme.of(context);
     if (s == null) return const Loading();
-    final max = s.week.reduce((a, b) => a > b ? a : b);
-    final now = DateTime.now();
     String hours(int sec) => sec < 3600
         ? tr('{0} мин', [sec ~/ 60])
         : tr('{0} ч', [(sec / 3600).toStringAsFixed(1).replaceAll('.', isEn ? '.' : ',')]);
@@ -360,47 +373,27 @@ class _StatsView extends ConsumerWidget {
           children: [
             number(hours(s.seconds), tr('прослушано')),
             number('${s.videos}', tr('видео до конца')),
+            number('${s.read}', tr('глав прочитано здесь')),
             number('${s.chapters}', tr('глав отмечено')),
             number('${s.works}', tr('на полке')),
           ],
         ),
         const SizedBox(height: 32),
         Text(tr('Последние семь дней'), style: t.textTheme.titleMedium),
-        const SizedBox(height: 12),
-        if (max == 0)
+        const SizedBox(height: 16),
+        Text(tr('Чтение, главы'), style: t.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        if (s.readWeek.every((n) => n == 0))
+          Text(tr('За неделю вы не дочитали ни одной главы.'))
+        else
+          _Week(s.readWeek, (n) => '$n'),
+        const SizedBox(height: 20),
+        Text(tr('Озвучки, время'), style: t.textTheme.bodyMedium),
+        const SizedBox(height: 8),
+        if (s.week.every((n) => n == 0))
           Text(tr('За неделю вы ничего не слушали.'))
         else
-          SizedBox(
-            height: 150,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        if (s.week[i] > 0) Text(hours(s.week[i]), style: t.textTheme.bodySmall, maxLines: 1),
-                        const SizedBox(height: 4),
-                        Container(
-                          height: 90 * s.week[i] / max + 2,
-                          margin: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: i == 6 ? t.colorScheme.primary : t.colorScheme.surfaceContainerHighest,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          DateFormat('E', lang).format(now.subtract(Duration(days: 6 - i))),
-                          style: t.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
+          _Week(s.week, hours),
         if (s.voices.isNotEmpty) ...[
           const SizedBox(height: 32),
           Text(tr('Кого слушаете чаще'), style: t.textTheme.titleMedium),
@@ -432,6 +425,45 @@ class _StatsView extends ConsumerWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: LinearProgressIndicator(value: a.$3, minHeight: 4),
                   ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Столбики за семь дней, сегодня — последний.
+class _Week extends StatelessWidget {
+  const _Week(this.days, this.label);
+  final List<int> days;
+  final String Function(int) label;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context), now = DateTime.now(), max = days.reduce((a, b) => a > b ? a : b);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final (i, n) in days.indexed)
+          Expanded(
+            child: Column(
+              children: [
+                if (n > 0) Text(label(n), style: t.textTheme.bodySmall, maxLines: 1),
+                const SizedBox(height: 4),
+                Container(
+                  height: 90 * n / max + 2,
+                  margin: const EdgeInsets.symmetric(horizontal: 6),
+                  decoration: BoxDecoration(
+                    color: i == 6 ? t.colorScheme.primary : t.colorScheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  DateFormat('E', lang).format(now.subtract(Duration(days: 6 - i))),
+                  style: t.textTheme.bodySmall,
+                ),
               ],
             ),
           ),

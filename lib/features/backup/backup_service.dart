@@ -36,6 +36,8 @@ class BackupService {
     'device_en-ru',
     'device_ru-en',
     'translator',
+    'pin',
+    'pin_miss',
     'turn_user',
     'turn_pass',
     'call_ok',

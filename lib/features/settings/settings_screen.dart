@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../app/background.dart';
 import '../../app/language.dart';
+import '../../app/lock.dart';
 import '../../app/providers.dart';
 import '../../app/settings.dart';
 import '../../app/startup.dart' show forgetBrowser, wipeTraces;
@@ -20,6 +21,7 @@ import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../backup/backup_service.dart';
 import '../channels/channels_screen.dart' show saveTextFile;
+import '../extensions/engine.dart';
 import '../home/home_screen.dart';
 import '../player/local_player.dart';
 import '../player/local_player_screen.dart' show speedLabel;
@@ -413,6 +415,12 @@ class SettingsScreen extends ConsumerWidget {
                     sub: tr('Реже искать названия в сети'),
                   ),
 
+                  action(
+                    tr('Подключённые сервисы'),
+                    Icons.hub_outlined,
+                    () => context.push('/services'),
+                    sub: tr('Что куда отправляется, сколько стоит, проверка связи'),
+                  ),
                   head(tr('Нейросеть')),
                   ListTile(
                     leading: const Icon(Icons.auto_awesome_rounded),
@@ -571,6 +579,12 @@ class SettingsScreen extends ConsumerWidget {
                   }),
 
                   head(tr('Приватность')),
+                  action(
+                    tr('Код на вход'),
+                    Icons.lock_outline_rounded,
+                    () => showDialog<void>(context: context, builder: (_) => const PinDialog()),
+                    sub: s.raw['pin'] == null ? tr('Не задан') : tr('Включён'),
+                  ),
                   toggle(
                     tr('Вести историю'),
                     'save_history',
@@ -648,24 +662,7 @@ class SettingsScreen extends ConsumerWidget {
                           action: tr('Удалить всё'),
                         ) &&
                         context.mounted) {
-                      await guard(context, () async {
-                        await ref.read(spacesProvider).wipe();
-                        await ref.read(speechProvider).pause();
-                        await ref.read(dbProvider).wipe();
-                        await ref.read(voicePackProvider).remove();
-                        // Только папки, которые создаёт и наполняет само приложение.
-                        for (final x in const ['studio', 'speech', 'chapters', 'ocr']) {
-                          final d = Directory(p.join((await appDataDir()).path, x));
-                          if (d.existsSync()) await d.delete(recursive: true);
-                        }
-                        await wipeTraces();
-                        if (Platform.isWindows) {
-                          await Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']);
-                        }
-                        await coverCache.emptyCache();
-                        await n.reload();
-                        await ref.read(channelsProvider).seedSuggestions();
-                      });
+                      await guard(context, () => wipeEverything(ref));
                       if (context.mounted) context.go('/');
                     }
                   }, danger: true),
@@ -846,6 +843,40 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
       ),
     ],
   );
+}
+
+/// Стирает всё, что приложение накопило на устройстве. Файлы человека на диске не трогает.
+Future<void> wipeEverything(WidgetRef ref) async {
+  final n = ref.read(settingsProvider.notifier), engine = ref.read(extensionEngineProvider);
+  final device = ref.read(deviceTranslatorProvider), channels = ref.read(channelsProvider);
+  final voices = ref.read(voicePackProvider);
+  await ref.read(spacesProvider).wipe();
+  await ref.read(speechProvider).pause();
+  if (Platform.isAndroid) {
+    // Здесь расширения хранит сама система приложения, а не папка данных.
+    for (final x in await engine.extensions().catchError((_) => <Ext>[])) {
+      if (x.installed) await engine.remove(x.pkg);
+    }
+    for (final x in await engine.repos().catchError((_) => <ExtRepo>[])) {
+      await engine.removeRepo(x.url);
+    }
+  }
+  await engine.close();
+  await device.close();
+  await ref.read(dbProvider).wipe();
+  await voices.remove();
+  // Только папки, которые создаёт и наполняет само приложение.
+  for (final x in const ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions']) {
+    final d = Directory(p.join((await appDataDir()).path, x));
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
+  await wipeTraces();
+  if (Platform.isWindows) {
+    await Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']);
+  }
+  await coverCache.emptyCache();
+  await n.reload();
+  await channels.seedSuggestions();
 }
 
 /// Свой посредник для звука. Приложение его не предлагает и не оплачивает: адрес есть только у того, кто сам его завёл.

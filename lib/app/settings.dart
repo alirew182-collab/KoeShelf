@@ -194,8 +194,17 @@ class SettingsNotifier extends Notifier<AppSettings> {
 
   /// Сброс: ключи, свои сайты, начатые серии и отметка о знакомстве сохраняются.
   Future<void> reset() async {
-    const keep = {'locale', 'youtube_key', 'ai_key', 'ai_url', 'ai_model', 'onboarded', 'custom_sources'};
-    bool kept(String k) => keep.contains(k) || k.startsWith('ep_');
+    const keep = {
+      'locale',
+      'youtube_key',
+      'ai_key',
+      'ai_url',
+      'ai_model',
+      'onboarded',
+      'custom_sources',
+      'pin',
+    };
+    bool kept(String k) => keep.contains(k) || k.startsWith('ep_') || k.startsWith('device_');
     final db = ref.read(dbProvider);
     final drop = [
       for (final k in state.raw.keys)

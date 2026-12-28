@@ -1,0 +1,108 @@
+// Код на вход, экран сервисов и статистика чтения. Данные: Тест.
+import 'package:drift/drift.dart' show Value;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:koeshelf/app/lock.dart';
+import 'package:koeshelf/app/providers.dart';
+import 'package:koeshelf/core/database/database.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../helpers.dart';
+import 'harness.dart';
+
+void main() {
+  testWidgets('код: задан, закрывает экран, ошибки замедляют, верный открывает', (t) async {
+    final a = await pumpApp(t, route: '/library', size: const Size(360, 740));
+    final l = a.container.read(lockProvider.notifier);
+    await live(t, () => l.choose('1234'));
+    expect(a.container.read(settingsProvider).raw['pin'], isNot(contains('1234')));
+    await settle(t, 2);
+    expect(find.text('Введите код'), findsNothing);
+    a.container.invalidate(lockProvider);
+    await settle(t, 4);
+    expect(find.text('Введите код'), findsOneWidget);
+    // За замком ничего не нажать и не прочитать.
+    expect(find.byType(NavigationBar), findsNothing);
+    await shot(t, a, 'lock');
+    expect(t.takeException(), isNull);
+
+    Future<void> enter(String v) async {
+      await t.enterText(find.byType(TextField), v);
+      await t.tap(find.text('Открыть'));
+      await live(t, () => Future<void>.delayed(const Duration(milliseconds: 900)));
+      await settle(t, 3);
+    }
+
+    await enter('1111');
+    expect(find.text('Код не подошёл.'), findsOneWidget);
+    await enter('1234');
+    expect(find.text('Введите код'), findsNothing);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(GoRouter.of(t.element(find.byType(Scaffold).first)).state.uri.path, '/library');
+
+    await live(t, () async {
+      for (var i = 0; i < 5; i++) {
+        expect(await l.check('0000'), isFalse);
+      }
+      expect(l.wait().inSeconds, greaterThan(20));
+      expect(await l.check('1234'), isFalse, reason: 'и верный код ждёт своего срока');
+    });
+    await close(t);
+  });
+
+  testWidgets('сервисы: всё объяснено, проверка показывает настоящий итог', (t) async {
+    var down = false;
+    final a = await pumpApp(
+      t,
+      route: '/services',
+      size: const Size(360, 740),
+      net: FakeAdapter((o, _) {
+        if (o.uri.host != 'api.mangadex.org') return jsonBody(<Object>[]);
+        return down ? jsonBody({'errors': <Object>[]}, status: 500) : jsonBody({'ok': true});
+      }),
+    );
+    await settle(t);
+    await shot(t, a, 'services');
+    await t.tap(find.text('MangaDex'));
+    await settle(t, 4);
+    expect(find.textContaining('Каталог и главы для чтения'), findsOneWidget);
+    await t.ensureVisible(find.text('Проверить').first);
+    await t.tap(find.text('Проверить').first);
+    await settle(t, 6);
+    expect(find.textContaining('Отвечает,'), findsOneWidget);
+    down = true;
+    await t.tap(find.text('Проверить').first);
+    await settle(t, 40);
+    expect(find.textContaining('Отвечает,'), findsNothing);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('статистика: дочитанные главы видны по дням', (t) async {
+    final a = await pumpApp(t, route: '/history', size: const Size(360, 740));
+    final db = a.container.read(dbProvider);
+    await live(t, () async {
+      for (final (i, done) in [(1, true), (2, true), (3, false)]) {
+        await db
+            .into(db.chapterProgress)
+            .insertOnConflictUpdate(
+              ChapterProgressCompanion.insert(
+                chapterId: 'Тест-$i',
+                workId: 1,
+                page: 1,
+                pageCount: 5,
+              ).copyWith(finished: Value(done)),
+            );
+      }
+    });
+    await settle(t);
+    await t.tap(find.text('Статистика'));
+    await settle(t, 10);
+    expect(find.text('глав прочитано здесь'), findsOneWidget);
+    expect(find.text('2'), findsWidgets);
+    expect(find.text('За неделю вы не дочитали ни одной главы.'), findsNothing);
+    await shot(t, a, 'stats');
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+}

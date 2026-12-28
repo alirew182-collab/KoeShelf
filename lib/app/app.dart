@@ -30,6 +30,7 @@ import '../features/rooms/rooms_screen.dart';
 import '../features/studio/guides_screen.dart';
 import '../features/studio/project_screen.dart';
 import '../features/studio/studio_screen.dart';
+import '../features/settings/services_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/settings/welcome_screen.dart';
 import '../features/sources/sites_screen.dart';
@@ -44,6 +45,7 @@ import '../shared/smooth_scroll.dart';
 import '../shared/theme.dart';
 import '../shared/widgets.dart';
 import 'language.dart';
+import 'lock.dart';
 import 'providers.dart';
 import '../core/i18n.dart';
 import '../features/extensions/extensions_repository.dart' show extensionsPossible;
@@ -135,6 +137,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           ('/rooms', const TogetherScreen()),
           ('/studio', const StudioScreen()),
           ('/guides', const GuidesScreen()),
+          ('/services', const ServicesScreen()),
         ])
           GoRoute(path: path, pageBuilder: (_, s) => _fade(s, screen)),
         GoRoute(
@@ -290,7 +293,8 @@ class KoeShelfApp extends ConsumerWidget {
     });
     final accent = Color(s.accent);
     final r = routerOverride ?? router;
-    void go(String p) => r.go(p);
+    // Под замком сочетания клавиш не должны менять то, что за ним.
+    void go(String p) => ref.read(lockProvider) ? null : r.go(p);
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyF, control: true): () => go('/search'),
@@ -338,7 +342,10 @@ class KoeShelfApp extends ConsumerWidget {
             child: !s.languageChosen
                 ? const LanguageScreen()
                 : s.onboarded
-                ? RoomOverlay(navigator: r.configuration.navigatorKey, child: child!)
+                ? LockGate(
+                    wipe: () => wipeEverything(ref),
+                    child: RoomOverlay(navigator: r.configuration.navigatorKey, child: child!),
+                  )
                 : WelcomeScreen(go: r.go),
           );
         },
