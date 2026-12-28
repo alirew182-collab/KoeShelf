@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert' show utf8;
 import 'dart:io';
 import 'dart:math' show min;
 
+import 'package:crypto/crypto.dart' show sha1;
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide Column;
 import 'package:path/path.dart' as p;
@@ -13,6 +15,7 @@ import '../../core/i18n.dart';
 import '../../core/text/normalize.dart';
 import '../catalog/mangadex_api.dart';
 import '../catalog/works_repository.dart';
+import '../extensions/extensions_repository.dart';
 import '../reader/book.dart';
 import '../reader/languages.dart';
 
@@ -104,11 +107,39 @@ class MangaDexChapters implements ChapterSource {
       _api.pages(chapterId.substring(id.length + 1), saver: saver);
 }
 
+/// Главы подключённых источников: сами связи с произведением ведёт [ExtensionsRepository].
+class ExtChapters implements ChapterSource {
+  ExtChapters(this._ext);
+  final ExtensionsRepository _ext;
+  @override
+  String get id => 'ext';
+  @override
+  String get name => tr('Подключённые источники');
+  @override
+  String get home => '';
+  @override
+  Set<String> get languages => const {};
+  @override
+  bool get offline => true;
+  @override
+  String get terms =>
+      tr('Часть глав — из источников, которые подключили вы. За их содержимое отвечает сайт источника.');
+  @override
+  Future<String?> find(Work w, Map<String, String> externalIds, List<String> titles) async => null;
+  @override
+  Future<List<ChaptersCompanion>> chapters(int workId, String sourceId, String language) async => const [];
+  @override
+  Future<List<String>> pages(String chapterId, {bool saver = false}) => _ext.pages(chapterId);
+}
+
 typedef NewChapters = ({int workId, String title, int count, String last});
 
 class ChaptersRepository {
-  ChaptersRepository(this.db, this._works, this._dio, this._mdx, {this.online})
-    : sources = [MangaDexChapters(_mdx)];
+  ChaptersRepository(this.db, this._works, this._dio, this._mdx, {this.online, this.ext})
+    : sources = [MangaDexChapters(_mdx), if (ext != null) ExtChapters(ext)];
+
+  /// Источники, подключённые человеком; null — на этом устройстве расширений нет.
+  final ExtensionsRepository? ext;
   final MangaDexApi _mdx;
 
   /// Можно ли сейчас скачивать: сеть есть и настройка «только по Wi-Fi» не мешает.
@@ -154,40 +185,78 @@ class ChaptersRepository {
       for (final t in await (db.select(db.workTitles)..where((t) => t.workId.equals(workId))).get()) t.value,
     ];
     int? total;
+    Object? failed;
     for (final s in sources) {
       if (!s.languages.contains(language)) continue;
-      final id = await s.find(w, ext, titles);
-      if (id == null) continue;
-      await db
-          .into(db.workExternalIds)
-          .insert(
-            WorkExternalIdsCompanion.insert(source: 'mangadex', externalId: id, workId: workId),
-            mode: InsertMode.insertOrIgnore,
-          );
-      final list = await s.chapters(workId, id, language);
+      final List<ChaptersCompanion> list;
+      try {
+        final id = await s.find(w, ext, titles);
+        if (id == null) continue;
+        await db
+            .into(db.workExternalIds)
+            .insert(
+              WorkExternalIdsCompanion.insert(source: 'mangadex', externalId: id, workId: workId),
+              mode: InsertMode.insertOrIgnore,
+            );
+        list = await s.chapters(workId, id, language);
+      } catch (e) {
+        failed = e;
+        continue;
+      }
       total = (total ?? 0) + list.length;
-      await db.transaction(() async {
-        final fresh = {for (final c in list) c.id.value};
-        final begun = {
-          for (final p in await (db.select(db.chapterProgress)..where((t) => t.workId.equals(workId))).get())
-            p.chapterId,
-        };
-        // Главу убрали с сайта: убираем и её, если она не скачана и не начата.
-        for (final old
-            in await (db.select(db.chapters)..where(
-                  (t) => t.workId.equals(workId) & t.language.equals(language) & t.source.equals(s.id),
-                ))
-                .get()) {
-          if (!fresh.contains(old.id) && old.localDir == null && !begun.contains(old.id)) {
-            await (db.delete(db.chapters)..where((t) => t.id.equals(old.id))).go();
+      await _store(workId, language, s.id, list);
+    }
+    // Один сломанный сайт не прячет главы остальных.
+    final own = this.ext;
+    if (own != null) {
+      try {
+        if (failed == null && (total ?? 0) == 0 && !ext.keys.any((k) => k.startsWith('ext:'))) {
+          if (await own.match(w, [w.title, ...titles], language)) {
+            for (final e in await (db.select(
+              db.workExternalIds,
+            )..where((t) => t.workId.equals(workId))).get()) {
+              ext[e.source] = e.externalId;
+            }
           }
         }
-        await db.batch((b) => b.insertAllOnConflictUpdate(db.chapters, list));
-      });
+        for (final e in (await own.chapters(w, ext, language)).entries) {
+          total = (total ?? 0) + e.value.length;
+          await _store(workId, language, e.key, e.value);
+        }
+      } catch (e) {
+        failed ??= e;
+      }
+    }
+    if (failed != null) {
+      if (total == null) throw failed;
+      // Часть источников не ответила: показываем что есть и спросим их снова в следующий раз.
+      return total;
     }
     await db.setSyncValue(key, '${DateTime.now().millisecondsSinceEpoch}');
     return total;
   }
+
+  Future<void> _store(
+    int workId,
+    String language,
+    String source,
+    List<ChaptersCompanion> list,
+  ) => db.transaction(() async {
+    final fresh = {for (final c in list) c.id.value};
+    final begun = {
+      for (final p in await (db.select(db.chapterProgress)..where((t) => t.workId.equals(workId))).get())
+        p.chapterId,
+    };
+    // Главу убрали с сайта: убираем и её, если она не скачана и не начата.
+    for (final old in await (db.select(
+      db.chapters,
+    )..where((t) => t.workId.equals(workId) & t.language.equals(language) & t.source.equals(source))).get()) {
+      if (!fresh.contains(old.id) && old.localDir == null && !begun.contains(old.id)) {
+        await (db.delete(db.chapters)..where((t) => t.id.equals(old.id))).go();
+      }
+    }
+    await db.batch((b) => b.insertAllOnConflictUpdate(db.chapters, list));
+  });
 
   /// Проверяет произведения, за которыми следят, и возвращает вышедшие главы. Первый список — не новость.
   /// [also] — второй язык: его главы читают с переводом.
@@ -270,6 +339,7 @@ class ChaptersRepository {
   }
 
   Future<Uint8List> _page(String url) async {
+    if (isExtImage(url)) return ext!.image(url);
     final at = Stopwatch()..start();
     try {
       final r = await _dio.get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
@@ -511,6 +581,14 @@ class ChaptersRepository {
 
   Future<Directory> _root() async => Directory(p.join((await appDataDir()).path, 'chapters'));
 
+  /// Папка главы. Номер главы источника — это адрес, для имени папки он не годится.
+  Future<Directory> _folder(String id) async => Directory(
+    p.join(
+      (await _root()).path,
+      id.startsWith('ext:') ? 'ext_${sha1.convert(utf8.encode(id))}' : id.replaceAll(':', '_'),
+    ),
+  );
+
   Timer? _again;
   bool _closed = false;
 
@@ -570,11 +648,17 @@ class ChaptersRepository {
   }
 
   Future<void> _download(Chapter c) async {
-    final dir = Directory(p.join((await _root()).path, c.id.replaceAll(':', '_')));
+    final dir = await _folder(c.id);
     await dir.create(recursive: true);
     var urls = await sourceOf(c.id).pages(c.id);
     for (var i = 0; i < urls.length; i++) {
       if (_stop.contains(c.id)) return;
+      if (isExtImage(urls[i])) {
+        await _extPage(dir, i, urls[i]);
+        loading[c.id] = (i + 1) / urls.length;
+        _changes.add(null);
+        continue;
+      }
       final ext = p.extension(Uri.parse(urls[i]).path);
       final file = File(p.join(dir.path, '${'${i + 1}'.padLeft(4, '0')}$ext'));
       if (!file.existsSync()) {
@@ -599,9 +683,42 @@ class ChaptersRepository {
     );
   }
 
+  /// Страница источника: расширение файла узнаём по содержимому, адрес его не называет.
+  Future<void> _extPage(Directory dir, int i, String url) async {
+    final name = '${i + 1}'.padLeft(4, '0');
+    if (dir.listSync().whereType<File>().any(
+      (f) => p.basenameWithoutExtension(f.path) == name && !f.path.endsWith('.part'),
+    )) {
+      return;
+    }
+    for (var tries = 0; ; tries++) {
+      try {
+        final b = await ext!.image(url);
+        final file = File(p.join(dir.path, '$name.${imageType(b)}')), part = File('${file.path}.part');
+        await part.writeAsBytes(b, flush: true);
+        await part.rename(file.path);
+        return;
+      } on AppError {
+        if (tries >= 2) rethrow;
+        await Future<void>.delayed(Duration(seconds: 1 << tries));
+      }
+    }
+  }
+
+  static String imageType(List<int> b) {
+    bool at(int i, List<int> v) =>
+        b.length >= i + v.length && [for (var k = 0; k < v.length; k++) b[i + k] == v[k]].every((x) => x);
+    if (at(0, [0xff, 0xd8])) return 'jpg';
+    if (at(0, [0x89, 0x50, 0x4e, 0x47])) return 'png';
+    if (at(0, [0x47, 0x49, 0x46])) return 'gif';
+    if (at(8, [0x57, 0x45, 0x42, 0x50])) return 'webp';
+    if (at(4, [0x66, 0x74, 0x79, 0x70])) return 'avif';
+    throw AppError(tr('Источник прислал не картинку. Попробуйте позже.'));
+  }
+
   /// Удаляет скачанные приложением страницы. Прогресс чтения остаётся.
   Future<void> removeLocal(Chapter c) async {
-    final dir = Directory(p.join((await _root()).path, c.id.replaceAll(':', '_')));
+    final dir = await _folder(c.id);
     if (dir.existsSync()) await dir.delete(recursive: true);
     await (db.update(
       db.chapters,

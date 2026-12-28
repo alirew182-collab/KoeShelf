@@ -4,6 +4,7 @@ plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 val keystoreProperties = Properties().apply {
@@ -36,6 +37,9 @@ android {
         versionName = flutter.versionName
     }
 
+    // Источники Mihon: интерфейс, на который опираются расширения.
+    sourceSets["main"].kotlin.srcDir("../../third_party/mihon_api/src")
+
     signingConfigs {
         if (keystoreProperties.isNotEmpty()) {
             create("release") {
@@ -51,6 +55,8 @@ android {
         release {
             // Без android/key.properties сборка подписывается отладочным ключом.
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // Расширения ищут классы по именам: их нельзя ни удалить, ни переименовать.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }
@@ -58,6 +64,7 @@ android {
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        optIn.add("kotlinx.serialization.ExperimentalSerializationApi")
     }
 }
 
@@ -66,6 +73,19 @@ flutter {
 }
 
 dependencies {
+    // Библиотеки, которыми пользуются расширения Mihon. Версии — как в Mihon 0.21.3.
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
+    implementation("com.squareup.okhttp3:okhttp-brotli:5.5.1")
+    implementation("com.squareup.okio:okio:3.18.2")
+    implementation("io.reactivex:rxjava:1.3.8")
+    implementation("org.jsoup:jsoup:1.23.2")
+    implementation("uy.kohesive.injekt:injekt-core:1.16.1")
+    implementation("com.github.zhanghai.quickjs-java:quickjs-android:547f5b1597")
+    implementation("androidx.preference:preference-ktx:1.2.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json-okio:1.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-protobuf:1.12.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }

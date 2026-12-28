@@ -1,0 +1,138 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:koeshelf/features/extensions/engine.dart';
+
+/// Движок расширений для проверок: один репозиторий, расширения с источниками, всё с пометкой «Тест».
+class FakeEngine implements ExtensionEngine {
+  FakeEngine({this.prepared = true, List<ExtSource>? sources})
+    : _all = sources ?? const [ExtSource('11', 'Тест источник', 'ru', latest: true)];
+  bool prepared;
+  final List<ExtSource> _all;
+  final repoList = <ExtRepo>[];
+  final installed = <String>{};
+
+  /// Источники, которые сейчас отвечают ошибкой.
+  final down = <String>{};
+  final asked = <String>[];
+  List<ExtManga> catalog = [
+    for (var i = 1; i <= 3; i++)
+      ExtManga(
+        '11',
+        '/manga/$i',
+        'Тест манга $i',
+        about: 'Тест описание',
+        genres: const ['манхва'],
+        status: 1,
+      ),
+  ];
+  List<ExtChapter> chapterList = [
+    for (var i = 3; i >= 1; i--) ExtChapter('/ch/a:b/$i?x=1', 'Глава $i - Тест имя', number: i * 1.0),
+  ];
+  static final png = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  );
+  Uint8List picture = png;
+
+  @override
+  int get download => 1000;
+  @override
+  Future<bool> ready() async => prepared;
+  @override
+  Future<void> prepare(void Function(double part) progress) async => prepared = true;
+  @override
+  void stopPreparing() {}
+  @override
+  Future<void> close() async => asked.add('close');
+
+  @override
+  Future<List<ExtRepo>> repos() async => repoList;
+  @override
+  Future<ExtRepo> addRepo(String url) async {
+    final r = ExtRepo(url, 'Тест репозиторий', key: 'ab');
+    repoList.add(r);
+    return r;
+  }
+
+  @override
+  Future<void> removeRepo(String url) async => repoList.removeWhere((r) => r.url == url);
+  @override
+  Future<List<Ext>> extensions({bool refresh = false}) async => [
+    if (repoList.isNotEmpty || installed.isNotEmpty)
+      for (final s in _all)
+        Ext(
+          'test.${s.id}',
+          s.name,
+          lang: s.lang,
+          version: '1.4.1',
+          adult: s.adult,
+          installed: installed.contains(s.id),
+        ),
+  ];
+  @override
+  Future<void> install(String pkg) async => installed.add(pkg.split('.').last);
+  @override
+  Future<void> remove(String pkg) async => installed.remove(pkg.split('.').last);
+  @override
+  Future<List<ExtSource>> sources() async => [
+    for (final s in _all)
+      if (installed.contains(s.id)) s,
+  ];
+  @override
+  Future<List<ExtFilter>> filters(String source) async => [
+    ExtFilter('check', 'Тест завершено', value: false),
+    ExtFilter('tri', 'Тест жанр', value: 0),
+    ExtFilter('select', 'Тест порядок', value: 0, values: ['первый', 'второй']),
+  ];
+
+  void _check(String source, String what) {
+    asked.add('$what $source');
+    if (down.contains(source)) throw extError('net', '');
+  }
+
+  @override
+  Future<ExtPage> list(
+    String source,
+    ExtList mode, {
+    int page = 1,
+    String query = '',
+    List<ExtFilter>? filters,
+  }) async {
+    _check(source, 'list');
+    return (
+      items: [
+        for (final m in catalog)
+          if (m.title.toLowerCase().contains(query.toLowerCase()))
+            ExtManga(source, m.url, m.title, about: m.about, genres: m.genres, status: m.status),
+      ],
+      more: false,
+    );
+  }
+
+  @override
+  Future<ExtManga> details(String source, String url, String title) async {
+    _check(source, 'details');
+    return catalog.firstWhere((m) => m.url == url);
+  }
+
+  @override
+  Future<List<ExtChapter>> chapters(String source, String url, String title) async {
+    _check(source, 'chapters');
+    return chapterList;
+  }
+
+  @override
+  Future<List<String>> pages(
+    String source,
+    ({String url, String name, String work, String title}) chapter,
+  ) async {
+    _check(source, 'pages');
+    return ['ext://$source/page?i=0', 'ext://$source/page?i=1'];
+  }
+
+  @override
+  Future<Uint8List> image(String address) async {
+    _check(Uri.parse(address).host, 'image');
+    return picture;
+  }
+}

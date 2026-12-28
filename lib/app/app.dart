@@ -46,6 +46,9 @@ import '../shared/widgets.dart';
 import 'language.dart';
 import 'providers.dart';
 import '../core/i18n.dart';
+import '../features/extensions/extensions_repository.dart' show extensionsPossible;
+import '../features/extensions/source_screen.dart';
+import '../features/extensions/sources_screen.dart';
 
 class _Section {
   const _Section(this.path, this.label, this.icon, this.active);
@@ -72,7 +75,7 @@ List<_Section> get _wide => [
 /// Какой раздел подсветить на внутреннем экране.
 String sectionOf(String path, {bool wide = false}) {
   bool any(List<String> l) => l.any((p) => path == p || path.startsWith('$p/'));
-  if (any(['/catalog', '/work', '/advise', '/search', '/reading'])) return '/catalog';
+  if (any(['/catalog', '/work', '/advise', '/search', '/reading', '/sources', '/source'])) return '/catalog';
   if (any(['/anime', '/dubs', '/sites', '/channels', '/channel', '/review'])) return '/anime';
   if (any(['/rooms', '/room', '/space'])) return '/rooms';
   if (wide && any(['/studio', '/guides', '/settings'])) return path;
@@ -85,7 +88,11 @@ String sectionOf(String path, {bool wide = false}) {
 /// Вкладки внутри раздела.
 List<(String, String)> _tabs(String path) {
   final watch = [('/anime', tr('Аниме')), ('/dubs', tr('Озвучка манги')), ('/sites', tr('Сайты'))];
-  final read = [('/catalog', tr('Каталог')), ('/reading', tr('Сайты'))];
+  final read = [
+    ('/catalog', tr('Каталог')),
+    if (extensionsPossible) ('/sources', tr('Источники')),
+    ('/reading', tr('Сайты')),
+  ];
   final mine = [
     ('/library', tr('Полка')),
     ('/history', tr('История')),
@@ -140,6 +147,20 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
               sort: s.uri.queryParameters['sort'],
               dubbed: s.uri.queryParameters['dubbed'] == '1',
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/sources',
+          pageBuilder: (_, s) =>
+              _fade(s, SourcesScreen(key: ValueKey(s.uri.toString()), add: s.uri.queryParameters['add'])),
+        ),
+        GoRoute(
+          path: '/source/:id',
+          builder: (_, s) => SourceScreen(
+            s.pathParameters['id']!,
+            key: ValueKey(s.uri.toString()),
+            query: s.uri.queryParameters['q'] ?? '',
+            work: int.tryParse(s.uri.queryParameters['work'] ?? ''),
           ),
         ),
         GoRoute(

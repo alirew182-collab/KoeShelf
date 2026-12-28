@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koeshelf_rooms/rooms.dart' show maxMembers;
 import 'package:material_ui/material_ui.dart';
 
+import '../extensions/extensions_repository.dart' show extensionsPossible;
 import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
@@ -670,7 +671,11 @@ class _RoomOverlayState extends ConsumerState<RoomOverlay> {
 
   void _link(String l) {
     final x = widget.navigator.currentContext;
-    if (x != null && x.mounted) unawaited(joinByLink(x, ref, text: l));
+    if (x == null || !x.mounted) return;
+    if ((l.startsWith('tachiyomi:') || l.startsWith('mihon:')) && extensionsPossible) {
+      return x.go(Uri(path: '/sources', queryParameters: {'add': l}).toString());
+    }
+    unawaited(joinByLink(x, ref, text: l));
   }
 
   void _panel() {

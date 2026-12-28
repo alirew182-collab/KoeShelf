@@ -42,6 +42,19 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="koeshelf" android:host="join"/>
             </intent-filter>
+            <!-- Кнопка «Добавить репозиторий» на страницах репозиториев Mihon и та же ссылка в QR-коде -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="tachiyomi" android:host="add-repo"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="mihon" android:host="extension-store"/>
+            </intent-filter>
         </activity>
         <service
             android:name="com.ryanheise.audioservice.AudioService"

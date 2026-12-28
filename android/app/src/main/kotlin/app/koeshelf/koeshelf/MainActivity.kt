@@ -36,6 +36,8 @@ class MainActivity : AudioServiceActivity() {
         app = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/app").also {
             it.setMethodCallHandler(::onApp)
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/extensions")
+            .setMethodCallHandler { call, result -> ExtensionHost.of(application).handle(call, result) }
         voice = VoiceChannel(this).also {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/voice")
                 .setMethodCallHandler { call, result -> it.handle(call, result) }

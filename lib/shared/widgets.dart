@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' as ui show ImmutableBuffer;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -22,6 +23,36 @@ import '../core/database/database.dart';
 final coverCache = CacheManager(
   Config('covers', stalePeriod: const Duration(days: 30), maxNrOfCacheObjects: 3000),
 );
+
+/// Кто умеет получить картинку подключённого источника. Ставится при запуске.
+Future<Uint8List> Function(String url)? extImages;
+
+/// Обложка источника: сначала из общего запаса обложек, потом через расширение.
+class ExtImage extends ImageProvider<ExtImage> {
+  const ExtImage(this.url);
+  final String url;
+  @override
+  Future<ExtImage> obtainKey(ImageConfiguration configuration) => SynchronousFuture(this);
+  @override
+  ImageStreamCompleter loadImage(ExtImage key, ImageDecoderCallback decode) => MultiFrameImageStreamCompleter(
+    codec: () async {
+      final had = await coverCache.getFileFromCache(url);
+      var b = await had?.file.readAsBytes();
+      if (b == null) {
+        final load = extImages;
+        if (load == null) throw StateError('ext');
+        b = await load(url);
+        await coverCache.putFile(url, b, maxAge: const Duration(days: 30));
+      }
+      return decode(await ui.ImmutableBuffer.fromUint8List(b));
+    }(),
+    scale: 1,
+  );
+  @override
+  bool operator ==(Object other) => other is ExtImage && other.url == url;
+  @override
+  int get hashCode => url.hashCode;
+}
 
 /// Удаляет самые старые обложки сверх предела. Нужная обложка загрузится снова.
 Future<int> trimCovers(int mb, {Directory? at}) async {
@@ -85,6 +116,20 @@ class Cover extends StatelessWidget {
       borderRadius: BorderRadius.circular(radius),
       child: url == null
           ? SizedBox.expand(child: blank)
+          : url!.startsWith('ext://')
+          ? Image(
+              image: ResizeImage(
+                ExtImage(url!),
+                width: (width * MediaQuery.devicePixelRatioOf(context)).round(),
+                policy: ResizeImagePolicy.fit,
+              ),
+              fit: fit,
+              width: double.infinity,
+              height: double.infinity,
+              frameBuilder: (_, child, frame, now) =>
+                  now || frame != null ? child : ColoredBox(color: s.surfaceContainerHigh, child: child),
+              errorBuilder: (_, _, _) => SizedBox.expand(child: blank),
+            )
           : CachedNetworkImage(
               imageUrl: url!,
               cacheManager: coverCache,

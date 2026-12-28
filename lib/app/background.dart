@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import '../features/extensions/extensions_repository.dart' show extensionsPossible;
 import '../features/spaces/spaces.dart';
 
 import 'package:flutter/widgets.dart';
@@ -96,6 +97,7 @@ Future<void> startServices(ProviderContainer c) async {
   unawaited(cleanTranslations().catchError((_) {}));
   unawaited(trimCovers(s.cacheMb).catchError((_) => 0));
   unawaited(notifier.clean());
+  if (extensionsPossible) unawaited(c.read(extensionsProvider).refresh().catchError((_) => 0));
   unawaited(c.read(backupProvider).auto().then<void>((_) {}, onError: (_) {}));
   Timer.periodic(const Duration(hours: 24), (_) => trimCovers(c.read(settingsProvider).cacheMb));
   Timer.periodic(const Duration(minutes: 15), (_) async {

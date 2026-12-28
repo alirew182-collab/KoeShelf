@@ -56,3 +56,4 @@ dist/
 
 /android/build/
 /android/.gradle/
+/android/.kotlin/

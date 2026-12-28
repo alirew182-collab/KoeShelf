@@ -15,6 +15,9 @@ import '../../shared/widgets.dart';
 import '../anime/anime_catalog.dart' show AnimeStrip;
 import '../catalog/add_work.dart';
 import '../catalog/remote_work.dart' show RemoteAnime;
+import '../extensions/engine.dart';
+import '../extensions/extensions_repository.dart' show extensionsPossible;
+import '../extensions/source_screen.dart' show SourceStrip;
 import '../player/local_player.dart' show openMedia;
 import '../catalog/works_repository.dart';
 import '../channels/channels_screen.dart';
@@ -40,6 +43,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   var anime = <RemoteAnime>[];
   var files = <LocalMediaData>[];
   var recent = <String>[];
+  var found = <(ExtSource, List<ExtManga>)>[];
+  StreamSubscription<(ExtSource, List<ExtManga>)>? _ext;
   bool online = false;
   String? error;
 
@@ -56,6 +61,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void dispose() {
     timer?.cancel();
     cancel?.cancel();
+    _ext?.cancel();
     text.dispose();
     super.dispose();
   }
@@ -78,8 +84,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   Future<void> _search() async {
     final q = text.text.trim(), e = ++epoch;
     cancel?.cancel();
+    unawaited(_ext?.cancel());
     if (q.isEmpty) {
       return setState(() {
+        found = [];
         works = [];
         videos = [];
         channels = [];
@@ -125,6 +133,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       channels = ch;
       files = own;
       anime = [];
+      found = [];
       videos = vids;
       error = null;
       online = q.length > 2;
@@ -133,6 +142,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     if (e != epoch || !mounted) return;
     cancel = CancelToken();
+    // Подключённые источники отвечают каждый в своё время и остальных не ждут.
+    if (extensionsPossible) {
+      _ext = ref.read(extensionsProvider).searchAll(name, where: (s) => !s.adult).listen((r) {
+        if (e == epoch && mounted && r.$2.isNotEmpty) setState(() => found = [...found, r]);
+      }, onError: (Object _) {});
+    }
     // Аниме ищется рядом: его ошибка не прячет найденные книги.
     final films = ref
         .read(shikimoriProvider)
@@ -142,11 +157,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           onError: (Object _) {},
         );
     try {
-      final found = await repo.searchOnline(name, cancel: cancel);
+      final ids = await repo.searchOnline(name, cancel: cancel);
       if (e != epoch || !mounted) return;
       final fresh = await repo.searchLocal(name);
       final seen = {for (final w in fresh) w.work.id};
-      final rest = await repo.byIds(found.where((i) => !seen.contains(i)).toList());
+      final rest = await repo.byIds(ids.where((i) => !seen.contains(i)).toList());
       if (e != epoch || !mounted) return;
       setState(() => works = [...fresh, ...rest]);
       await _remember(q);
@@ -170,7 +185,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         delegate: SliverChildListDelegate([for (final w in l) WorkTile(w)]),
       ),
     );
-    final empty = works.isEmpty && videos.isEmpty && channels.isEmpty && anime.isEmpty && files.isEmpty;
+    final empty =
+        works.isEmpty &&
+        videos.isEmpty &&
+        channels.isEmpty &&
+        anime.isEmpty &&
+        files.isEmpty &&
+        found.isEmpty;
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -296,6 +317,16 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           if (works.length > first) ...[
             SliverToBoxAdapter(child: SectionHeader(tr('Ещё произведения'))),
             grid(works.skip(first)),
+          ],
+          for (final (s, l) in found) ...[
+            SliverToBoxAdapter(
+              child: SectionHeader(
+                tr('В источнике «{0}»', [s.name]),
+                onMore: () =>
+                    context.push(Uri(path: '/source/${s.id}', queryParameters: {'q': text.text}).toString()),
+              ),
+            ),
+            SliverToBoxAdapter(child: SourceStrip(l)),
           ],
           if (files.isNotEmpty) ...[
             SliverToBoxAdapter(child: SectionHeader(tr('Мои файлы'))),

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,11 @@ import '../features/catalog/shikimori_api.dart';
 import '../features/catalog/works_repository.dart';
 import '../features/chapters/chapters_repository.dart';
 import '../features/channels/channels_repository.dart';
+import '../features/extensions/android_engine.dart';
+import '../features/extensions/engine.dart';
+import '../features/extensions/extensions_repository.dart';
+import '../features/extensions/suwayomi_engine.dart';
+import '../shared/widgets.dart' show extImages;
 import '../features/downloads/download_manager.dart';
 import '../features/library/library_repository.dart';
 import '../features/matching/matching_service.dart';
@@ -40,12 +47,26 @@ final worksProvider = Provider(
     () => ref.read(settingsProvider),
   ),
 );
+final extensionEngineProvider = Provider<ExtensionEngine>(
+  (ref) => Platform.isWindows ? SuwayomiEngine(ref.watch(dioProvider)) : AndroidEngine(),
+);
+final extensionsProvider = Provider((ref) {
+  final r = ExtensionsRepository(
+    ref.watch(dbProvider),
+    ref.watch(worksProvider),
+    ref.watch(extensionEngineProvider),
+  );
+  extImages = r.image;
+  ref.onDispose(r.dispose);
+  return r;
+});
 final chaptersProvider = Provider((ref) {
   final r = ChaptersRepository(
     ref.watch(dbProvider),
     ref.watch(worksProvider),
     ref.watch(dioProvider),
     ref.watch(mangadexProvider),
+    ext: extensionsPossible ? ref.watch(extensionsProvider) : null,
     online: () => ref.read(downloadsProvider).allowed(),
   );
   ref.onDispose(r.close);

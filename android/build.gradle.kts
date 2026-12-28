@@ -2,8 +2,13 @@ allprojects {
     repositories {
         google()
         mavenCentral()
-        // Только для распознавания текста (Tesseract4Android публикуется там).
-        maven("https://jitpack.io") { content { includeGroupByRegex("cz\\.adaptech.*") } }
+        // Только распознавание текста (Tesseract4Android) и JavaScript для расширений (QuickJS).
+        maven("https://jitpack.io") {
+            content {
+                includeGroupByRegex("cz\\.adaptech.*")
+                includeGroupByRegex("com\\.github\\.zhanghai.*")
+            }
+        }
     }
 }
 

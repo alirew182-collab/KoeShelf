@@ -145,7 +145,11 @@ class _OnClose with WindowListener {
       await windowManager.hide();
       await SingleInstance.release();
       await saveBeforeExit().timeout(const Duration(seconds: 2));
-      await Future.wait([closeWebViews(), _player!.shutdown()]).timeout(const Duration(seconds: 3));
+      await Future.wait([
+        closeWebViews(),
+        _player!.shutdown(),
+        if (_container case final c?) c.read(extensionEngineProvider).close(),
+      ]).timeout(const Duration(seconds: 3));
       if (_container case final c?) {
         await Future<void>.delayed(const Duration(milliseconds: 300));
         await cleanBrowser(always: !c.read(settingsProvider).saveHistory);

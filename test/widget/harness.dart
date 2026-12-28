@@ -16,6 +16,7 @@ import 'package:koeshelf/core/network/safe_image.dart' show forgetTurns;
 import 'package:koeshelf/features/player/local_player.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../fake_engine.dart';
 import '../helpers.dart';
 
 const phone = Size(360, 740), landscape = Size(740, 360), tablet = Size(800, 1100), desktop = Size(1280, 800);
@@ -160,6 +161,7 @@ Future<TestApp> pumpApp(
   bool seeded = true,
   Map<String, String> settings = const {},
   FakeAdapter? net,
+  FakeEngine? engine,
 }) async {
   forgetTurns();
   await t.runAsync(_loadFonts);
@@ -183,6 +185,7 @@ Future<TestApp> pumpApp(
     retry: (_, _) => null,
     overrides: [
       dbProvider.overrideWithValue(db),
+      extensionEngineProvider.overrideWithValue(engine ?? FakeEngine()),
       dioProvider.overrideWithValue(
         fakeDio(net ?? FakeAdapter((_, _) => throw const SocketException('нет сети'))),
       ),

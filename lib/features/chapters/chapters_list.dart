@@ -7,6 +7,8 @@ import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
+import '../extensions/extensions_repository.dart' show extensionsPossible;
+import '../extensions/sources_screen.dart' show pickSource;
 import '../reader/translate.dart';
 import '../sources/sources.dart';
 
@@ -253,6 +255,8 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                   switch (v) {
                     case 'refresh':
                       _sync(force: true);
+                    case 'source':
+                      _source();
                     case 'order':
                       setState(() => newFirst = !newFirst);
                     case 'all':
@@ -267,6 +271,8 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'refresh', child: Text(tr('Обновить главы'))),
+                  if (extensionsPossible)
+                    PopupMenuItem(value: 'source', child: Text(tr('Выбрать источник глав'))),
                   PopupMenuItem(
                     value: 'order',
                     child: Text(newFirst ? tr('Сначала первые') : tr('Сначала новые')),
@@ -324,9 +330,9 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
         else if (list.isEmpty)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: p),
-            child: Text(
+            child: _none(
               (unknown
-                  ? tr('MangaDex не знает этого произведения. Ниже — сайты, где его читают.')
+                  ? tr('Среди подключённых источников этого произведения нет. Ниже — сайты, где его читают.')
                   : tr('Глав на этом языке пока нет: {0}. Можно выбрать другой язык справа.', [
                       chapterLanguages[language] ?? language,
                     ])),
@@ -431,11 +437,32 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
             ),
           Padding(
             padding: EdgeInsets.fromLTRB(p, 6, p, 0),
-            child: Text(repo.sources.first.terms, style: t.textTheme.bodySmall),
+            child: Text(
+              [
+                for (final s in repo.sources)
+                  if (list.any((c) => c.source == s.id || c.source.startsWith('${s.id}:'))) s.terms,
+              ].join(' '),
+              style: t.textTheme.bodySmall,
+            ),
           ),
         ],
       ],
     );
+  }
+
+  /// Глав нет — рядом сразу действие, а не только объяснение.
+  Widget _none(String text) => Wrap(
+    spacing: 12,
+    runSpacing: 8,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    children: [
+      Text(text),
+      if (extensionsPossible) OutlinedButton(onPressed: _source, child: Text(tr('Найти в источниках'))),
+    ],
+  );
+
+  Future<void> _source() async {
+    if (await pickSource(context, ref, work: id, title: widget.work.name)) await _sync(force: true);
   }
 
   void _open(Chapter c) => c.externalUrl != null
