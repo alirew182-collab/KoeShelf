@@ -190,7 +190,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     final own = ref.read(settingsProvider).contentLanguage;
     foreign = c.language == otherLanguage(own);
     // Глав на своём языке не хватило — следующая откроется с переводом.
-    final both = ref.read(settingsProvider).aiPossible ? own : null;
+    final both = ref.read(settingsProvider).canTranslate ? own : null;
     final n = await chapters.around(c, own: both);
     if (n.next == null) unawaited(_fresh(c, both));
     String? to(Chapter? x) => x == null ? null : '/chapter/${Uri.encodeComponent(x.id)}';

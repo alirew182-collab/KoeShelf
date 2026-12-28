@@ -24,6 +24,9 @@ import '../home/home_screen.dart';
 import '../player/local_player.dart';
 import '../player/local_player_screen.dart' show speedLabel;
 import '../../core/i18n.dart';
+import '../reader/compare_dialog.dart';
+import '../reader/translate.dart';
+import '../rooms/call.dart' show turnServer;
 import '../spaces/spaces.dart';
 import '../speech/speech.dart';
 import '../speech/speech_bar.dart';
@@ -430,10 +433,63 @@ class SettingsScreen extends ConsumerWidget {
                       child: Text(s.ownAiKey.isEmpty && s.ownAiUrl.isEmpty ? tr('Добавить') : tr('Изменить')),
                     ),
                   ),
+                  ListTile(
+                    leading: const Icon(Icons.call_outlined),
+                    title: Text(tr('Помощь со связью в разговорах')),
+                    subtitle: Text(
+                      turnServer(s.raw) == null
+                          ? tr(
+                              'Не нужна, пока разговоры соединяются. В строгих сетях поможет свой сервер TURN.',
+                            )
+                          : tr('Подключён свой сервер: {0}', [s.raw['turn_url']!]),
+                    ),
+                    onTap: () => showDialog<void>(context: context, builder: (_) => const TurnDialog()),
+                  ),
                   if (s.aiPossible) ...[
                     toggle(tr('Советы и узнавание названий'), 'ai_on', s.aiOn),
-                    toggle(tr('Перевод страниц'), 'ai_text_ok', s.textAllowed),
+                    toggle(tr('Перевод страниц через интернет'), 'ai_text_ok', s.textAllowed),
                   ],
+
+                  head(tr('Перевод')),
+                  for (final (pair, name) in [
+                    ('en-ru', tr('С английского на русский')),
+                    ('ru-en', tr('С русского на английский')),
+                  ])
+                    ListTile(
+                      leading: const Icon(Icons.translate_rounded),
+                      title: Text(name),
+                      subtitle: Text(
+                        s.hasDevice(pair)
+                            ? tr('На устройстве. Бесплатно, без ключа и интернета.')
+                            : tr('Можно скачать, {0}: бесплатно, без ключа и интернета.', [
+                                formatBytes(ref.read(deviceTranslatorProvider).size(pair)),
+                              ]),
+                      ),
+                      trailing: s.hasDevice(pair)
+                          ? TextButton(
+                              onPressed: () => guard(context, () async {
+                                await ref.read(deviceTranslatorProvider).remove(pair);
+                                await n.set('device_$pair', null);
+                              }),
+                              child: Text(tr('Удалить')),
+                            )
+                          : FilledButton.tonal(
+                              onPressed: () => installTranslator(context, ref, pair),
+                              child: Text(tr('Скачать')),
+                            ),
+                    ),
+                  pick(tr('Чем переводить'), s.translator, {
+                    '': tr('Само: сначала на устройстве'),
+                    'device': tr('Только на устройстве'),
+                    if (s.aiPossible) 'ai': tr('Только нейросетью'),
+                  }, (v) => n.set('translator', v.isEmpty ? null : v)),
+                  if (s.hasDevice('en-ru') || s.hasDevice('ru-en'))
+                    action(
+                      tr('Сравнить переводчики'),
+                      Icons.compare_arrows_rounded,
+                      () => showDialog<void>(context: context, builder: (_) => const CompareDialog()),
+                      sub: tr('Одна фраза, два перевода и время каждого'),
+                    ),
 
                   head(tr('Какие уведомления показывать')),
                   if (s.notifications) ...[
@@ -788,6 +844,83 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
         onPressed: busy ? null : _save,
         child: Text(busy ? tr('Проверяю…') : tr('Проверить и сохранить')),
       ),
+    ],
+  );
+}
+
+/// Свой посредник для звука. Приложение его не предлагает и не оплачивает: адрес есть только у того, кто сам его завёл.
+class TurnDialog extends ConsumerStatefulWidget {
+  const TurnDialog({super.key});
+  @override
+  ConsumerState<TurnDialog> createState() => _TurnDialogState();
+}
+
+class _TurnDialogState extends ConsumerState<TurnDialog> {
+  late final raw = ref.read(settingsProvider).raw;
+  late final fields = {
+    for (final k in ['turn_url', 'turn_user', 'turn_pass']) k: TextEditingController(text: raw[k] ?? ''),
+  };
+  String? problem;
+
+  @override
+  void dispose() {
+    for (final c in fields.values) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final now = {for (final e in fields.entries) e.key: e.value.text.trim()};
+    if (now['turn_url']!.isNotEmpty && turnServer(now) == null) {
+      setState(() => problem = tr('Адрес выглядит так: turn:пример.рф:3478'));
+      return;
+    }
+    final n = ref.read(settingsProvider.notifier);
+    for (final e in now.entries) {
+      await n.set(e.key, now['turn_url']!.isEmpty || e.value.isEmpty ? null : e.value);
+    }
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(tr('Помощь со связью в разговорах')),
+    content: SizedBox(
+      width: 480,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'Если устройства не видят друг друга напрямую, звук может идти через сервер TURN. Обычно он платный, поэтому в приложении его нет. Чтобы выключить, очистите адрес. Изменения подействуют со следующего разговора.',
+              ),
+              style: const TextStyle(height: 1.5),
+            ),
+            for (final (k, label) in [
+              ('turn_url', tr('Адрес')),
+              ('turn_user', tr('Имя пользователя')),
+              ('turn_pass', tr('Пароль')),
+            ])
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextField(
+                  controller: fields[k],
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  obscureText: k == 'turn_pass',
+                  decoration: InputDecoration(labelText: label, errorText: k == 'turn_url' ? problem : null),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Отмена'))),
+      FilledButton(onPressed: _save, child: Text(tr('Сохранить'))),
     ],
   );
 }

@@ -20,6 +20,7 @@ import '../spaces/spaces.dart';
 import '../spaces/together_screen.dart' show joinByLink;
 import '../sources/web_player.dart' show WebPlayerState;
 import 'call_bar.dart';
+import 'screen_view.dart';
 import 'room_client.dart';
 
 Map<String, String> get roomKinds => {
@@ -441,6 +442,8 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
             ),
           const SizedBox(height: 14),
           const CallBar(),
+          const SizedBox(height: 10),
+          const ScreenBar(),
           const SizedBox(height: 14),
           if (!r.isHost)
             Text(

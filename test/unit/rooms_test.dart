@@ -209,6 +209,23 @@ void main() {
     expect((await b.ask({'t': 'mic', 'v': true}, 'error'))['code'], 'call-full');
   });
 
+  test('экран показывает только ведущий в разговоре; смена ведущего и выход выключают показ', () async {
+    final (h, jh) = await create();
+    final (a, ja) = await join(h.room['code'] as String, 'А');
+    Object? screen(Map<String, dynamic> m) => (m['room'] as Map)['screen'];
+    expect((await h.ask({'t': 'screen', 'v': true}, 'error'))['code'], 'not-host', reason: 'не в разговоре');
+    await h.ask({'t': 'mic', 'v': false}, 'room', (m) => '${m['room']}'.contains('mic: false'));
+    await a.ask({'t': 'mic', 'v': true}, 'room', (m) => '${m['room']}'.contains('mic: true'));
+    expect((await a.ask({'t': 'screen', 'v': true}, 'error'))['code'], 'not-host');
+    await h.ask({'t': 'screen', 'v': true}, 'room', (m) => screen(m) == jh['you']);
+    await h.ask({'t': 'role', 'id': ja['you']}, 'room', (m) => (m['room'] as Map)['host'] == ja['you']);
+    expect(h.room['screen'], isNull);
+    await h.ask({'t': 'role', 'id': jh['you']}, 'room', (m) => (m['room'] as Map)['host'] == jh['you']);
+    await h.ask({'t': 'mic', 'v': null}, 'room', (m) => screen(m) == null);
+    await h.ask({'t': 'mic', 'v': false}, 'room', (m) => '${m['room']}'.contains('mic: false'));
+    expect(h.room['screen'], isNull, reason: 'вернулся в разговор — показ сам не начинается');
+  });
+
   test('обрыв связи: участник возвращается в своё место, не вернулся — роль уходит', () async {
     final (h, jh) = await create();
     final code = h.room['code'] as String;

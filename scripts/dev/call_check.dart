@@ -6,10 +6,12 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/features/rooms/call.dart';
+import 'package:koeshelf/features/rooms/screen_view.dart';
 import 'package:koeshelf/features/rooms/room_client.dart';
 
 Future<void> main(List<String> args) async {
@@ -56,6 +58,22 @@ Future<void> main(List<String> args) async {
     );
     first.volume(first.peers.keys.first, 0);
     first.volume(first.peers.keys.first, 2);
+    final windows = await desktopCapturer.getSources(types: [SourceType.Screen]);
+    log('экранов: ${windows.length}');
+    if (windows.isNotEmpty) {
+      await first.share(windows.first.id, ScreenQuality.light);
+      await until('комната знает, кто показывает экран', () => all.every((x) => x.$1.screen == host.me));
+      final p = all[1].$2.peers[host.me]!;
+      log('дорожка: ${p.view != null}, поток: ${p.stream?.id}');
+      final v = RTCVideoRenderer();
+      await v.initialize();
+      await showView(v, p);
+      await until('картинка дошла до зрителя', () => v.videoWidth > 0, 12);
+      log('размер ${v.videoWidth}×${v.videoHeight}');
+      await v.dispose();
+      await first.stopShare();
+      await until('показ закончен', () => all.every((x) => x.$1.screen == null) && !first.sharing);
+    }
     await all[2].$2.leave();
     await until('третий вышел, двое говорят дальше', () => live(first, 1) && live(all[1].$2, 1));
     await all[2].$2.join(speak: false);

@@ -30,6 +30,9 @@ class AppSettings {
 
   /// Язык глав и книг. Пока человек не задал его отдельно, совпадает с языком приложения.
   String get contentLanguage => raw['content_language'] ?? locale;
+
+  /// Переводим только между русским и английским.
+  bool get canTranslate => const {'ru', 'en'}.contains(contentLanguage);
   String get subtitleLanguage => raw['subtitle_language'] ?? locale;
   String get ttsLanguage => raw['tts_language'] ?? locale;
 

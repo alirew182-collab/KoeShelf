@@ -85,6 +85,9 @@ class _Member {
   /// Разговор: null — не участвует, false — слушает, true — микрофон включён.
   bool? mic;
 
+  /// Показывает свой экран.
+  bool screen = false;
+
   /// Где участник находится, словами: «страница 5 из 20».
   String at = '';
   Timer? gone;
@@ -129,6 +132,11 @@ class _Room {
     'chat': chat,
     'content': content,
     'timer': timer,
+    // Экран показывает только нынешний ведущий, пока он в разговоре: смена ведущего выключает показ сама.
+    'screen': switch (members[host]) {
+      final _Member m when m.screen && m.mic != null && m.link != null => host,
+      _ => null,
+    },
     'members': [for (final m in members.values) m.toJson()],
   };
 }
@@ -354,6 +362,12 @@ class RoomHub {
             r.members.values.where((x) => x.mic != null).length >= maxTalkers)
           return _error(c, 'call-full');
         me.mic = v is bool ? v : null;
+        if (me.mic == null) me.screen = false;
+        _update(r);
+      case 'screen':
+        if (m['v'] == true && (r.host != me.id || me.mic == null))
+          return _error(c, 'not-host');
+        me.screen = m['v'] == true;
         _update(r);
       case 'rtc':
         // Сервер только передаёт знакомство двух участников разговора. Сам звук идёт мимо него.

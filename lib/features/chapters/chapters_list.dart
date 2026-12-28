@@ -139,7 +139,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
   /// Недостающие главы берутся с другого языка: их читают с переводом.
   bool get mixed {
     final s = ref.read(settingsProvider);
-    return language == s.contentLanguage && s.aiPossible && otherLanguage(language).isNotEmpty;
+    return language == s.contentLanguage && s.canTranslate && otherLanguage(language).isNotEmpty;
   }
 
   int get id => widget.work.id;

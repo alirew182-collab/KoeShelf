@@ -106,6 +106,9 @@ class RoomClient extends ChangeNotifier {
 
   String code = '', title = '', kind = 'talk', host = '';
   int limit = maxMembers;
+
+  /// Кто сейчас показывает свой экран.
+  String? screen;
   bool locked = false, chat = false;
   List<RoomMember> members = const [];
   Map<String, dynamic>? content;
@@ -441,6 +444,7 @@ class RoomClient extends ChangeNotifier {
     kind = r['kind'] as String;
     host = r['host'] as String;
     limit = r['limit'] as int;
+    screen = r['screen'] as String?;
     locked = r['locked'] as bool;
     chat = r['chat'] as bool;
     final t = r['timer'] as int?;

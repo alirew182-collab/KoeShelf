@@ -6,7 +6,7 @@ import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import '../../app/providers.dart';
-import '../reader/translate.dart' show askTranslate;
+import '../reader/translate.dart' show askTranslate, translateBy;
 import '../voices/voices_screen.dart' show ensureVoice;
 import 'speech.dart';
 import 'voice_engine.dart';
@@ -49,12 +49,14 @@ class _PageTextState extends ConsumerState<_PageText> {
   bool translating = false;
 
   Future<void> _translate(String v) async {
-    if (!await askTranslate(context, ref) || !mounted) return;
+    if (!await askTranslate(context, ref, to: v) || !mounted) return;
     setState(() => translating = true);
     await guard(context, () async {
-      final l = await ref.read(aiProvider).translate([for (final b in list!) b.text], v);
+      final l = [for (final b in list!) b.text];
+      final got = await translateBy(ref.read, {for (final (i, t) in l.indexed) i: t}, v);
       to = v;
-      other = l;
+      // Чего перевести не удалось, остаётся как в оригинале.
+      other = [for (final (i, t) in l.indexed) got[i] ?? t];
     });
     if (mounted) setState(() => translating = false);
   }

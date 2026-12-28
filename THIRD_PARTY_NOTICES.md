@@ -34,6 +34,9 @@ KoeShelf использует перечисленные библиотеки. �
 | [crypto](https://pub.dev/packages/crypto) | 3.0.x | BSD-3-Clause |
 | [pointycastle](https://pub.dev/packages/pointycastle) | 4.0.0 | MIT |
 | [qr](https://pub.dev/packages/qr) | 4.0.1 | BSD-3-Clause |
+| [flutter_webrtc](https://pub.dev/packages/flutter_webrtc) (с libwebrtc, BSD-3-Clause) | 1.8.0 | MIT |
+| [bergamot-translator](https://github.com/browsermt/bergamot-translator) | 0.4.9 | MPL-2.0, без изменений |
+| [Словари переводчика Firefox](https://github.com/mozilla/translations) (скачиваются отдельно) | 2.1 | MPL-2.0 |
 | [ffi](https://pub.dev/packages/ffi) | 2.2.0 | BSD-3-Clause |
 | [Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android) | 4.9.0 | Apache-2.0 |
 | [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) (rus, eng) | — | Apache-2.0 |

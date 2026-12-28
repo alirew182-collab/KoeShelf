@@ -32,6 +32,13 @@ class BackupService {
   static const _privateKeys = {
     'youtube_key',
     'ai_key',
+    'turn_url',
+    'device_en-ru',
+    'device_ru-en',
+    'translator',
+    'turn_user',
+    'turn_pass',
+    'call_ok',
     'ai_url',
     'ai_model',
     'download_dir',

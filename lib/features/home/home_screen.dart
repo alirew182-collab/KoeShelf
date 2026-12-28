@@ -130,7 +130,7 @@ final afterChapterProvider = FutureProvider.autoDispose.family<Chapter?, Chapter
               .watch(chaptersProvider)
               .around(
                 c,
-                own: ref.watch(settingsProvider.select((s) => s.aiPossible ? s.contentLanguage : null)),
+                own: ref.watch(settingsProvider.select((s) => s.canTranslate ? s.contentLanguage : null)),
               ))
           .next,
 );

@@ -269,7 +269,8 @@ void main() {
     print(
       'R4 no key: ${[for (final w in t.widgetList<Text>(find.descendant(of: find.byType(FilledButton), matching: find.byType(Text)))) w.data]}',
     );
-    expect(find.text('Читать на английском'), findsOneWidget);
+    // С версии 1.2.0 перевод есть и без ключа: его делает само устройство.
+    expect(find.text('Читать с переводом'), findsOneWidget);
     await shot(t, a, 'r4_nokey');
     expect(t.takeException(), isNull);
     await close(t);
@@ -494,9 +495,9 @@ void main() {
       await chapter(db, root, 'cq1', 'en', '1');
     });
     GoRouter.of(t.element(find.byType(Scaffold).first)).go('/chapter/cq1');
-    await until(t, () => find.text('Перевести с помощью нейросети?').evaluate().isNotEmpty);
+    await until(t, () => find.text('Как переводить?').evaluate().isNotEmpty);
     expect(asks, 0);
-    await t.tap(find.text('Отмена'));
+    await t.tap(find.text('Не переводить'));
     await settle(t, 6);
     expect(asks, 0);
     expect(a.container.read(settingsProvider).raw['reader_translate'], '0');

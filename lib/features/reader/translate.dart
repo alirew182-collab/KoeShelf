@@ -7,11 +7,13 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderListenable;
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
-import '../ai/ai_client.dart' show aiWait;
+import '../ai/ai_client.dart' show aiWait, calm, speaks;
 import '../../app/providers.dart';
 import '../../app/settings.dart';
 import '../../core/app_dir.dart';
@@ -20,50 +22,131 @@ import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../core/network/safe_image.dart';
 import '../../shared/widgets.dart';
+import '../../shared/format.dart';
 import '../speech/speech.dart';
 import '../speech/page_pixels.dart';
 import '../speech/voice_engine.dart';
+import 'device_translator.dart';
 import 'languages.dart';
 
 export 'languages.dart';
 
-/// Включает перевод: нужен ключ нейросети и отдельное согласие — уходит уже не запрос, а текст страниц.
-Future<bool> askTranslate(BuildContext context, WidgetRef ref) async {
-  if (!ref.read(settingsProvider).aiPossible) {
-    toast(
-      context,
-      tr('Для перевода нужна нейросеть. Её ключ добавляют в настройках, в разделе «Для опытных».'),
-    );
-    return false;
-  }
-  final s = ref.read(settingsProvider);
-  if (s.textAllowed) return true;
+/// Включает перевод. Если переводить ещё нечем, предлагает выбор: переводчик на устройстве
+/// или нейросеть через интернет — для неё нужно отдельное согласие, потому что уходит текст страниц.
+Future<bool> askTranslate(BuildContext context, WidgetRef ref, {String? to}) async {
+  final s = ref.read(settingsProvider), pair = pairTo(to ?? s.contentLanguage);
+  if (s.usesDevice(pair) || s.usesAi) return true;
+  final device = ref.read(deviceTranslatorProvider);
   final host = Uri.parse(s.aiUrl).host, google = host.endsWith('googleapis.com');
-  final n = ref.read(settingsProvider.notifier);
-  final ok = await askYesNo(
-    context,
-    tr('Перевести с помощью нейросети?'),
-    tr(
-      'Текст этой и следующих страниц уйдёт через интернет в {0}. Картинки, имя и история не отправляются. Не переводите личные письма и документы. Выключить можно в настройках.',
-      [google ? tr('нейросеть Google') : host],
+  final choice = await showDialog<String>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(tr('Как переводить?')),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(
+                onPressed: () => Navigator.pop(c, 'device'),
+                child: Text(tr('На этом устройстве')),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('Бесплатно и без интернета, текст никуда не уходит. Один раз скачается {0}.', [
+                  formatBytes(device.size(pair)),
+                ]),
+              ),
+              if (s.aiPossible) ...[
+                const SizedBox(height: 18),
+                OutlinedButton(onPressed: () => Navigator.pop(c, 'ai'), child: Text(tr('Через интернет'))),
+                const SizedBox(height: 6),
+                Text(
+                  tr(
+                    'Текст этой и следующих страниц уйдёт в {0}. Картинки, имя и история не отправляются. Не переводите так личные письма и документы.',
+                    [google ? tr('нейросеть Google') : host],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Text(
+                tr('Выбор меняется в настройках, в разделе «Для опытных».'),
+                style: Theme.of(c).textTheme.bodySmall,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [TextButton(onPressed: () => Navigator.pop(c, 'no'), child: Text(tr('Не переводить')))],
     ),
-    action: tr('Перевести'),
   );
-  // Экран закрылся сам, например вслед за ведущим комнаты: это не отказ.
-  if (ok == null) return false;
-  if (ok) {
-    await n.set('ai_text_ok', true);
-  } else {
-    // Отказ помним: иначе вопрос повторялся бы на каждой главе. Кнопка «Перевести» остаётся.
-    await n.set(translateKey, false);
+  final n = ref.read(settingsProvider.notifier);
+  switch (choice) {
+    case 'ai':
+      await n.set('ai_text_ok', true);
+      if (s.translator == 'device') await n.set('translator', null);
+      return true;
+    case 'device':
+      return context.mounted && await installTranslator(context, ref, pair);
+    case 'no':
+      // Отказ помним: иначе вопрос повторялся бы на каждой главе. Кнопка «Перевести» остаётся.
+      await n.set(translateKey, false);
   }
+  // Экран закрылся сам, например вслед за ведущим комнаты: это не отказ.
+  return false;
+}
+
+/// Скачивает переводчик и показывает, сколько осталось.
+Future<bool> installTranslator(BuildContext context, WidgetRef ref, String pair) async {
+  final d = ref.read(deviceTranslatorProvider), n = ref.read(settingsProvider.notifier);
+  var open = true;
+  final nav = Navigator.of(context, rootNavigator: true);
+  unawaited(
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          title: Text(tr('Скачиваем переводчик')),
+          content: ListenableBuilder(
+            listenable: d,
+            builder: (_, _) => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LinearProgressIndicator(value: d.got == 0 ? null : d.got / d.size(pair)),
+                const SizedBox(height: 12),
+                Text(tr('{0} из {1}', [formatBytes(d.got), formatBytes(d.size(pair))])),
+              ],
+            ),
+          ),
+          actions: [TextButton(onPressed: d.cancel, child: Text(tr('Остановить')))],
+        ),
+      ),
+    ).whenComplete(() => open = false),
+  );
+  var ok = false;
+  try {
+    ok = await d.install(pair);
+    if (ok) {
+      await n.set('device_$pair', deviceModel);
+      if (ref.context.mounted && ref.read(settingsProvider).translator == 'ai')
+        await n.set('translator', null);
+    }
+  } catch (e) {
+    if (context.mounted) toast(context, errorText(e));
+  }
+  if (open && nav.mounted) nav.pop();
   return ok;
 }
 
 /// Открывает главу. Глава на чужом языке сразу открывается с переводом, если человек его не выключал.
 Future<void> openChapter(BuildContext context, WidgetRef ref, Chapter c, {bool force = false}) async {
   final s = ref.read(settingsProvider);
-  if (c.language == otherLanguage(s.contentLanguage) && s.aiPossible && (force || s.askTranslation)) {
+  if (c.language == otherLanguage(s.contentLanguage) && (force || s.askTranslation)) {
     if (await askTranslate(context, ref) && context.mounted) {
       await ref.read(settingsProvider.notifier).set(translateKey, true);
     }
@@ -74,11 +157,61 @@ Future<void> openChapter(BuildContext context, WidgetRef ref, Chapter c, {bool f
 
 const translateKey = 'reader_translate';
 
+/// Направление перевода по языку, на который переводим.
+String pairTo(String to) => to == 'en' ? 'ru-en' : 'en-ru';
+
 extension TranslateSetting on AppSettings {
+  /// Чем переводить: '' — само, 'device' — на устройстве, 'ai' — нейросеть.
+  String get translator => raw['translator'] ?? '';
+  bool hasDevice(String pair) => raw['device_$pair'] == deviceModel;
+
+  /// Само: сначала то, что работает без интернета и никуда не отправляет текст.
+  bool usesDevice(String pair) => hasDevice(pair) && translator != 'ai';
+  bool get usesAi => aiPossible && textAllowed && translator != 'device';
+
   /// Ещё не решали, переводить ли. Отказ запоминается и больше не беспокоит.
   bool get askTranslation =>
-      aiPossible && raw[translateKey] != '0' && raw['ai_text_ok'] != '0' && !translateOn;
-  bool get translateOn => raw[translateKey] == '1' && aiPossible && textAllowed;
+      canTranslate && raw[translateKey] != '0' && raw['ai_text_ok'] != '0' && !translateOn;
+  bool get translateOn =>
+      raw[translateKey] == '1' && canTranslate && (usesDevice(pairTo(contentLanguage)) || usesAi);
+}
+
+final deviceTranslatorProvider = ChangeNotifierProvider<DeviceTranslator>(
+  (ref) => DeviceTranslator(ref.read(dioProvider)),
+);
+
+/// Переводит выбранным способом. Если он не смог, а второй уже разрешён, — вторым.
+Future<Map<int, String>> translateBy(
+  T Function<T>(ProviderListenable<T>) read,
+  Map<int, String> lines,
+  String to, {
+  bool pictures = true,
+}) async {
+  final s = read(settingsProvider), pair = pairTo(to);
+  Future<Map<int, String>> device() async {
+    final out = await read(deviceTranslatorProvider).translate({
+      // Заглавные и переносы строк сбивают переводчик: в облачках это только оформление.
+      for (final e in lines.entries)
+        e.key: pictures ? calm(e.value).replaceAll(RegExp(r'\s+'), ' ') : e.value,
+    }, pair);
+    return out..removeWhere((_, t) => !speaks(t, to));
+  }
+
+  Future<Map<int, String>> ai() async {
+    await _spend(read(dbProvider), s, lines);
+    return read(aiProvider).translateLines(lines, to, pictures: pictures);
+  }
+
+  final can = [if (s.usesDevice(pair)) device, if (s.usesAi) ai];
+  if (can.isEmpty) throw AppError(tr('Переводчик не выбран. Нажмите «Перевести» ещё раз.'));
+  for (final (i, f) in can.indexed) {
+    try {
+      return await f();
+    } catch (_) {
+      if (i == can.length - 1) rethrow;
+    }
+  }
+  return const {};
 }
 
 /// Переведённая реплика: где лежит, на каком фоне и что написано.
@@ -371,16 +504,14 @@ ScreenTranslator createTranslator(
   int near = 3,
   bool pictures = true,
 }) => ScreenTranslator(
-  key: key,
+  // Готовое хранится отдельно для каждого переводчика: смена способа видна сразу.
+  key: ref.read(settingsProvider).usesDevice(pairTo(to)) ? '$key-device' : key,
   to: to,
   count: count,
   load: load,
   near: near,
   pictures: pictures,
-  ask: (lines, to) async {
-    await _spend(ref.read(dbProvider), ref.read(settingsProvider), lines);
-    return ref.read(aiProvider).translateLines(lines, to, pictures: pictures);
-  },
+  ask: (lines, to) => translateBy(ref.read, lines, to, pictures: pictures),
   // Без истории прочитанное на диске не остаётся.
   dir: !ref.read(settingsProvider).saveHistory
       ? null

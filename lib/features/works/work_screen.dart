@@ -405,7 +405,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
     final english = chapters.isEmpty && s.contentLanguage != 'en';
     var read = ref.watch(chapterProgressProvider(id)).value ?? const <String, ChapterProgressData>{};
     final second = otherLanguage(s.contentLanguage);
-    if (s.aiPossible && second.isNotEmpty) {
+    if (s.canTranslate && second.isNotEmpty) {
       final other = ref.watch(chapterListProvider((id, second))).value ?? const <Chapter>[];
       read = sharedProgress(chapters, other, read);
       chapters = withTranslated(chapters, other, read: read);
@@ -442,7 +442,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
             ? tr('Читать: {0}', [chapterLabel(next)])
             : next.number == null
             ? tr('Читать: {0}', [chapterLabel(next)])
-            : s.aiPossible && next.language != s.contentLanguage
+            : s.canTranslate && next.language != s.contentLanguage
             ? tr('Читать с переводом')
             : english
             ? tr('Читать на английском')

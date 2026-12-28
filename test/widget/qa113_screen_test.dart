@@ -232,7 +232,7 @@ void main() {
   for (final how in ['go', 'pushReplacement']) {
     testWidgets('D1 $how: экран закрыли при вопросе о переводе', (t) async {
       final a = await reader(t, 'pages', extra: {'ai_text_ok': '', 'reader_translate': '1'});
-      expect(find.text('Перевести с помощью нейросети?'), findsOneWidget);
+      expect(find.text('Как переводить?'), findsOneWidget);
       final r = GoRouter.of(t.element(find.byType(AlertDialog)));
       how == 'go' ? r.go('/library') : r.pushReplacement('/chapter/cz2');
       await settle(t, 16);
@@ -255,7 +255,7 @@ void main() {
 
   testWidgets('D2: приложение закрыли при вопросе', (t) async {
     await reader(t, 'pages', extra: {'ai_text_ok': ''});
-    expect(find.text('Перевести с помощью нейросети?'), findsOneWidget);
+    expect(find.text('Как переводить?'), findsOneWidget);
     await close(t);
     expect(t.takeException(), isNull);
   });
@@ -277,7 +277,7 @@ void main() {
       await shot(t, a, 'a1_ask_$l');
       expect(t.takeException(), isNull);
       if (l == 'en') print('A1 en russian ${russian(t)}');
-      await t.tap(find.text(l == 'ru' ? 'Отмена' : 'Cancel'));
+      await t.tap(find.text(l == 'ru' ? 'Не переводить' : 'Do not translate'));
       await settle(t, 6);
       await shot(t, a, 'a1_bar_$l');
       expect(t.takeException(), isNull);

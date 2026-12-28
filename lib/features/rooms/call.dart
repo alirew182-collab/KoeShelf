@@ -11,9 +11,8 @@ import 'room_client.dart';
 
 /// Разговор в комнате: звук идёт напрямую между устройствами, комната только знакомит их.
 final callProvider = ChangeNotifierProvider<RoomCall>((ref) {
-  final raw = ref.read(settingsProvider).raw;
-  final call = RoomCall(ref.read(roomProvider), turn: turnServer(raw));
-  return call;
+  // Настройку читаем при каждом соединении: иначе новый адрес подействовал бы только после перезапуска.
+  return RoomCall(ref.read(roomProvider), turn: () => turnServer(ref.read(settingsProvider).raw));
 });
 
 /// Свой посредник (TURN) из настроек: нужен, когда сети не пускают участников друг к другу напрямую.
@@ -24,6 +23,16 @@ Map<String, dynamic>? turnServer(Map<String, String> raw) {
       : null;
 }
 
+/// Качество показа: сколько кадров в секунду и килобит уходит каждому зрителю.
+enum ScreenQuality {
+  light(8, 800),
+  normal(15, 2000),
+  sharp(30, 4500);
+
+  const ScreenQuality(this.frames, this.kbps);
+  final int frames, kbps;
+}
+
 enum PeerState { connecting, live, failed }
 
 class CallPeer {
@@ -31,7 +40,11 @@ class CallPeer {
   final String id;
   final RTCPeerConnection link;
   MediaStreamTrack? track;
-  RTCRtpSender? sender;
+  RTCRtpSender? sender, screen;
+
+  /// Экран участника: дорожка есть всегда, картинка — только когда он показывает.
+  MediaStreamTrack? view;
+  MediaStream? stream;
   PeerState state = PeerState.connecting;
   double level = 0, volume = 1;
   int? delay;
@@ -49,7 +62,7 @@ class RoomCall extends ChangeNotifier {
     _signals = room.signals.stream.listen((m) => _queue(() => _signal(m)));
   }
   final RoomClient room;
-  final Map<String, dynamic>? turn;
+  final Map<String, dynamic>? Function()? turn;
   late final StreamSubscription<Map<String, dynamic>> _signals;
   final peers = <String, CallPeer>{};
 
@@ -59,6 +72,11 @@ class RoomCall extends ChangeNotifier {
   Timer? _stats;
   bool inside = false, speaking = false, joining = false;
   String? input, output;
+
+  /// Свой экран, который сейчас виден комнате.
+  MediaStream? _screen;
+  ScreenQuality quality = ScreenQuality.normal;
+  bool get sharing => _screen != null;
   bool get talking => _mic != null && (_mic!.getAudioTracks().firstOrNull?.enabled ?? false);
 
   Map<String, dynamic> get _config => {
@@ -67,7 +85,7 @@ class RoomCall extends ChangeNotifier {
       {
         'urls': ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'],
       },
-      ?turn,
+      ?turn?.call(),
     ],
     'sdpSemantics': 'unified-plan',
   };
@@ -143,6 +161,64 @@ class RoomCall extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Показывает комнате выбранное окно или весь экран. Звук компьютера не передаётся.
+  Future<void> share(String source, ScreenQuality q) async {
+    if (!inside || !room.isHost) return;
+    await stopShare(tell: false);
+    quality = q;
+    final MediaStream s;
+    try {
+      s = await navigator.mediaDevices.getDisplayMedia({
+        'video': {
+          'deviceId': {'exact': source},
+          'mandatory': {'frameRate': q.frames.toDouble()},
+        },
+        'audio': false,
+      });
+    } catch (_) {
+      throw AppError(tr('Это окно не удалось показать: его закрыли или свернули. Выберите другое.'));
+    }
+    _screen = s;
+    final t = s.getVideoTracks().first;
+    // Окно закрыли — показ заканчивается сам.
+    t.onEnded = () => unawaited(stopShare());
+    for (final p in peers.values) {
+      await _show(p);
+    }
+    room.send({'t': 'screen', 'v': true});
+    notifyListeners();
+  }
+
+  Future<void> _show(CallPeer p) async {
+    final s = p.screen;
+    if (s == null) return;
+    await s.replaceTrack(_screen?.getVideoTracks().firstOrNull);
+    if (_screen == null) return;
+    // Каждому зрителю уходит своя копия, поэтому поток ограничен.
+    final v = s.parameters;
+    for (final e in v.encodings ?? const <RTCRtpEncoding>[]) {
+      e
+        ..maxBitrate = quality.kbps * 1000
+        ..maxFramerate = quality.frames;
+    }
+    await s.setParameters(v);
+  }
+
+  Future<void> stopShare({bool tell = true}) async {
+    final s = _screen;
+    if (s == null) return;
+    _screen = null;
+    for (final p in peers.values) {
+      await p.screen?.replaceTrack(null);
+    }
+    for (final t in s.getTracks()) {
+      await t.stop();
+    }
+    await s.dispose();
+    if (tell) room.send({'t': 'screen', 'v': false});
+    notifyListeners();
+  }
+
   void volume(String id, double v) {
     _volumes[id] = v;
     final p = peers[id];
@@ -186,11 +262,16 @@ class RoomCall extends ChangeNotifier {
       room.notes.add(tr('Вас сделали наблюдателем: разговор для вас закрыт.'));
       return unawaited(leave(tell: false));
     }
+    if (sharing && !room.isHost) {
+      room.notes.add(tr('Комнату ведёт другой: показ вашего экрана закончен.'));
+      unawaited(stopShare());
+    }
     // Связь с комнатой прерывалась: напоминаем, что мы в разговоре.
     if (me != null && room.online && me.mic == null && !_told) {
       _told = true;
       Timer(const Duration(seconds: 2), () => _told = false);
       room.send({'t': 'mic', 'v': talking});
+      if (sharing && room.isHost) room.send({'t': 'screen', 'v': true});
     }
     // Без связи с комнатой состав неизвестен, а звук идёт напрямую: ничего не рвём.
     if (!room.online) return;
@@ -214,6 +295,12 @@ class RoomCall extends ChangeNotifier {
     final p = peers[id] = CallPeer(id, pc)..volume = _volumes[id] ?? 1;
     pc.onIceCandidate = (c) => _quiet[id]?.call(c.candidate == null || c.candidate!.isEmpty);
     pc.onTrack = (e) {
+      if (e.track.kind == 'video') {
+        p
+          ..view = e.track
+          ..stream = e.streams.firstOrNull;
+        return notifyListeners();
+      }
       p.track = e.track;
       _loud(p, p.volume);
     };
@@ -267,6 +354,12 @@ class RoomCall extends ChangeNotifier {
     );
     p.sender = t.sender;
     await p.sender!.replaceTrack(_mic?.getAudioTracks().firstOrNull);
+    // Место для экрана готовим сразу: показ начинается без нового знакомства.
+    p.screen = (await p.link.addTransceiver(
+      kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
+      init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv),
+    )).sender;
+    await _show(p);
     await p.link.setLocalDescription(await p.link.createOffer());
     await _tell(p);
   }
@@ -311,11 +404,16 @@ class RoomCall extends ChangeNotifier {
       await _drop(id);
       final p = await _peer(id);
       await p.link.setRemoteDescription(d);
-      final t = (await p.link.getTransceivers()).firstOrNull;
+      final all = await p.link.getTransceivers(), t = all.firstOrNull;
       if (t == null) return _drop(id);
       await t.setDirection(TransceiverDirection.SendRecv);
       p.sender = t.sender;
       await p.sender!.replaceTrack(_mic?.getAudioTracks().firstOrNull);
+      if (all.elementAtOrNull(1) case final v?) {
+        await v.setDirection(TransceiverDirection.SendRecv);
+        p.screen = v.sender;
+        await _show(p);
+      }
       await p.link.setLocalDescription(await p.link.createAnswer());
       await _tell(p);
     } else if (d.type == 'answer') {
@@ -351,7 +449,7 @@ class RoomCall extends ChangeNotifier {
         for (final r in await p.link.getStats()) {
           final v = r.values;
           num n(String k) => v[k] is num ? v[k] as num : num.tryParse('${v[k]}') ?? 0;
-          if (r.type == 'inbound-rtp') {
+          if (r.type == 'inbound-rtp' && '${v['kind']}' != 'video') {
             p.level = n('audioLevel').toDouble();
             final got = n('packetsReceived'), lost = n('packetsLost'), all = got - p._got + lost - p._lost;
             if (all > 0) p.loss = ((lost - p._lost) / all).clamp(0, 1).toDouble();
@@ -380,6 +478,7 @@ class RoomCall extends ChangeNotifier {
     if (!inside) return;
     inside = false;
     _stats?.cancel();
+    await stopShare(tell: false);
     if (tell) room.send({'t': 'mic', 'v': null});
     await _queue(() async {
       for (final id in [...peers.keys]) {

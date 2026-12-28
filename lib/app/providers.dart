@@ -117,7 +117,9 @@ final channelsProvider = Provider(
                   .read(chaptersProvider)
                   .refreshFollowed(
                     s.contentLanguage,
-                    also: other.isNotEmpty && s.aiPossible && s.raw['reader_translate'] != '0' ? other : null,
+                    also: other.isNotEmpty && s.canTranslate && s.raw['reader_translate'] != '0'
+                        ? other
+                        : null,
                   ),
             );
           });
