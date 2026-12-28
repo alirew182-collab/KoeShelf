@@ -15,6 +15,7 @@ import '../../core/i18n.dart';
 import '../../core/text/normalize.dart';
 import '../catalog/mangadex_api.dart';
 import '../catalog/works_repository.dart';
+import '../extensions/engine.dart' show extError;
 import '../extensions/extensions_repository.dart';
 import '../reader/book.dart';
 import '../reader/languages.dart';
@@ -378,10 +379,69 @@ class ChaptersRepository {
   }
 
   /// Глава, которую открыл ведущий комнаты: если её нет в каталоге, добавляет вместе с произведением.
+  /// Описание главы источника для комнаты: по нему другой участник найдёт её в своём таком же источнике.
+  Future<String> shared(Chapter c) async {
+    final e = parseExtChapter(c.id);
+    if (e == null) return c.id;
+    final card = await (db.select(
+      db.workExternalIds,
+    )..where((t) => t.workId.equals(c.workId) & t.source.equals('ext:${e.source}'))).getSingleOrNull();
+    return Uri(
+      scheme: 'ext',
+      host: e.source,
+      path: '/chapter',
+      queryParameters: {
+        'c': e.url,
+        'm': card?.externalId ?? '',
+        'l': c.language,
+        'n': ext?.source(e.source)?.name ?? '',
+      },
+    ).toString();
+  }
+
+  /// Глава из комнаты. Возвращает её номер на этом устройстве.
+  Future<String> adoptShared(String id) async {
+    if (!id.startsWith('ext:')) {
+      await adopt(id);
+      return id;
+    }
+    final u = Uri.tryParse(id), q = u?.queryParameters ?? const <String, String>{};
+    final own = ext, chapter = q['c'] ?? '', card = q['m'] ?? '', language = q['l'] ?? '';
+    // Адреса прислал другой человек, а источник приклеит их к адресу сайта: «@» или «//» увели бы на чужой сервер.
+    bool safe(String s) => s.isNotEmpty && s.length < 1000 && !RegExp(r'[@\\s]|^//|://|[ -]').hasMatch(s);
+    if (own == null ||
+        u == null ||
+        !RegExp(r'^\d{1,20}$').hasMatch(u.host) ||
+        !safe(chapter) ||
+        !safe(card)) {
+      throw AppError(tr('Источник этой главы приложению неизвестен.'));
+    }
+    await own.load();
+    if (own.source(u.host) == null) {
+      final name = (q['n'] ?? '').replaceAll(RegExp(r'[^\w\s.\-А-Яа-яЁё]'), '');
+      throw AppError(
+        tr(
+          'Ведущий читает из источника «{0}», у вас его нет. Подключите такой же в «Читать» → «Источники».',
+          [name.length > 40 ? name.substring(0, 40) : name],
+        ),
+      );
+    }
+    final key = 'ext:${u.host}:$chapter';
+    Future<bool> have() async =>
+        await (db.select(db.chapters)..where((t) => t.id.equals(key))).getSingleOrNull() != null;
+    if (!await have()) {
+      final workId = await own.open(await own.details(u.host, card));
+      await sync(workId, RegExp(r'^[a-z]{2}$').hasMatch(language) ? language : 'ru', force: true);
+      if (!await have()) throw extError('http404', '');
+    }
+    return key;
+  }
+
   Future<void> adopt(String chapterId) async {
     if (await (db.select(db.chapters)..where((t) => t.id.equals(chapterId))).getSingleOrNull() != null) {
       return;
     }
+    if (parseExtChapter(chapterId) != null) throw extError('missing', '');
     final m = RegExp(r'^mdx:([0-9a-f-]{36})$').firstMatch(chapterId);
     if (m == null) throw AppError(tr('Источник этой главы приложению неизвестен.'));
     final r = await _mdx.chapter(m[1]!);

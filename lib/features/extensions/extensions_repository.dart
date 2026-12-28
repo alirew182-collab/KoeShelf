@@ -144,6 +144,9 @@ class ExtensionsRepository extends ChangeNotifier {
     }
   }
 
+  Future<ExtManga> details(String source, String url) =>
+      _watch(source, () => engine.details(source, url, ''));
+
   Future<ExtPage> list(
     String source,
     ExtList mode, {

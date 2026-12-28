@@ -18,6 +18,7 @@ import '../spaces/invite_sheet.dart';
 import '../spaces/space.dart' show can;
 import '../spaces/spaces.dart';
 import '../spaces/together_screen.dart' show joinByLink;
+import 'call_bar.dart';
 import 'room_client.dart';
 
 Map<String, String> get roomKinds => {
@@ -34,8 +35,7 @@ Future<void> openShared(BuildContext context, WidgetRef ref, Map<String, dynamic
       String route;
       switch (c['type']) {
         case 'chapter':
-          await ref.read(chaptersProvider).adopt(id);
-          route = '/chapter/${Uri.encodeComponent(id)}';
+          route = '/chapter/${Uri.encodeComponent(await ref.read(chaptersProvider).adoptShared(id))}';
         case 'youtube':
           // Адреса приходят от другого человека: открываем только то, что точно им является.
           if (!RegExp(r'^[\w-]{11}$').hasMatch(id)) return;
@@ -401,7 +401,7 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                   icon: const Icon(Icons.link_rounded),
                   label: Text(tr('Позвать друга')),
                 ),
-              if (r.isHost)
+              if (r.isHost || r.isMaker)
                 PopupMenuButton<String>(
                   tooltip: tr('Настройки комнаты'),
                   onSelected: (v) => switch (v) {
@@ -433,6 +433,15 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
               style: t.textTheme.bodySmall,
             ),
           const SizedBox(height: 14),
+          const CallBar(),
+          const SizedBox(height: 14),
+          if (!r.isHost)
+            Text(
+              tr('Управляет {0}', [r.members.where((m) => m.id == r.host).firstOrNull?.name ?? '—']),
+              style: t.textTheme.titleSmall,
+            )
+          else
+            Text(tr('Управляете вы'), style: t.textTheme.titleSmall),
           Text(
             r.content == null
                 ? (r.isHost
@@ -502,7 +511,8 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                   ),
                 ),
               ],
-              for (final e in const ['👍', '😂', '😮', '😢', '🔥', '❤️'])
+              for (final e
+                  in (mine?.watch ?? false) ? const <String>[] : const ['👍', '😂', '😮', '😢', '🔥', '❤️'])
                 InkWell(
                   onTap: () => r.send({'t': 'react', 'v': e}),
                   borderRadius: BorderRadius.circular(20),
@@ -534,20 +544,37 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
               title: Text(m.id == r.me ? tr('{0} (вы)', [m.name]) : m.name),
               subtitle: Text(
                 [
+                  if (m.maker) tr('создатель'),
+                  if (m.watch) tr('наблюдатель'),
                   if (!m.online) tr('нет связи'),
                   if (m.ready) tr('на месте'),
                   if (m.at.isNotEmpty) m.at,
                 ].join(' · '),
               ),
-              trailing: !r.isHost || m.id == r.me
-                  ? null
-                  : PopupMenuButton<String>(
-                      onSelected: (v) => _member(r, v, m),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CallMember(m),
+                  // Создатель может вернуть себе управление одним касанием.
+                  if (m.id == r.me && r.isMaker && !r.isHost)
+                    TextButton(onPressed: () => _member(r, 'role', m), child: Text(tr('Вернуть управление'))),
+                  if ((r.isHost || r.isMaker) && m.id != r.me)
+                    PopupMenuButton<String>(
+                      onSelected: (v) =>
+                          v == 'quiet' ? r.send({'t': 'quiet', 'id': m.id, 'v': !m.watch}) : _member(r, v, m),
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: 'role', child: Text(tr('Сделать ведущим'))),
-                        PopupMenuItem(value: 'kick', child: Text(tr('Убрать из комнаты'))),
+                        if (m.id != r.host) PopupMenuItem(value: 'role', child: Text(tr('Сделать ведущим'))),
+                        if (!m.maker && m.id != r.host)
+                          CheckedPopupMenuItem(
+                            value: 'quiet',
+                            checked: m.watch,
+                            child: Text(tr('Только наблюдает')),
+                          ),
+                        if (!m.maker) PopupMenuItem(value: 'kick', child: Text(tr('Убрать из комнаты'))),
                       ],
                     ),
+                ],
+              ),
             ),
           if (r.chat) ...[
             const SizedBox(height: 10),
@@ -567,20 +594,21 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                 ),
               ),
             const SizedBox(height: 6),
-            TextField(
-              controller: text,
-              maxLength: 500,
-              onSubmitted: (_) => _say(),
-              decoration: InputDecoration(
-                hintText: tr('Сообщение'),
-                counterText: '',
-                suffixIcon: IconButton(
-                  tooltip: tr('Отправить'),
-                  icon: const Icon(Icons.send_rounded),
-                  onPressed: _say,
+            if (!(mine?.watch ?? false))
+              TextField(
+                controller: text,
+                maxLength: 500,
+                onSubmitted: (_) => _say(),
+                decoration: InputDecoration(
+                  hintText: tr('Сообщение'),
+                  counterText: '',
+                  suffixIcon: IconButton(
+                    tooltip: tr('Отправить'),
+                    icon: const Icon(Icons.send_rounded),
+                    onPressed: _say,
+                  ),
                 ),
               ),
-            ),
           ],
           const SizedBox(height: 16),
           OutlinedButton.icon(

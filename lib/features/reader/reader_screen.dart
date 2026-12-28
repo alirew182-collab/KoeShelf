@@ -49,10 +49,13 @@ class ReaderScreen extends ConsumerStatefulWidget {
 class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarget {
   late final RoomClient room;
 
+  /// Глава подключённого источника называется в комнате подробнее, чем у нас.
+  String? _shared;
+
   /// Книги у участников могут отличаться адресом, но не размером файла.
   @override
   Map<String, Object?> get content => chapter != null
-      ? {'type': 'chapter', 'id': chapter!.id, 'title': title}
+      ? {'type': 'chapter', 'id': _shared ?? chapter!.id, 'title': title}
       : {'type': 'file', 'id': '${media?.sizeBytes ?? 0}', 'title': title};
   @override
   Map<String, Object?> get position => {'page': page, 'part': double.parse(part.toStringAsFixed(3))};
@@ -183,6 +186,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     title = '${w.name} · ${chapterLabel(c)}';
     workId = c.workId;
     chapter = c;
+    _shared = await chapters.shared(c);
     final own = ref.read(settingsProvider).contentLanguage;
     foreign = c.language == otherLanguage(own);
     // Глав на своём языке не хватило — следующая откроется с переводом.

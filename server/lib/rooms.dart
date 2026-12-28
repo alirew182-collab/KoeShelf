@@ -11,6 +11,9 @@ import 'dart:math';
 
 const protocol = 1, maxMembers = 20;
 
+/// В разговоре каждый связан с каждым напрямую: больше людей перегрузят связь телефона.
+const maxTalkers = 6;
+
 class RoomLimits {
   const RoomLimits({
     this.rooms = 500,
@@ -73,6 +76,15 @@ class _Member {
   int rank = 0;
   bool ready = false;
 
+  /// Создатель: управляет комнатой, даже когда ведёт другой.
+  bool maker = false;
+
+  /// Наблюдатель: видит всё, но не пишет, не говорит и не ведёт.
+  bool watch = false;
+
+  /// Разговор: null — не участвует, false — слушает, true — микрофон включён.
+  bool? mic;
+
   /// Где участник находится, словами: «страница 5 из 20».
   String at = '';
   Timer? gone;
@@ -82,6 +94,9 @@ class _Member {
     'online': link != null,
     'ready': ready,
     'at': at,
+    'maker': maker,
+    'watch': watch,
+    'mic': link == null ? null : mic,
   };
 }
 
@@ -191,7 +206,7 @@ class RoomHub {
     if (r == null || me == null) return;
     if (again) return _enter(c, r, me);
     c.send({'t': 'room', 'room': r.toJson()});
-    if (r.pos != null) c.send(r.pos!);
+    if (r.pos != null) c.send({'t': 'pos', ...r.pos!});
   }
 
   /// Исключает участника по ключу: его убрали с сервера сообщества.
@@ -321,17 +336,45 @@ class RoomHub {
         me.at = _text(m['v'], 60);
         _update(r);
       case 'react':
+        if (me.watch) return _error(c, 'watch-only');
         final e = _text(m['v'], 8);
         if (e.isNotEmpty) _all(r, {'t': 'react', 'from': me.id, 'v': e});
       case 'chat':
+        if (me.watch) return _error(c, 'watch-only');
         if (!r.chat || !c.link.voice) return _error(c, 'chat-off');
         final s = _text(m['v'], 500);
         if (s.isNotEmpty)
           _all(r, {'t': 'chat', 'from': me.id, 'name': me.name, 'v': s});
+      case 'mic':
+        final v = m['v'];
+        if (v != null && (me.watch || !c.link.voice))
+          return _error(c, 'watch-only');
+        if (v != null &&
+            me.mic == null &&
+            r.members.values.where((x) => x.mic != null).length >= maxTalkers)
+          return _error(c, 'call-full');
+        me.mic = v is bool ? v : null;
+        _update(r);
+      case 'rtc':
+        // Сервер только передаёт знакомство двух участников разговора. Сам звук идёт мимо него.
+        final to = r.members[m['to']], v = m['v'];
+        if (me.mic == null || to?.mic == null || to!.link == null) return;
+        if (v is! Map ||
+            !const {'offer', 'answer'}.contains(v['type']) ||
+            v['sdp'] is! String)
+          return _error(c, 'format');
+        to.link!.send({
+          't': 'rtc',
+          'from': me.id,
+          'v': {'type': v['type'], 'sdp': v['sdp']},
+        });
       default:
-        // Всё остальное — только ведущему. Проверка на сервере: чужой клиент её не обойдёт.
+        // Всё остальное — только ведущему и создателю. Проверка на сервере: чужой клиент её не обойдёт.
+        const order = {'kick', 'close', 'lock', 'quiet'};
+        const own = {...order, 'role', 'set', 'newcode'};
         if (!host &&
-            !(c.link.power && const {'kick', 'close', 'lock'}.contains(t)))
+            !(c.link.power && order.contains(t)) &&
+            !(me.maker && own.contains(t)))
           return _error(c, 'not-host');
         _command(c, r, me, '$t', m);
     }
@@ -383,13 +426,25 @@ class RoomHub {
       case 'role':
         if (!r.members.containsKey(m['id'])) return _error(c, 'no-member');
         r.host = m['id'] as String;
+        r.members[r.host]!.watch = false;
+        _update(r);
+      case 'quiet':
+        final x = r.members[m['id']];
+        if (x == null || x == me || x.maker || x.id == r.host)
+          return _error(c, 'no-member');
+        if ((x.link?.link.rank ?? x.rank) > c.link.rank)
+          return _error(c, 'not-host');
+        x.watch = m['v'] == true;
+        if (x.watch) x.mic = null;
         _update(r);
       case 'kick':
         final x = r.members[m['id']];
         if (x == null || x == me) return _error(c, 'no-member');
         // Сторожит порядок только над младшими, а ведущий не трогает тех, кто старше его.
         final mine = c.link.rank, his = x.link?.link.rank ?? x.rank;
-        if (his > mine || r.host != me.id && his == mine)
+        if (his > mine ||
+            x.maker ||
+            r.host != me.id && !me.maker && his == mine)
           return _error(c, 'not-host');
         _kick(r, x);
         // Без ключа участника исключённый вошёл бы снова по тому же коду.
@@ -434,7 +489,7 @@ class RoomHub {
       _token(),
       c.link.name ?? _text(m['name'], 30, 'Host'),
       c.link.identity,
-    );
+    )..maker = true;
     r
       ..host = me.id
       ..owner = me.token
@@ -479,6 +534,7 @@ class RoomHub {
       c.link.name ?? _text(m['name'], 30, 'Guest'),
       who,
     );
+    me.maker = maker;
     r.members[me.id] = me;
     r.known.addAll([me.token, ?who]);
     if (maker) r.host = me.id;

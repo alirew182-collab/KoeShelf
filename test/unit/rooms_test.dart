@@ -107,7 +107,18 @@ void main() {
     await b.ask({'t': 'ready', 'v': true}, 'room');
     h.send({'t': 'role', 'id': ja['you']});
     await b.wait('room', (m) => (m['room'] as Map)['host'] == ja['you']);
-    expect((await h.ask({'t': 'lock', 'v': true}, 'error'))['code'], 'not-host');
+    // Создатель управляет и после передачи роли, обычный участник — нет (SPEC, этап 3).
+    expect((await b.ask({'t': 'lock', 'v': true}, 'error'))['code'], 'not-host');
+    await h.ask({'t': 'lock', 'v': true}, 'room');
+    await h.ask({'t': 'lock', 'v': false}, 'room');
+    expect(
+      (await h.ask({
+        't': 'pos',
+        'v': {'page': 1},
+      }, 'error'))['code'],
+      'not-host',
+      reason: 'место ведёт только ведущий',
+    );
     await a.ask({'t': 'lock', 'v': true}, 'room');
     final c = await connect();
     expect((await c.ask({'t': 'join', 'code': code, 'name': 'В'}, 'error'))['code'], 'locked');
@@ -126,6 +137,75 @@ void main() {
     a.send({'t': 'leave'});
     await h.wait('room', (m) => ((m['room'] as Map)['members'] as List).length == 1);
     expect(h.room['host'], (h.room['members'] as List).single['id'], reason: 'роль вернулась оставшемуся');
+  });
+
+  test('создатель: его не исключить, управление возвращает сам', () async {
+    final (h, jh) = await create();
+    final (a, ja) = await join(h.room['code'] as String, 'А');
+    h.send({'t': 'role', 'id': ja['you']});
+    await a.wait('room', (m) => (m['room'] as Map)['host'] == ja['you']);
+    expect((await a.ask({'t': 'kick', 'id': jh['you']}, 'error'))['code'], 'not-host');
+    expect((await a.ask({'t': 'quiet', 'id': jh['you'], 'v': true}, 'error'))['code'], 'no-member');
+    await h.ask({'t': 'role', 'id': jh['you']}, 'room', (m) => (m['room'] as Map)['host'] == jh['you']);
+  });
+
+  test('наблюдатель видит место, но не пишет, не говорит и не раздаёт роли', () async {
+    final (h, _) = await create({'chat': true});
+    final (g, jg) = await join(h.room['code'] as String, 'Гость');
+    await g.ask({'t': 'mic', 'v': true}, 'room');
+    h.send({'t': 'quiet', 'id': jg['you'], 'v': true});
+    final now = await g.wait('room', (m) => '${m['room']}'.contains('watch: true'));
+    final me = ((now['room'] as Map)['members'] as List).cast<Map<String, dynamic>>().firstWhere(
+      (x) => x['id'] == jg['you'],
+    );
+    expect((me['watch'], me['mic']), (true, null));
+    for (final m in [
+      {'t': 'chat', 'v': 'Тест'},
+      {'t': 'react', 'v': '👍'},
+      {'t': 'mic', 'v': true},
+    ]) {
+      expect((await g.ask(m, 'error'))['code'], 'watch-only');
+    }
+    expect((await g.ask({'t': 'quiet', 'id': jg['you'], 'v': false}, 'error'))['code'], 'not-host');
+    final pos = g.wait('pos');
+    h.send({
+      't': 'pos',
+      'v': {'page': 2, 'part': 0.5},
+    });
+    expect((await pos)['v'], {'page': 2, 'part': 0.5});
+  });
+
+  test('разговор: знакомство идёт только адресату и только между вошедшими', () async {
+    final (h, jh) = await create();
+    final code = h.room['code'] as String;
+    final (a, ja) = await join(code, 'А');
+    final (b, jb) = await join(code, 'Б');
+    final offer = {
+      't': 'rtc',
+      'to': ja['you'],
+      'v': {'type': 'offer', 'sdp': 'Тест', 'лишнее': 1},
+    };
+    await h.ask({'t': 'mic', 'v': false}, 'room');
+    h.send(offer);
+    await a.ask({'t': 'mic', 'v': true}, 'room');
+    expect(a.all.where((m) => m['t'] == 'rtc'), isEmpty, reason: 'А ещё не был в разговоре');
+    final got = a.wait('rtc');
+    h.send(offer);
+    final m = await got;
+    expect(m['from'], jh['you']);
+    expect(m['v'], {'type': 'offer', 'sdp': 'Тест'});
+    // Кто не в разговоре, ничего не пошлёт и не получит.
+    b.send({...offer, 'to': jh['you']});
+    h.send({...offer, 'to': jb['you']});
+    expect((await h.ask({'t': 'rtc', 'to': ja['you'], 'v': 5}, 'error'))['code'], 'format');
+    expect(b.all.where((m) => m['t'] == 'rtc'), isEmpty);
+    expect(h.all.where((m) => m['t'] == 'rtc'), isEmpty);
+    // Седьмой не помещается.
+    for (var i = 0; i < 4; i++) {
+      final (x, _) = await join(code, 'Тест $i');
+      await x.ask({'t': 'mic', 'v': false}, 'room');
+    }
+    expect((await b.ask({'t': 'mic', 'v': true}, 'error'))['code'], 'call-full');
   });
 
   test('обрыв связи: участник возвращается в своё место, не вернулся — роль уходит', () async {

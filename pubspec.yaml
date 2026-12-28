@@ -1,7 +1,7 @@
 name: koeshelf
 description: "KoeShelf: каталог манги, манхвы и маньхуа с русской озвучкой"
 publish_to: 'none'
-version: 1.1.5+6
+version: 1.2.0+7
 
 environment:
   sdk: ^3.14.4
@@ -52,6 +52,7 @@ dependencies:
   audio_session: ^0.2.4
   wakelock_plus: ^1.8.2
   qr: ^4.0.1
+  flutter_webrtc: 1.8.0
 
 dev_dependencies:
   flutter_test:

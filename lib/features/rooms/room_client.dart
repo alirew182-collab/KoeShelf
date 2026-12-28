@@ -38,9 +38,18 @@ class RoomMember {
       name = j['name'] as String,
       online = j['online'] as bool,
       ready = j['ready'] as bool,
-      at = j['at'] as String;
+      at = j['at'] as String,
+      maker = j['maker'] == true,
+      watch = j['watch'] == true,
+      mic = j['mic'] as bool?;
   final String id, name, at;
   final bool online, ready;
+
+  /// Создатель комнаты и наблюдатель, который только смотрит.
+  final bool maker, watch;
+
+  /// Разговор: null — не в нём, false — слушает, true — микрофон включён.
+  final bool? mic;
 }
 
 /// Без шифрования комнату можно держать только дома: по дороге через интернет её код и роль ведущего видны чужим.
@@ -115,7 +124,14 @@ class RoomClient extends ChangeNotifier {
   /// Ведущий открыл другой материал — оболочка приложения переходит к нему.
   final opened = StreamController<Map<String, dynamic>>.broadcast();
 
+  /// Знакомство устройств для разговора.
+  final signals = StreamController<Map<String, dynamic>>.broadcast();
+
   bool get inside => me != null;
+  RoomMember? get mine => members.where((m) => m.id == me).firstOrNull;
+
+  /// Создатель управляет комнатой, даже когда ведёт другой.
+  bool get isMaker => mine?.maker ?? false;
   bool get online => _ws != null;
   bool get isHost => inside && host == me;
   bool get hosting => _own != null || _host != null;
@@ -340,6 +356,8 @@ class RoomClient extends ChangeNotifier {
     'full-server' => tr('Сервер занят: комнат слишком много.'),
     'chat-off' => tr('Чат здесь выключен или закрыт для гостей.'),
     'not-host' => tr('Это может делать только ведущий.'),
+    'watch-only' => tr('Вы наблюдатель: можно смотреть, но не писать и не говорить.'),
+    'call-full' => tr('В разговоре уже шесть человек, больше не помещается.'),
     'rate' => tr('Слишком много действий подряд.'),
     _ => tr('Сервер отклонил действие: {0}', [code]),
   };
@@ -382,6 +400,9 @@ class RoomClient extends ChangeNotifier {
       case 'timer':
         final t = m['until'] as int?;
         timer = t == null ? null : DateTime.fromMillisecondsSinceEpoch(t);
+      case 'rtc':
+        signals.add(m);
+        return;
       case 'react':
         notes.add('${_name(m['from'])} ${m['v']}');
       case 'chat':
@@ -573,6 +594,7 @@ class RoomClient extends ChangeNotifier {
     unawaited(_own?.stop());
     unawaited(_host?.stop());
     unawaited(notes.close());
+    unawaited(signals.close());
     unawaited(opened.close());
     super.dispose();
   }
