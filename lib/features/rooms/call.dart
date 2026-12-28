@@ -212,6 +212,7 @@ class RoomCall extends ChangeNotifier {
   Future<CallPeer> _peer(String id) async {
     final pc = await createPeerConnection(_config);
     final p = peers[id] = CallPeer(id, pc)..volume = _volumes[id] ?? 1;
+    pc.onIceCandidate = (c) => _quiet[id]?.call(c.candidate == null || c.candidate!.isEmpty);
     pc.onTrack = (e) {
       p.track = e.track;
       _loud(p, p.volume);
@@ -270,6 +271,8 @@ class RoomCall extends ChangeNotifier {
     await _tell(p);
   }
 
+  final _quiet = <String, void Function(bool last)>{};
+
   /// Ждём сетевые адреса и шлём всё одним сообщением: через ретранслятор каждое стоит дорого.
   Future<void> _tell(CallPeer p) async {
     final done = Completer<void>();
@@ -279,7 +282,15 @@ class RoomCall extends ChangeNotifier {
     if (p.link.iceGatheringState == RTCIceGatheringState.RTCIceGatheringStateComplete && !done.isCompleted) {
       done.complete();
     }
+    // Конец поиска адресов приходит поздно: полсекунды тишины после последнего найденного достаточно.
+    Timer? calm;
+    _quiet[p.id] = (last) {
+      calm?.cancel();
+      calm = Timer(Duration(milliseconds: last ? 0 : 500), () => done.isCompleted ? null : done.complete());
+    };
     await done.future.timeout(const Duration(seconds: 3), onTimeout: () {});
+    calm?.cancel();
+    _quiet.remove(p.id);
     final d = await p.link.getLocalDescription();
     if (d?.sdp == null || peers[p.id] != p) return;
     room.send({

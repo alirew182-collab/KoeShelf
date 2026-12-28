@@ -187,7 +187,8 @@ void main() {
     };
     await h.ask({'t': 'mic', 'v': false}, 'room');
     h.send(offer);
-    await a.ask({'t': 'mic', 'v': true}, 'room');
+    // Ждём именно свой микрофон: раньше может прийти чужое изменение состава.
+    await a.ask({'t': 'mic', 'v': true}, 'room', (m) => '${m['room']}'.contains('mic: true'));
     expect(a.all.where((m) => m['t'] == 'rtc'), isEmpty, reason: 'А ещё не был в разговоре');
     final got = a.wait('rtc');
     h.send(offer);

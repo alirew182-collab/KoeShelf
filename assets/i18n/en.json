@@ -1074,7 +1074,6 @@
  "Показать все: {0}": "Show all: {0}",
  "Показать всё": "Show everything",
  "Показать заметку со спойлером": "Show the note with a spoiler",
- "Показать страницу комнате": "Show this page to the room",
  "Показывать всем список участников": "Show the member list to everyone",
  "Показывать позже или раньше": "Show later or earlier",
  "Показывать уведомления": "Show notifications",
@@ -1979,5 +1978,7 @@
  "создатель": "creator",
  "наблюдатель": "observer",
  "Вернуть управление": "Take back control",
- "Только наблюдает": "Observe only"
+ "Только наблюдает": "Observe only",
+ "Листать вместе с комнатой": "Browse together with the room",
+ "Комната видит адреса страниц и прокрутку.": "The room sees page addresses and scrolling."
 }

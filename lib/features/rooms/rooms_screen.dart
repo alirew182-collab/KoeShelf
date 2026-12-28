@@ -18,6 +18,7 @@ import '../spaces/invite_sheet.dart';
 import '../spaces/space.dart' show can;
 import '../spaces/spaces.dart';
 import '../spaces/together_screen.dart' show joinByLink;
+import '../sources/web_player.dart' show WebPlayerState;
 import 'call_bar.dart';
 import 'room_client.dart';
 
@@ -44,13 +45,19 @@ Future<void> openShared(BuildContext context, WidgetRef ref, Map<String, dynamic
         case 'web':
           final u = Uri.tryParse(id);
           if (u == null || u.host.isEmpty || !{'http', 'https'}.contains(u.scheme)) return;
-          final ok = await confirm(
-            context,
-            tr('Открыть сайт {0}?', [u.host]),
-            tr('Его открыл ведущий комнаты: {0}', [id]),
-            action: tr('Открыть'),
-          );
-          if (!ok) return;
+          // Про каждый сайт спрашиваем один раз за комнату, а не на каждой странице.
+          final room = ref.read(roomProvider);
+          if (!room.sites.contains(u.host)) {
+            final ok = await confirm(
+              context,
+              tr('Открыть сайт {0}?', [u.host]),
+              tr('Его открыл ведущий комнаты: {0}', [id]),
+              action: tr('Открыть'),
+            );
+            if (!ok) return;
+            room.sites.add(u.host);
+          }
+          if (room.target case final WebPlayerState here) return here.follow(id);
           route = Uri(path: '/web', queryParameters: {'q': '', 'source': 'web', 'url': id}).toString();
         case 'file':
           final db = ref.read(dbProvider);

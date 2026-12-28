@@ -408,7 +408,8 @@ class ChaptersRepository {
     final u = Uri.tryParse(id), q = u?.queryParameters ?? const <String, String>{};
     final own = ext, chapter = q['c'] ?? '', card = q['m'] ?? '', language = q['l'] ?? '';
     // Адреса прислал другой человек, а источник приклеит их к адресу сайта: «@» или «//» увели бы на чужой сервер.
-    bool safe(String s) => s.isNotEmpty && s.length < 1000 && !RegExp(r'[@\\s]|^//|://|[ -]').hasMatch(s);
+    bool safe(String s) =>
+        s.isNotEmpty && s.length < 1000 && !RegExp(r'[@\\\s]|^//|://|[\x00-\x1f]').hasMatch(s);
     if (own == null ||
         u == null ||
         !RegExp(r'^\d{1,20}$').hasMatch(u.host) ||

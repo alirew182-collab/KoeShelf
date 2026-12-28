@@ -73,15 +73,56 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     final c = content;
     _shown = (c['id']! as String, c['title']! as String);
     room.attach(this);
+    _watchScroll();
   }
 
-  /// Чужим плеером приложение не управляет: на сайтах место сверяют по общему отсчёту.
+  /// Ведущий показывает комнате переходы и прокрутку, пока сам не остановит.
+  bool sharing = false;
+  double _part = 0;
+  Timer? _scroll;
+
+  void _share(bool on) {
+    setState(() => sharing = on);
+    if (on) return _showRoom();
+    _scroll?.cancel();
+    room.detach(this);
+  }
+
+  void _watchScroll() {
+    _scroll?.cancel();
+    _scroll = Timer.periodic(const Duration(milliseconds: 900), (_) async {
+      if (!mounted || !sharing || !room.isHost) return;
+      final v = double.tryParse('${await _read(_whereScript)}');
+      if (v != null) _part = v.clamp(0, 1).toDouble();
+    });
+  }
+
+  /// Доля страницы, а не точки: ширина экранов разная. Введённый текст и содержимое страницы не читаются.
+  static const _whereScript =
+      '(function(){var e=document.scrollingElement||document.documentElement;'
+      'var m=e.scrollHeight-e.clientHeight;return m>0?Math.round(e.scrollTop/m*1000)/1000:0})()';
+
+  /// Ведущий перешёл на другую страницу: открываем её здесь же, без нового экрана.
+  void follow(String url) {
+    if (!_web(url)) return;
+    _followed = (url, DateTime.now());
+    _load(url);
+  }
+
+  /// Чужим плеером приложение не управляет: на сайтах видео сверяют по общему отсчёту.
   @override
-  Map<String, Object?>? get position => null;
+  Map<String, Object?>? get position => sharing || !room.isHost ? {'page': 0, 'part': _part} : null;
   @override
   String get spot => place == null ? '' : formatDuration(place!.pos);
   @override
-  Future<void> goTo(Map<String, dynamic> pos, double ago) async {}
+  Future<void> goTo(Map<String, dynamic> pos, double ago) async {
+    final to = pos['part'];
+    if (to is! num || !to.isFinite) return;
+    await _js(
+      '(function(){var e=document.scrollingElement||document.documentElement;'
+      'e.scrollTo({top:(e.scrollHeight-e.clientHeight)*${to.clamp(0, 1)},behavior:"smooth"})})()',
+    );
+  }
 
   late WatchSource source = allSources(ref.read(settingsProvider))
       .firstWhere((x) => x.id == widget.source, orElse: () => currentSource(ref.read(settingsProvider)));
@@ -372,7 +413,33 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     });
     unawaited(_visited());
     unawaited(_look());
+    _together();
   }
+
+  /// Страница открылась: ведущий сообщает о ней, участник встаёт на место ведущего.
+  void _together() {
+    if (!room.inside) return;
+    if (room.isHost) {
+      // Домашние адреса — роутер, файлы на соседнем компьютере — не для чужих глаз.
+      final u = Uri.tryParse(address);
+      if (sharing && u != null && !privateHost(u.host)) _showRoom();
+      return;
+    }
+    final c = room.content;
+    if (c?['type'] != 'web') return;
+    final id = '${c!['id']}';
+    if (widget.url == id && _followed == null) _followed = (id, DateTime.now());
+    // Сайт мог перенаправить на другой адрес: первые секунды это всё ещё страница ведущего.
+    final f = _followed;
+    if (f == null || f.$1 != id || DateTime.now().difference(f.$2).inSeconds > 6) {
+      return _shown = null;
+    }
+    _shown = (id, '${c['title']}');
+    room.attach(this);
+  }
+
+  /// Страница, на которую перешли вслед за ведущим, и когда.
+  (String, DateTime)? _followed;
 
   /// Обрыв связи повторяем сами, сначала чаще, потом раз в полминуты, пока сайт не откроется.
   void _failed(String text, {bool network = true}) {
@@ -777,6 +844,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   @override
   void dispose() {
     room.detach(this);
+    _scroll?.cancel();
     unawaited(savePlace());
     _retry?.cancel();
     _slow?.cancel();
@@ -954,7 +1022,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
                 'google' => _google(),
                 'site' => _star(),
                 'lite' => _lite(),
-                'room' => _showRoom(),
+                'room' => _share(!sharing),
                 'tab' => widget.browser?.add(),
                 'forward' => _forward(),
                 'again' => _load(address),
@@ -982,7 +1050,12 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
                     child: Text(tr('Лёгкие страницы для слабого интернета')),
                   ),
                 // Адреса из браузера комната видит только по прямому желанию ведущего.
-                if (room.isHost) PopupMenuItem(value: 'room', child: Text(tr('Показать страницу комнате'))),
+                if (room.isHost)
+                  CheckedPopupMenuItem(
+                    value: 'room',
+                    checked: sharing,
+                    child: Text(tr('Листать вместе с комнатой')),
+                  ),
                 PopupMenuItem(value: 'out', child: Text(tr('Открыть в браузере'))),
               ],
             ),
@@ -1002,6 +1075,19 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
         ),
         body: Column(
           children: [
+            // Адреса уходят другим людям: это видно всё время и выключается одним касанием.
+            if (sharing && room.isHost)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.groups_rounded, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(tr('Комната видит адреса страниц и прокрутку.'))),
+                    TextButton(onPressed: () => _share(false), child: Text(tr('Остановить'))),
+                  ],
+                ),
+              ),
             if (slow && error == null)
               Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),

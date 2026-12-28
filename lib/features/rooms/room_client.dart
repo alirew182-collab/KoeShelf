@@ -111,6 +111,9 @@ class RoomClient extends ChangeNotifier {
   Map<String, dynamic>? content;
   DateTime? timer;
   RoomMode mode = RoomMode.follow;
+
+  /// Сайты, которые участник согласился открывать вслед за ведущим в этой комнате.
+  final sites = <String>{};
   final messages = <({String name, String text})>[];
 
   /// Последнее место ведущего и поправка часов: у участников время на часах разное.
@@ -580,6 +583,7 @@ class RoomClient extends ChangeNotifier {
     _tries = 0;
     mode = RoomMode.follow;
     messages.clear();
+    sites.clear();
     notifyListeners();
     await own?.stop();
     await host_?.stop();
