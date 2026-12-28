@@ -605,6 +605,12 @@ class ChaptersRepository {
   Stream<void> get changes => _changes.stream;
   final errors = <String, String>{};
 
+  /// Появилось, что скачать: на Android просим систему закончить работу, если приложение закроют.
+  void Function()? onQueued;
+
+  /// Всё, что можно, уже скачано.
+  bool get idle => !_busy && _queue.isEmpty;
+
   void download(Iterable<Chapter> list) {
     for (final c in list) {
       if (c.localDir != null || c.externalUrl != null || (loading[c.id] ?? -1) >= 0) continue;
@@ -615,6 +621,7 @@ class ChaptersRepository {
     }
     _changes.add(null);
     unawaited(_remember());
+    if (_queue.isNotEmpty) onQueued?.call();
     unawaited(pump());
   }
 
@@ -635,10 +642,22 @@ class ChaptersRepository {
   );
 
   /// После перезапуска очередь продолжается с того же места.
-  Future<void> restore() async {
+  /// [background] — приложение закрыто, работает фоновая задача: расширения источников там недоступны,
+  /// поэтому их главы остаются в очереди до следующего запуска.
+  Future<void> restore({bool background = false}) async {
     final ids = (await db.syncValue('chapter_queue') ?? '').split('\n').where((x) => x.isNotEmpty).toList();
-    if (ids.isNotEmpty) download(await (db.select(db.chapters)..where((t) => t.id.isIn(ids))).get());
+    if (ids.isEmpty) return;
+    if (background) {
+      _part = '.bg.part';
+      for (final id in ids.where((x) => x.startsWith('ext:'))) {
+        loading[id] = 0;
+      }
+    }
+    download(await (db.select(db.chapters)..where((t) => t.id.isIn(ids))).get());
   }
+
+  /// У фоновой задачи свои недокачанные файлы: открытое в это время приложение их не испортит.
+  String _part = '.part';
 
   /// Почему очередь стоит; null — всё идёт.
   String? waiting;
@@ -726,7 +745,7 @@ class ChaptersRepository {
       final ext = p.extension(Uri.parse(urls[i]).path);
       final file = File(p.join(dir.path, '${'${i + 1}'.padLeft(4, '0')}$ext'));
       if (!file.existsSync()) {
-        final part = '${file.path}.part';
+        final part = '${file.path}$_part';
         for (var tries = 0; ; tries++) {
           try {
             await _dio.download(urls[i], part);

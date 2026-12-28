@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koeshelf/app/background.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/app_dir.dart';
@@ -117,6 +118,29 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     first.close();
     expect((await db.select(db.chapters).get()).where((x) => x.localDir != null), isEmpty);
+
+    // Приложение закрыто, работает фоновая задача: обычная глава скачана, глава расширения дождётся запуска.
+    await db.setSyncValue('chapter_queue', 'mdx:1\next:11:/тест');
+    final quiet = repo(true);
+    final d = ProviderContainer(
+      overrides: [dbProvider.overrideWithValue(db), chaptersProvider.overrideWith((_) => quiet)],
+    );
+    expect(await finishChapters(d, step: const Duration(milliseconds: 20)), isTrue);
+    expect((await db.select(db.chapters).get()).where((x) => x.localDir != null).single.id, 'mdx:1');
+    expect(await db.syncValue('chapter_queue'), 'ext:11:/тест');
+    // Приложение отвечает: задача сама не качает, а только ждёт его.
+    answerAlive();
+    expect(await appAlive(), isTrue);
+    await db.setSyncValue('chapter_queue', 'mdx:2');
+    expect(
+      await finishChapters(
+        d,
+        limit: const Duration(milliseconds: 50),
+        step: const Duration(milliseconds: 20),
+      ),
+      isFalse,
+    );
+    d.dispose();
 
     final second = repo(true);
     await second.restore();

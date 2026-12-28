@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:ui';
 
 import '../features/extensions/extensions_repository.dart' show extensionsPossible;
@@ -20,12 +21,12 @@ import 'providers.dart';
 import 'settings.dart';
 import '../features/reader/translate.dart' show cleanTranslations;
 
-const _task = 'koeshelf-refresh';
+const _task = 'koeshelf-refresh', _chapters = 'koeshelf-chapters';
 
 /// Фоновое обновление Android. Точное время запуска выбирает система.
 @pragma('vm:entry-point')
 void backgroundMain() {
-  Workmanager().executeTask((_, _) async {
+  Workmanager().executeTask((name, _) async {
     WidgetsFlutterBinding.ensureInitialized();
     DartPluginRegistrant.ensureInitialized();
     final db = AppDatabase();
@@ -38,6 +39,7 @@ void backgroundMain() {
       ],
     );
     try {
+      if (name == _chapters) return await finishChapters(c);
       await c.read(notifierProvider).init();
       await c.read(channelsProvider).refreshAll(lookups: 10);
       await c.read(notifierProvider).flush();
@@ -50,6 +52,55 @@ void backgroundMain() {
     }
   });
 }
+
+/// Приложение и фоновая задача живут в одном процессе. Приложение отвечает, пока оно на самом деле работает.
+void answerAlive() {
+  final p = ReceivePort()..listen((m) => m is SendPort ? m.send(true) : null);
+  IsolateNameServer.removePortNameMapping(_chapters);
+  IsolateNameServer.registerPortWithName(p.sendPort, _chapters);
+}
+
+Future<bool> appAlive({Duration wait = const Duration(seconds: 2)}) async {
+  final to = IsolateNameServer.lookupPortByName(_chapters);
+  if (to == null) return false;
+  final p = ReceivePort();
+  to.send(p.sendPort);
+  final ok = await p.first.timeout(wait, onTimeout: () => false);
+  p.close();
+  return ok == true;
+}
+
+/// Докачивает главы. Приложение ещё живо — качает оно само, а задача не даёт системе его усыпить.
+/// Система отводит десять минут; что не успели, продолжится в следующий раз: тогда ответ false.
+Future<bool> finishChapters(
+  ProviderContainer c, {
+  Duration limit = const Duration(minutes: 8),
+  Duration step = const Duration(seconds: 3),
+}) async {
+  final end = DateTime.now().add(limit), db = c.read(dbProvider), chapters = c.read(chaptersProvider);
+  Future<bool> left() async => (await db.syncValue('chapter_queue') ?? '').isNotEmpty;
+  while (await appAlive()) {
+    if (!await left()) return true;
+    if (DateTime.now().isAfter(end)) return false;
+    await Future<void>.delayed(step);
+  }
+  await chapters.restore(background: true);
+  while (!chapters.idle && DateTime.now().isBefore(end) && !await appAlive()) {
+    await Future<void>.delayed(step);
+  }
+  final done = chapters.idle;
+  chapters.close();
+  return done;
+}
+
+/// Просит Android закончить загрузку глав, даже если приложение закроют.
+Future<void> _askChapters(AppSettings s) => Workmanager().registerOneOffTask(
+  _chapters,
+  _chapters,
+  existingWorkPolicy: ExistingWorkPolicy.keep,
+  initialDelay: const Duration(seconds: 30),
+  constraints: Constraints(networkType: s.wifiOnly ? NetworkType.unmetered : NetworkType.connected),
+);
 
 /// Приводит фоновую задачу в соответствие с настройками.
 Future<void> syncBackgroundTask(AppSettings s) async {
@@ -75,11 +126,14 @@ Future<void> startServices(ProviderContainer c) async {
   final added = await channels.seedSuggestions(track: c.read(settingsProvider).onboarded);
   unawaited(c.read(spacesProvider).load());
   unawaited(c.read(downloadsProvider).restore());
-  unawaited(c.read(chaptersProvider).restore());
   if (Platform.isAndroid) {
+    answerAlive();
     await Workmanager().initialize(backgroundMain);
+    c.read(chaptersProvider).onQueued = () =>
+        unawaited(_askChapters(c.read(settingsProvider)).catchError((_) {}));
     await syncBackgroundTask(c.read(settingsProvider));
   }
+  unawaited(c.read(chaptersProvider).restore());
   final s = c.read(settingsProvider);
   // Раньше можно было начать без каналов, и озвучек не было совсем. Подключаем список один раз.
   final repaired = s.onboarded && s.raw['auto_channels'] == null && await channels.trackSuggestions();

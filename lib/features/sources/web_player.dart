@@ -81,7 +81,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   double _part = 0;
   Timer? _scroll;
 
-  void _share(bool on) {
+  void share(bool on) {
     setState(() => sharing = on);
     if (on) return _showRoom();
     _scroll?.cancel();
@@ -90,14 +90,16 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   /// Комната закончилась или ведёт другой: в следующей комнате показ включают заново.
   void _ended() {
-    if (sharing && !room.isHost && mounted) _share(false);
+    if (sharing && !room.isHost && mounted) share(false);
   }
+
+  Future<Object?> scrolled() => _read(_whereScript);
 
   void _watchScroll() {
     _scroll?.cancel();
     _scroll = Timer.periodic(const Duration(milliseconds: 900), (_) async {
       if (!mounted || !sharing || !room.isHost) return;
-      final v = double.tryParse('${await _read(_whereScript)}');
+      final v = double.tryParse('${await scrolled()}');
       if (v != null) _part = v.clamp(0, 1).toDouble();
     });
   }
@@ -416,9 +418,13 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     setState(() {
       loading = slow = false;
     });
-    unawaited(_visited());
+    // Сначала имя страницы: иначе комната увидит новый адрес с прежним заголовком.
+    unawaited(
+      _visited()
+          .timeout(const Duration(seconds: 2), onTimeout: () {})
+          .whenComplete(() => mounted ? _together() : null),
+    );
     unawaited(_look());
-    _together();
   }
 
   /// Страница открылась: ведущий сообщает о ней, участник встаёт на место ведущего.
@@ -1028,7 +1034,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
                 'google' => _google(),
                 'site' => _star(),
                 'lite' => _lite(),
-                'room' => _share(!sharing),
+                'room' => share(!sharing),
                 'tab' => widget.browser?.add(),
                 'forward' => _forward(),
                 'again' => _load(address),
@@ -1090,7 +1096,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
                     const Icon(Icons.groups_rounded, size: 18),
                     const SizedBox(width: 8),
                     Expanded(child: Text(tr('Комната видит адреса страниц и прокрутку.'))),
-                    TextButton(onPressed: () => _share(false), child: Text(tr('Остановить'))),
+                    TextButton(onPressed: () => share(false), child: Text(tr('Остановить'))),
                   ],
                 ),
               ),
