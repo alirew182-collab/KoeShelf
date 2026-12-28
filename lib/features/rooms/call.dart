@@ -362,7 +362,7 @@ class RoomCall extends ChangeNotifier {
             mine = mine || talking && n('audioLevel') > 0.02;
           } else if (r.type == 'candidate-pair' &&
               '${v['state']}' == 'succeeded' &&
-              n('currentRoundTripTime') > 0) {
+              v['currentRoundTripTime'] != null) {
             p.delay = (n('currentRoundTripTime') * 1000).round();
           }
         }
