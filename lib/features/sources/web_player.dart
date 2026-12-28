@@ -88,6 +88,11 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     room.detach(this);
   }
 
+  /// Комната закончилась или ведёт другой: в следующей комнате показ включают заново.
+  void _ended() {
+    if (sharing && !room.isHost && mounted) _share(false);
+  }
+
   void _watchScroll() {
     _scroll?.cancel();
     _scroll = Timer.periodic(const Duration(milliseconds: 900), (_) async {
@@ -505,7 +510,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     super.initState();
     lib = ref.read(libraryProvider);
     db = ref.read(dbProvider);
-    room = ref.read(roomProvider);
+    room = ref.read(roomProvider)..addListener(_ended);
     history = ref.read(settingsProvider).saveHistory;
     unawaited(ref.read(localPlayerProvider).pause());
     _show();
@@ -843,6 +848,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   @override
   void dispose() {
+    room.removeListener(_ended);
     room.detach(this);
     _scroll?.cancel();
     unawaited(savePlace());

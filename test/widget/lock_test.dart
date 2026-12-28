@@ -1,10 +1,16 @@
 // Код на вход, экран сервисов и статистика чтения. Данные: Тест.
+import 'dart:async';
+import 'dart:io';
+
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koeshelf/app/lock.dart';
 import 'package:koeshelf/app/providers.dart';
+import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/database/database.dart';
+import 'package:koeshelf/features/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -48,6 +54,68 @@ void main() {
       expect(await l.check('1234'), isFalse, reason: 'и верный код ждёт своего срока');
     });
     await close(t);
+  });
+
+  testWidgets('забыли код: стирание снимает замок, хотя сам экран замка уже исчез', (t) async {
+    final db = memoryDb(), gone = ValueNotifier(false), wiped = Completer<void>();
+    final c = ProviderContainer(
+      overrides: [
+        dbProvider.overrideWithValue(db),
+        settingsProvider.overrideWith(() => SettingsNotifier({'onboarded': '1', 'pin': 'c29sdA== x'})),
+      ],
+    );
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: c,
+        child: MaterialApp(
+          home: ValueListenableBuilder(
+            valueListenable: gone,
+            builder: (_, v, _) => v
+                ? const Text('Знакомство')
+                : LockGate(
+                    wipe: () async {
+                      gone.value = true;
+                      await wiped.future;
+                    },
+                    child: const Text('За замком'),
+                  ),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.text('Забыли код?'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'удалить');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(find.text('Знакомство'), findsOneWidget);
+    wiped.complete();
+    for (var i = 0; i < 5; i++) {
+      await live(t, () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await t.pump(const Duration(milliseconds: 300));
+    }
+    expect(find.text('Знакомство'), findsOneWidget);
+    expect(c.read(lockProvider), isFalse);
+    expect(c.read(settingsProvider).raw['pin'], isNull);
+    expect(t.takeException(), isNull);
+    await t.pumpWidget(const SizedBox());
+    c.dispose();
+    await live(t, db.close);
+  });
+
+  test('сброс с замка забирает и автоматические копии, из настроек — оставляет', () async {
+    final root = Directory.systemTemp.createTempSync('koelock');
+    for (final x in ['chapters', 'backups', 'моё']) {
+      File('${root.path}/$x/Тест.txt').createSync(recursive: true);
+    }
+    List<String> left() =>
+        [for (final x in root.listSync()) x.uri.pathSegments.lastWhere((s) => s.isNotEmpty)]..sort();
+    await wipeFolders(root);
+    expect(left(), ['backups', 'моё']);
+    await wipeFolders(root, copies: true);
+    expect(left(), ['моё']);
+    root.deleteSync(recursive: true);
   });
 
   testWidgets('сервисы: всё объяснено, проверка показывает настоящий итог', (t) async {

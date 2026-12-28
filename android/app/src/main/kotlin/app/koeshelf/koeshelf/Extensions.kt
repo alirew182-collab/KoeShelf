@@ -130,6 +130,23 @@ class ExtensionHost private constructor(private val app: Application) {
 
     private fun rows(a: JSONArray) = List(a.length()) { a.getJSONObject(it) }
 
+    /**
+     * Что предлагают подключённые репозитории. Установленное расширение обновляет только тот, чьим ключом оно
+     * подписано: чужой репозиторий с большим номером версии не подменит его. Недопустимые имена пропускаются.
+     */
+    private fun offers(): Map<String, JSONObject> {
+        val keys = rows(repos()).associate { it.getString("url") to it.getString("key") }
+        val out = HashMap<String, JSONObject>()
+        for ((pkg, l) in rows(JSONArray(prefs.getString("available", "[]"))).groupBy { it.getString("pkg") }) {
+            if (!goodName(pkg)) continue
+            val f = file(pkg)
+            val mine = if (f.exists()) archive(f)?.let(::keysOf) else null
+            val fit = l.filter { val k = keys[it.getString("repo")]; k != null && (mine == null || k in mine) }
+            fit.maxByOrNull { it.getLong("code") }?.let { out[pkg] = it }
+        }
+        return out
+    }
+
     private suspend fun addRepo(url: String): JSONObject {
         val r = index.fetch(url)
         if (r.getString("key").isBlank()) throw ExtError("unsigned", "У репозитория нет ключа подписи")
@@ -169,10 +186,8 @@ class ExtensionHost private constructor(private val app: Application) {
             if (repos.isNotEmpty() && broken.length() == repos.size) throw IOException(broken.toString())
         }
         val live = load()
-        val known = repos.map { it.getString("url") }.toSet()
-        val available = rows(JSONArray(prefs.getString("available", "[]"))).filter { it.getString("repo") in known }
         val out = ArrayList<JSONObject>()
-        for (a in available.groupBy { it.getString("pkg") }.values.map { l -> l.maxBy { it.getLong("code") } }) {
+        for (a in offers().values) {
             val pkg = a.getString("pkg")
             val mine = live[pkg]
             out += JSONObject(a.toString()).put("installed", mine != null || file(pkg).exists())
@@ -194,16 +209,17 @@ class ExtensionHost private constructor(private val app: Application) {
 
     // ---------- Установка ----------
 
+    private fun goodName(pkg: String) = Regex("[A-Za-z0-9_.]+").matches(pkg) && !pkg.contains("..")
+
     private fun file(pkg: String): File {
-        if (!Regex("[A-Za-z0-9_.]+").matches(pkg) || pkg.contains("..")) throw ExtError("source", "Имя $pkg")
+        if (!goodName(pkg)) throw ExtError("source", "Имя $pkg")
         return File(dir, "$pkg.ext")
     }
 
     private fun files() = dir.listFiles().orEmpty().filter { it.name.endsWith(".ext") }.map { it.name.removeSuffix(".ext") }
 
     private suspend fun install(pkg: String): Any? {
-        val a = rows(JSONArray(prefs.getString("available", "[]"))).filter { it.getString("pkg") == pkg }
-            .maxByOrNull { it.getLong("code") } ?: throw ExtError("gone", "Расширения $pkg больше нет в репозитории")
+        val a = offers()[pkg] ?: throw ExtError("gone", "Расширения $pkg больше нет в репозитории")
         val key = rows(repos()).first { it.getString("url") == a.getString("repo") }.getString("key")
         val tmp = File(app.cacheDir, "$pkg.apk")
         try {
@@ -218,6 +234,9 @@ class ExtensionHost private constructor(private val app: Application) {
             val old = file(pkg)
             if (old.exists()) {
                 val was = archive(old)
+                if (was != null && keysOf(was).none { it in keysOf(info) }) {
+                    throw ExtError("signature", "Обновление подписано другим ключом")
+                }
                 if (was != null && PackageInfoCompat.getLongVersionCode(was) > PackageInfoCompat.getLongVersionCode(info)) {
                     throw ExtError("older", "Установлена более новая версия")
                 }
@@ -392,8 +411,19 @@ class ExtensionHost private constructor(private val app: Application) {
             img = s.getImageUrl(page)
             page.imageUrl = img
         }
+        // Адрес картинки бывает из чужой копии или комнаты: в домашнюю сеть он вести не должен.
+        val host = Uri.parse(img).host.orEmpty()
+        if (host != Uri.parse(s.baseUrl).host && home(host)) throw ExtError("source", "Адрес картинки не из интернета")
         return s.getImage(page).use { r ->
             java.io.ByteArrayOutputStream().also { copyLimited(r.body.byteStream(), it, MAX_IMAGE) }.toByteArray()
+        }
+    }
+
+    private fun home(host: String): Boolean {
+        val all = runCatching { java.net.InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
+        return all.any {
+            it.isLoopbackAddress || it.isSiteLocalAddress || it.isLinkLocalAddress || it.isAnyLocalAddress ||
+                (it is java.net.Inet6Address && (it.address[0].toInt() and 0xfe) == 0xfc)
         }
     }
 

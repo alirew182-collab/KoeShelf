@@ -407,9 +407,12 @@ class ChaptersRepository {
     }
     final u = Uri.tryParse(id), q = u?.queryParameters ?? const <String, String>{};
     final own = ext, chapter = q['c'] ?? '', card = q['m'] ?? '', language = q['l'] ?? '';
-    // Адреса прислал другой человек, а источник приклеит их к адресу сайта: «@» или «//» увели бы на чужой сервер.
+    // Адреса прислал другой человек, а источник приклеит их к адресу сайта: «@», «//» или «.чужой/x» увели бы
+    // на чужой сервер. Поэтому это либо путь, либо номер, который не может продолжить имя сайта.
     bool safe(String s) =>
-        s.isNotEmpty && s.length < 1000 && !RegExp(r'[@\\\s]|^//|://|[\x00-\x1f]').hasMatch(s);
+        s.length < 1000 &&
+        !RegExp(r'[@\\\s]|^//|://|[\x00-\x1f]').hasMatch(s) &&
+        RegExp(r'^([/?]|(?=[\w-]*[\d_-])[\w-]+$)').hasMatch(s);
     if (own == null ||
         u == null ||
         !RegExp(r'^\d{1,20}$').hasMatch(u.host) ||

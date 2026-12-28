@@ -308,12 +308,12 @@ class KoeShelfApp extends ConsumerWidget {
         ].indexed)
           SingleActivator(k, control: true): () => go(_sections[i].path),
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): () =>
-            ref.read(channelsProvider).refreshAll(force: true),
+            ref.read(lockProvider) ? null : ref.read(channelsProvider).refreshAll(force: true),
         if (Platform.isWindows)
           const SingleActivator(LogicalKeyboardKey.f11): () async =>
               windowManager.setFullScreen(!await windowManager.isFullScreen()),
         const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () {
-          if (r.canPop()) r.pop();
+          if (!ref.read(lockProvider) && r.canPop()) r.pop();
         },
       },
       child: MaterialApp.router(
@@ -343,7 +343,7 @@ class KoeShelfApp extends ConsumerWidget {
                 ? const LanguageScreen()
                 : s.onboarded
                 ? LockGate(
-                    wipe: () => wipeEverything(ref),
+                    wipe: () => wipeEverything(ref, copies: true),
                     child: RoomOverlay(navigator: r.configuration.navigatorKey, child: child!),
                   )
                 : WelcomeScreen(go: r.go),

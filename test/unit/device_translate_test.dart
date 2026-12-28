@@ -13,6 +13,7 @@ import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/core/errors.dart';
 import 'package:koeshelf/core/network/verified.dart';
 import 'package:koeshelf/features/backup/backup_service.dart';
+import 'package:koeshelf/features/reader/terms.dart';
 import 'package:koeshelf/features/reader/translate.dart';
 import 'package:koeshelf/features/reader/device_translator.dart';
 
@@ -138,6 +139,22 @@ void main() {
     (c, e, ai) = await app({...net, ...dev, 'translator': 'ai'});
     expect(await translateBy(c.read, {1: 'You go'}, 'ru'), {1: 'Нейро'});
     expect(e.asked, isEmpty);
+  });
+
+  test('словарь имён: целые слова, оба направления, длинные раньше', () async {
+    const t = {'Genos': 'Генос', 'Saitama': 'Сайтама', 'Demon King': 'Король демонов', 'King': 'Кинг'};
+    expect(
+      applyTerms('GENOS! The Demon King saw king, not Kingdom.', t, 'ru'),
+      'Генос! The Король демонов saw Кинг, not Kingdom.',
+    );
+    expect(applyTerms('Это Сайтама.', t, 'en'), 'Это Saitama.');
+    expect(applyTerms('A.B (x)', {'A.B': 'Аб'}, 'ru'), 'Аб (x)');
+    expect(usedTerms(['Genos is here'], t, 'ru'), {'Genos': 'Генос'});
+    expect(const AppSettings({'terms': 'мусор'}).terms, isEmpty);
+    expect(const AppSettings({'terms': '{"a":1,"b":"в"}'}).terms, {'b': 'в'});
+    final (c, e, _) = await app({...dev, 'terms': '{"Genos":"Генос"}'});
+    await translateBy(c.read, {1: 'GENOS IS HERE'}, 'ru');
+    expect(e.asked, ['Генос is here']);
   });
 
   test('перевод включён без ключа, если есть набор нужного направления', () {

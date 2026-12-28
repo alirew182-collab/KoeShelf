@@ -28,6 +28,7 @@ import '../speech/page_pixels.dart';
 import '../speech/voice_engine.dart';
 import 'device_translator.dart';
 import 'languages.dart';
+import 'terms.dart';
 
 export 'languages.dart';
 
@@ -192,14 +193,15 @@ Future<Map<int, String>> translateBy(
     final out = await read(deviceTranslatorProvider).translate({
       // Заглавные и переносы строк сбивают переводчик: в облачках это только оформление.
       for (final e in lines.entries)
-        e.key: pictures ? calm(e.value).replaceAll(RegExp(r'\s+'), ' ') : e.value,
+        e.key: applyTerms(pictures ? calm(e.value).replaceAll(RegExp(r'\s+'), ' ') : e.value, s.terms, to),
     }, pair);
     return out..removeWhere((_, t) => !speaks(t, to));
   }
 
   Future<Map<int, String>> ai() async {
     await _spend(read(dbProvider), s, lines);
-    return read(aiProvider).translateLines(lines, to, pictures: pictures);
+    return read(aiProvider)
+        .translateLines(lines, to, pictures: pictures, terms: usedTerms(lines.values, s.terms, to));
   }
 
   final can = [if (s.usesDevice(pair)) device, if (s.usesAi) ai];
@@ -505,7 +507,9 @@ ScreenTranslator createTranslator(
   bool pictures = true,
 }) => ScreenTranslator(
   // Готовое хранится отдельно для каждого переводчика: смена способа видна сразу.
-  key: ref.read(settingsProvider).usesDevice(pairTo(to)) ? '$key-device' : key,
+  key: ref.read(settingsProvider).usesDevice(pairTo(to))
+      ? '$key-device${ref.read(settingsProvider).termsMark}'
+      : '$key${ref.read(settingsProvider).termsMark}',
   to: to,
   count: count,
   load: load,

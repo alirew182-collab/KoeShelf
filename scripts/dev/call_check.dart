@@ -52,6 +52,7 @@ Future<void> main(List<String> args) async {
     await all[2].$2.join(speak: false);
     await until('трое: каждый с каждым', () => all.every((x) => live(x.$2, 2)));
     await until('измерена задержка', () => first.peers.values.any((p) => p.delay != null), 8);
+    log('длина знакомства: ${all.map((x) => x.$2.lastOffer).join(', ')} знаков');
     log('связь: ${first.peers.values.map((p) => '${p.delay} мс, потери ${p.loss}').join('; ')}');
     log(
       'микрофоны вывода: ${(await first.devices('audiooutput')).length}, ввода: ${(await first.devices('audioinput')).length}',

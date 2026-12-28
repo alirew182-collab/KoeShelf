@@ -59,7 +59,10 @@ class CallPeer {
 class RoomCall extends ChangeNotifier {
   RoomCall(this.room, {this.turn}) {
     room.addListener(_sync);
-    _signals = room.signals.stream.listen((m) => _queue(() => _signal(m)));
+    _signals = room.signals.stream.listen((m) {
+      if (_flood(m)) return;
+      _queue(() => _signal(m));
+    });
   }
   final RoomClient room;
   final Map<String, dynamic>? Function()? turn;
@@ -90,6 +93,49 @@ class RoomCall extends ChangeNotifier {
     'sdpSemantics': 'unified-plan',
   };
 
+  /// Каждое предложение занимает очередь до трёх секунд. Честному участнику хватает трёх за четверть минуты,
+  /// а поток предложений остановил бы чужой разговор.
+  bool _flood(Map<String, dynamic> m) {
+    if (m['v'] case {'type': 'offer'}) {
+      final now = DateTime.now(), l = _offers['${m['from']}'] ??= [];
+      l.removeWhere((t) => now.difference(t).inSeconds >= 15);
+      if (l.length >= 3) return true;
+      l.add(now);
+    }
+    return false;
+  }
+
+  final _offers = <String, List<DateTime>>{};
+
+  /// Меняется, когда микрофон или показ больше не нужны: ответ системы на прежний запрос уже не включит их.
+  int _micTurn = 0, _screenTurn = 0;
+
+  static Future<void> _stop(MediaStream? m) async {
+    for (final t in m?.getTracks() ?? const <MediaStreamTrack>[]) {
+      try {
+        await t.stop();
+      } catch (e) {
+        debugPrint('разговор: $e');
+      }
+    }
+    try {
+      await m?.dispose();
+    } catch (e) {
+      debugPrint('разговор: $e');
+    }
+  }
+
+  /// Одно закрывшееся соединение не мешает остальным, а новый участник — перебору.
+  Future<void> _each(Future<void> Function(CallPeer p) f) async {
+    for (final p in [...peers.values]) {
+      try {
+        await f(p);
+      } catch (e) {
+        debugPrint('разговор: $e');
+      }
+    }
+  }
+
   Future<void> _chain = Future.value();
 
   /// Предложения и ответы — строго по очереди: иначе два из них портят одно соединение.
@@ -101,8 +147,10 @@ class RoomCall extends ChangeNotifier {
     if (inside || joining || !room.inside) return;
     joining = true;
     notifyListeners();
+    final me = room.me;
     try {
-      if (speak) await _open();
+      if (speak && !await _open(() => room.me == me)) return;
+      if (room.me != me) return;
       inside = true;
       room.send({'t': 'mic', 'v': speak});
       _stats = Timer.periodic(const Duration(milliseconds: 700), (_) => unawaited(_measure()));
@@ -112,9 +160,12 @@ class RoomCall extends ChangeNotifier {
     }
   }
 
-  Future<void> _open() async {
+  /// Возвращает false, если за время ожидания человек передумал, вышел или его исключили.
+  Future<bool> _open(bool Function() still) async {
+    final turn = ++_micTurn;
+    final MediaStream m;
     try {
-      _mic = await navigator.mediaDevices.getUserMedia({
+      m = await navigator.mediaDevices.getUserMedia({
         'audio': {
           'echoCancellation': true,
           'noiseSuppression': true,
@@ -130,32 +181,40 @@ class RoomCall extends ChangeNotifier {
         ),
       );
     }
-    final t = _mic!.getAudioTracks().firstOrNull;
+    if (turn != _micTurn || !still()) {
+      await _stop(m);
+      return false;
+    }
+    final t = m.getAudioTracks().firstOrNull;
     if (t == null) {
-      await _close();
+      await _stop(m);
       throw AppError(tr('Микрофон не найден. Подключите его и попробуйте ещё раз.'));
     }
-    for (final p in peers.values) {
-      await p.sender?.replaceTrack(t);
-    }
+    final old = _mic;
+    _mic = m;
+    if (old != null) await _stop(old);
+    await _each((p) async => p.sender?.replaceTrack(t));
+    return true;
   }
 
   /// Закрывает микрофон совсем: значок записи в системе гаснет.
   Future<void> _close() async {
+    _micTurn++;
     final m = _mic;
     _mic = null;
-    for (final p in peers.values) {
-      await p.sender?.replaceTrack(null);
-    }
-    for (final t in m?.getTracks() ?? const <MediaStreamTrack>[]) {
-      await t.stop();
-    }
-    await m?.dispose();
+    // Сначала сам микрофон: что бы ни случилось с соединениями, запись уже закончена.
+    await _stop(m);
+    await _each((p) async => p.sender?.replaceTrack(null));
   }
 
   Future<void> speak(bool on) async {
     if (!inside) return;
-    on ? await _open() : await _close();
+    if (on) {
+      if (!await _open(() => inside)) return;
+    } else {
+      await _close();
+    }
+    if (!inside) return;
     speaking = false;
     room.send({'t': 'mic', 'v': on});
     notifyListeners();
@@ -166,6 +225,7 @@ class RoomCall extends ChangeNotifier {
     if (!inside || !room.isHost) return;
     await stopShare(tell: false);
     quality = q;
+    final turn = ++_screenTurn;
     final MediaStream s;
     try {
       s = await navigator.mediaDevices.getDisplayMedia({
@@ -178,13 +238,13 @@ class RoomCall extends ChangeNotifier {
     } catch (_) {
       throw AppError(tr('Это окно не удалось показать: его закрыли или свернули. Выберите другое.'));
     }
+    if (turn != _screenTurn || !inside || !room.isHost) return _stop(s);
     _screen = s;
     final t = s.getVideoTracks().first;
     // Окно закрыли — показ заканчивается сам.
     t.onEnded = () => unawaited(stopShare());
-    for (final p in peers.values) {
-      await _show(p);
-    }
+    await _each(_show);
+    if (_screen != s) return;
     room.send({'t': 'screen', 'v': true});
     notifyListeners();
   }
@@ -205,16 +265,12 @@ class RoomCall extends ChangeNotifier {
   }
 
   Future<void> stopShare({bool tell = true}) async {
+    _screenTurn++;
     final s = _screen;
     if (s == null) return;
     _screen = null;
-    for (final p in peers.values) {
-      await p.screen?.replaceTrack(null);
-    }
-    for (final t in s.getTracks()) {
-      await t.stop();
-    }
-    await s.dispose();
+    await _stop(s);
+    await _each((p) async => p.screen?.replaceTrack(null));
     if (tell) room.send({'t': 'screen', 'v': false});
     notifyListeners();
   }
@@ -241,7 +297,7 @@ class RoomCall extends ChangeNotifier {
     input = id;
     if (_mic == null) return;
     await _close();
-    await _open();
+    await _open(() => inside);
     notifyListeners();
   }
 
@@ -355,14 +411,33 @@ class RoomCall extends ChangeNotifier {
     p.sender = t.sender;
     await p.sender!.replaceTrack(_mic?.getAudioTracks().firstOrNull);
     // Место для экрана готовим сразу: показ начинается без нового знакомства.
-    p.screen = (await p.link.addTransceiver(
+    final v = await p.link.addTransceiver(
       kind: RTCRtpMediaType.RTCRtpMediaTypeVideo,
       init: RTCRtpTransceiverInit(direction: TransceiverDirection.SendRecv),
-    )).sender;
+    );
+    await _short(v);
+    p.screen = v.sender;
     await _show(p);
     await p.link.setLocalDescription(await p.link.createOffer());
     await _tell(p);
   }
+
+  /// Список всех видеоформатов занимает половину предложения. VP8 есть на каждом устройстве, его достаточно.
+  Future<void> _short(RTCRtpTransceiver v) async {
+    try {
+      final all = (await getRtpReceiverCapabilities('video')).codecs ?? const <RTCRtpCodecCapability>[];
+      final few = [
+        for (final c in all)
+          if (c.mimeType.toLowerCase() == 'video/vp8') c,
+      ];
+      if (few.isNotEmpty) await v.setCodecPreferences(few);
+    } catch (_) {
+      // Формат выберут сами устройства: предложение просто будет длиннее.
+    }
+  }
+
+  /// Длина последнего отправленного предложения: проверка следит, чтобы оно помещалось в сообщение.
+  int lastOffer = 0;
 
   final _quiet = <String, void Function(bool last)>{};
 
@@ -386,10 +461,11 @@ class RoomCall extends ChangeNotifier {
     _quiet.remove(p.id);
     final d = await p.link.getLocalDescription();
     if (d?.sdp == null || peers[p.id] != p) return;
+    lastOffer = d!.sdp!.length;
     room.send({
       't': 'rtc',
       'to': p.id,
-      'v': {'type': d!.type, 'sdp': d.sdp},
+      'v': {'type': d.type, 'sdp': d.sdp},
     });
   }
 
@@ -478,15 +554,16 @@ class RoomCall extends ChangeNotifier {
     if (!inside) return;
     inside = false;
     _stats?.cancel();
-    await stopShare(tell: false);
     if (tell) room.send({'t': 'mic', 'v': null});
+    // Запись останавливается сразу и не ждёт очереди соединений.
+    await Future.wait([stopShare(tell: false), _close()]);
     await _queue(() async {
       for (final id in [...peers.keys]) {
         await _drop(id);
       }
-      await _close();
     });
     _tries.clear();
+    _offers.clear();
     speaking = false;
     notifyListeners();
   }

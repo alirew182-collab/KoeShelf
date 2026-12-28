@@ -27,8 +27,11 @@ import '../player/local_player.dart';
 import '../player/local_player_screen.dart' show speedLabel;
 import '../../core/i18n.dart';
 import '../reader/compare_dialog.dart';
+import '../reader/terms.dart';
 import '../reader/translate.dart';
 import '../rooms/call.dart' show turnServer;
+import '../rooms/call.dart';
+import '../rooms/room_client.dart';
 import '../spaces/spaces.dart';
 import '../speech/speech.dart';
 import '../speech/speech_bar.dart';
@@ -491,6 +494,12 @@ class SettingsScreen extends ConsumerWidget {
                     'device': tr('Только на устройстве'),
                     if (s.aiPossible) 'ai': tr('Только нейросетью'),
                   }, (v) => n.set('translator', v.isEmpty ? null : v)),
+                  action(
+                    tr('Словарь имён'),
+                    Icons.spellcheck_rounded,
+                    () => showDialog<void>(context: context, builder: (_) => const TermsDialog()),
+                    sub: tr('Чтобы имена переводились одинаково'),
+                  ),
                   if (s.hasDevice('en-ru') || s.hasDevice('ru-en'))
                     action(
                       tr('Сравнить переводчики'),
@@ -845,13 +854,26 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
   );
 }
 
+/// Только папки, которые создаёт и наполняет само приложение.
+Future<void> wipeFolders(Directory root, {bool copies = false}) async {
+  for (final x in ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions', if (copies) 'backups']) {
+    final d = Directory(p.join(root.path, x));
+    if (d.existsSync()) await d.delete(recursive: true);
+  }
+}
+
 /// Стирает всё, что приложение накопило на устройстве. Файлы человека на диске не трогает.
-Future<void> wipeEverything(WidgetRef ref) async {
+/// [copies] — вместе с автоматическими копиями: без кода их не должен получить и тот, кто сбросил замок.
+Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   final n = ref.read(settingsProvider.notifier), engine = ref.read(extensionEngineProvider);
   final device = ref.read(deviceTranslatorProvider), channels = ref.read(channelsProvider);
   final voices = ref.read(voicePackProvider);
-  await ref.read(spacesProvider).wipe();
-  await ref.read(speechProvider).pause();
+  final room = ref.read(roomProvider), hub = ref.read(spacesProvider), speech = ref.read(speechProvider);
+  final db = ref.read(dbProvider);
+  await ref.read(callProvider).leave();
+  if (room.inside) await room.leave();
+  await hub.wipe();
+  await speech.pause();
   if (Platform.isAndroid) {
     // Здесь расширения хранит сама система приложения, а не папка данных.
     for (final x in await engine.extensions().catchError((_) => <Ext>[])) {
@@ -863,13 +885,9 @@ Future<void> wipeEverything(WidgetRef ref) async {
   }
   await engine.close();
   await device.close();
-  await ref.read(dbProvider).wipe();
+  await db.wipe();
   await voices.remove();
-  // Только папки, которые создаёт и наполняет само приложение.
-  for (final x in const ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions']) {
-    final d = Directory(p.join((await appDataDir()).path, x));
-    if (d.existsSync()) await d.delete(recursive: true);
-  }
+  await wipeFolders(await appDataDir(), copies: copies);
   await wipeTraces();
   if (Platform.isWindows) {
     await Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']);

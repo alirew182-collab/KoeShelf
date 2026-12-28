@@ -80,7 +80,18 @@ void main() {
     );
     await c.read(extensionsProvider).install('test.11');
     e.asked.clear();
-    for (final bad in ['@evil.test/x', '//evil.test/x', 'https://evil.test/', '/a b', r'\\evil\x', '']) {
+    for (final bad in [
+      '@evil.test/x',
+      '.evil.test/x',
+      'evil.test/x',
+      ':80/x',
+      'pany',
+      '//evil.test/x',
+      'https://evil.test/',
+      '/a b',
+      r'\\evil\x',
+      '',
+    ]) {
       for (final k in ['c', 'm']) {
         await expectLater(
           c

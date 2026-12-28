@@ -2040,7 +2040,6 @@
  "Код не подошёл.": "That code did not match.",
  "УДАЛИТЬ": "DELETE",
  "Забыли код?": "Forgot the code?",
- "Узнать код нельзя. Можно начать заново: введите {0}, и полка, история, загрузки и серверы исчезнут навсегда": "The code cannot be recovered. You can start over: type {0}, and your shelf, history, downloads and servers will be gone forever",
  "Введите код": "Enter the code",
  "От 4 до 8 цифр": "4 to 8 digits",
  "Нужно не меньше четырёх цифр.": "At least four digits are needed.",
@@ -2110,5 +2109,12 @@
  "Проверить": "Check",
  "Что куда отправляется, сколько стоит, проверка связи": "What is sent where, what it costs, connection check",
  "Не задан": "Not set",
- "Включён": "On"
+ "Включён": "On",
+ "Словарь имён": "Name dictionary",
+ "Имена и термины из словаря переводятся одинаково на всех страницах.": "Names and terms from the dictionary are translated the same way on every page.",
+ "По-английски": "In English",
+ "По-русски": "In Russian",
+ "Чтобы имена переводились одинаково": "So that names are always translated the same way",
+ "Узнать код нельзя. Можно начать заново: введите {0}, и полка, история, загрузки и серверы исчезнут навсегда вместе с автоматическими копиями": "The code cannot be recovered. You can start over: type {0}, and your shelf, history, downloads, servers and automatic backups will be gone forever",
+ "Завершить разговор": "End the call"
 }

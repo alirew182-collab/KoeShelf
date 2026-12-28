@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n.dart';
+import '../features/rooms/call.dart';
 import '../shared/widgets.dart';
 import 'providers.dart';
 
@@ -189,14 +190,16 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
       context,
       tr('Забыли код?'),
       help: tr(
-        'Узнать код нельзя. Можно начать заново: введите {0}, и полка, история, загрузки и серверы исчезнут навсегда',
+        'Узнать код нельзя. Можно начать заново: введите {0}, и полка, история, загрузки и серверы исчезнут навсегда вместе с автоматическими копиями',
         [word],
       ),
     );
     if (got?.trim().toUpperCase() != word || !mounted) return;
+    // Стирание убирает замок с экрана: после него к ref обращаться уже нельзя.
+    final l = ref.read(lockProvider.notifier), wipe = widget.wipe!;
     await guard(context, () async {
-      await widget.wipe!();
-      await ref.read(lockProvider.notifier).choose(null);
+      await wipe();
+      await l.choose(null);
     });
   }
 
@@ -222,6 +225,12 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
                   width: double.infinity,
                   child: FilledButton(onPressed: busy || waiting ? null : _open, child: Text(tr('Открыть'))),
                 ),
+                if (ref.watch(callProvider).inside)
+                  TextButton.icon(
+                    onPressed: () => ref.read(callProvider).leave(),
+                    icon: const Icon(Icons.call_end_rounded),
+                    label: Text(tr('Завершить разговор')),
+                  ),
                 if (widget.wipe != null) TextButton(onPressed: _forgot, child: Text(tr('Забыли код?'))),
               ],
             ),

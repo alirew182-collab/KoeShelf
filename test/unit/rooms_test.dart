@@ -175,6 +175,25 @@ void main() {
     expect((await pos)['v'], {'page': 2, 'part': 0.5});
   });
 
+  test('наблюдатель не возвращает голос ни новым входом, ни уходом ведущего', () async {
+    final (h, jh) = await create({'chat': true});
+    final code = h.room['code'] as String;
+    final (g, jg) = await join(code, 'Наблюдатель');
+    await h.ask({'t': 'quiet', 'id': jg['you'], 'v': true}, 'room');
+    g.send({'t': 'leave'});
+    await _until(() => (h.room['members'] as List).length == 1);
+    // Вошёл как новый человек, без прежнего ключа.
+    final (again, ja) = await join(code, 'Новое имя');
+    expect((await again.ask({'t': 'chat', 'v': 'Тест'}, 'error'))['code'], 'watch-only');
+    // Ведущий снял запрет — следующий вход обычный.
+    await h.ask({'t': 'quiet', 'id': ja['you'], 'v': false}, 'room');
+    final (free, jf) = await join(code, 'Третий');
+    await h.ask({'t': 'quiet', 'id': ja['you'], 'v': true}, 'room');
+    h.send({'t': 'leave'});
+    await _until(() => free.room['host'] != jh['you']);
+    expect(free.room['host'], jf['you'], reason: 'наблюдатель вошёл раньше, но не ведёт');
+  });
+
   test('разговор: знакомство идёт только адресату и только между вошедшими', () async {
     final (h, jh) = await create();
     final code = h.room['code'] as String;

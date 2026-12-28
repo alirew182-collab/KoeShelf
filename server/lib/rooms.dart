@@ -71,7 +71,7 @@ class _Member {
   final String id, token;
   final String? identity;
   final joined = DateTime.now();
-  String name;
+  String name, address = '';
   RoomSeat? link;
   int rank = 0;
   bool ready = false;
@@ -114,6 +114,10 @@ class _Room {
   bool locked = false, chat = false;
   final members = <String, _Member>{};
   final banned = <String>{};
+
+  /// Наблюдатели: выйти и войти снова недостаточно, чтобы вернуть себе голос.
+  /// У входящего без своего ключа помним адрес: другого постоянного признака нет.
+  final quiet = <String>{};
 
   /// Кто уже был здесь: их закрытая дверь пропускает обратно.
   final known = <String>{};
@@ -440,7 +444,7 @@ class RoomHub {
       case 'role':
         if (!r.members.containsKey(m['id'])) return _error(c, 'no-member');
         r.host = m['id'] as String;
-        r.members[r.host]!.watch = false;
+        _hush(r, r.members[r.host]!, false);
         _update(r);
       case 'quiet':
         final x = r.members[m['id']];
@@ -448,8 +452,7 @@ class RoomHub {
           return _error(c, 'no-member');
         if ((x.link?.link.rank ?? x.rank) > c.link.rank)
           return _error(c, 'not-host');
-        x.watch = m['v'] == true;
-        if (x.watch) x.mic = null;
+        _hush(r, x, m['v'] == true);
         _update(r);
       case 'kick':
         final x = r.members[m['id']];
@@ -473,6 +476,16 @@ class RoomHub {
   }
 
   /// Старое приглашение перестаёт действовать, участники остаются.
+  void _hush(_Room r, _Member x, bool on) {
+    x.watch = on;
+    final key = x.identity ?? x.address;
+    on ? r.quiet.add(key) : r.quiet.remove(key);
+    if (on) {
+      x.mic = null;
+      x.screen = false;
+    }
+  }
+
   void _recode(_Room r) {
     _rooms.remove(r.code);
     r.code = _code();
@@ -549,6 +562,7 @@ class RoomHub {
       who,
     );
     me.maker = maker;
+    me.watch = !maker && r.quiet.contains(who ?? c.link.address);
     r.members[me.id] = me;
     r.known.addAll([me.token, ?who]);
     if (maker) r.host = me.id;
@@ -571,7 +585,9 @@ class RoomHub {
     c.deadline?.cancel();
     me.gone?.cancel();
     r.closing?.cancel();
-    me.link = c;
+    me
+      ..link = c
+      ..address = c.link.address;
     c
       ..room = r
       ..me = me;
@@ -614,7 +630,14 @@ class RoomHub {
       // Роль уходит тому, кто в комнате дольше всех и сейчас на связи.
       final l = r.members.values.toList()
         ..sort((a, b) => a.joined.compareTo(b.joined));
-      r.host = (l.where((x) => x.link != null).firstOrNull ?? l.first).id;
+      final next =
+          l.where((x) => x.link != null && !x.watch).firstOrNull ??
+          l.where((x) => !x.watch).firstOrNull ??
+          l.where((x) => x.link != null).firstOrNull ??
+          l.first;
+      // Одни наблюдатели: вести больше некому, запрет теряет смысл.
+      if (next.watch) _hush(r, next, false);
+      r.host = next.id;
     }
     _update(r);
   }
