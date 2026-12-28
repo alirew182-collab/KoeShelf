@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:dio/dio.dart' show DioException, DioExceptionType;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -205,7 +207,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               : FloatingActionButton.extended(
                   onPressed: loading ? null : _add,
                   icon: const Icon(Icons.add_link_rounded),
-                  label: Text(tr('Добавить репозиторий')),
+                  label: Text(tr('Добавить по ссылке')),
                 ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 100),
@@ -268,7 +270,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 24, p, 0),
                   child: Text(
                     tr(
-                      'Не хватает произведений? Подключите репозиторий расширений в формате Mihon: вставьте ссылку, и его источники появятся здесь, в поиске и на карточках.',
+                      'Не хватает произведений? Другие сайты подключаются по ссылке на набор источников для Mihon. Есть такая ссылка — нажмите «Добавить по ссылке», и сайты появятся здесь, в поиске и на карточках. Без неё всё остальное работает как обычно.',
                     ),
                     style: t.textTheme.bodyMedium,
                   ),
@@ -324,7 +326,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                         if (!await confirm(
                           context,
                           tr('Убрать «{0}»?', [x.name]),
-                          tr('Установленные расширения останутся, но перестанут обновляться.'),
+                          Platform.isAndroid
+                              ? tr('Его источники выключатся, пока вы не добавите эту ссылку снова.')
+                              : tr('Установленные расширения останутся, но перестанут обновляться.'),
                           action: tr('Убрать'),
                         )) {
                           return;

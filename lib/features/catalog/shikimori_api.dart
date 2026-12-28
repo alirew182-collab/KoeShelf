@@ -21,7 +21,7 @@ class ShikimoriApi {
       'personRoles{rolesRu person{name russian}} externalLinks{kind url} description '
       'related{relationKind anime{$_animeFields}}';
   static const _animeFields =
-      'id name russian kind status episodes episodesAired nextEpisodeAt score airedOn{year} poster{mainUrl originalUrl}';
+      'id name russian kind status episodes episodesAired nextEpisodeAt score rating airedOn{year} poster{mainUrl originalUrl}';
 
   /// GraphQL сообщает об ошибке с кодом 200. Пустой список вместо неё значил бы «произведения нет».
   static Map<dynamic, dynamic>? _data(Map<String, dynamic>? r) {
@@ -69,16 +69,17 @@ class ShikimoriApi {
     String? kind,
     String? status,
     String? search,
+    bool mild = false,
     CancelToken? cancel,
   }) => _throttle.run(() async {
     final r = await _dio.post<Map<String, dynamic>>(
       '$base/api/graphql',
       data: {
         'query':
-            r'query($p:PositiveInt,$k:AnimeKindString,$st:AnimeStatusString,$s:String)'
-            '{animes(page:\$p,limit:$pageSize,order:$order,kind:\$k,status:\$st,search:\$s,censored:true)'
+            r'query($p:PositiveInt,$k:AnimeKindString,$st:AnimeStatusString,$s:String,$r:RatingString)'
+            '{animes(page:\$p,limit:$pageSize,order:$order,kind:\$k,status:\$st,search:\$s,rating:\$r,censored:true)'
             '{$_animeFields}}',
-        'variables': {'p': page, 'k': ?kind, 'st': ?status, 's': ?search},
+        'variables': {'p': page, 'k': ?kind, 'st': ?status, 's': ?search, if (mild) 'r': '!r,!r_plus,!rx'},
       },
       cancelToken: cancel,
     );
@@ -156,6 +157,9 @@ class ShikimoriApi {
     return t.isEmpty ? null : t;
   }
 
+  /// Рейтинг, который каталог указывает сам. Нет его — возраст неизвестен, придумывать нельзя.
+  static const _ages = {'g': 0, 'pg': 6, 'pg_13': 13, 'r': 17, 'r_plus': 17, 'rx': 18};
+
   /// Клипы, ролики и рекламу аниме-версией не считаем.
   static RemoteAnime? parseAnime(Map<String, dynamic> m) {
     if (!animeKindLabels.containsKey(m['kind'])) return null;
@@ -166,6 +170,7 @@ class ShikimoriApi {
       title: ru == null || ru.isEmpty ? m['name'] as String : ru,
       name: m['name'] as String?,
       kind: m['kind'] as String?,
+      age: _ages[m['rating']],
       status: m['status'] as String?,
       episodes: n('episodes'),
       aired: n('episodesAired'),

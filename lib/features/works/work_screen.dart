@@ -17,6 +17,7 @@ import '../matching/matcher.dart' hide chapterLabel;
 import '../player/local_player.dart';
 import '../reader/translate.dart';
 import '../sources/sources.dart';
+import '../spaces/together_screen.dart' show readTogether;
 import '../youtube/video_tile.dart';
 import '../youtube/videos_query.dart';
 import '../../core/i18n.dart';
@@ -193,6 +194,7 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
           PopupMenuButton<String>(
             onSelected: (v) => _menu(v, w),
             itemBuilder: (_) => [
+              PopupMenuItem(value: 'together', child: Text(tr('Читать и смотреть вместе'))),
               if (w.source == 'shikimori')
                 PopupMenuItem(value: 'refresh', child: Text(tr('Обновить данные'))),
               PopupMenuItem(value: 'video', child: Text(tr('Добавить видео по ссылке'))),
@@ -253,6 +255,8 @@ class _WorkScreenState extends ConsumerState<WorkScreen> {
 
   Future<void> _menu(String v, Work w) async {
     switch (v) {
+      case 'together':
+        await readTogether(context, ref);
       case 'refresh':
         setState(() => busy = true);
         await guard(context, () => ref.read(worksProvider).refresh(id), done: tr('Данные обновлены.'));

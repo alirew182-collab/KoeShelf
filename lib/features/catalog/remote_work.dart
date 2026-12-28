@@ -49,6 +49,7 @@ typedef RemoteAnime = ({
   String id,
   String title,
   String? name,
+  int? age,
   String? kind,
   String? status,
   int? episodes,

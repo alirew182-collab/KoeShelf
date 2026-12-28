@@ -42,7 +42,12 @@ class ScreenBar extends ConsumerWidget {
           ? Text(tr('Ведущий показывает экран, соединяемся…'))
           : Screen(p!, key: ValueKey((p.id, p.view!.id)));
     }
-    if (!c.inside || !r.isHost) return const SizedBox.shrink();
+    if (!r.isHost || (r.mine?.watch ?? false)) return const SizedBox.shrink();
+    if (!c.inside) {
+      return Platform.isWindows
+          ? Text(tr('Чтобы показать друзьям свой экран, войдите в разговор.'), style: t.textTheme.bodySmall)
+          : const SizedBox.shrink();
+    }
     // Android пускает к экрану только через отдельную службу записи, её пока нет.
     if (!Platform.isWindows) {
       return Text(tr('Показать свой экран можно с компьютера.'), style: t.textTheme.bodySmall);

@@ -333,7 +333,10 @@ class KoeShelfApp extends ConsumerWidget {
           _ => ThemeMode.dark,
         },
         scrollBehavior: const AppScrollBehavior(),
-        routerConfig: r,
+        routerDelegate: r.routerDelegate,
+        routeInformationParser: r.routeInformationParser,
+        routeInformationProvider: r.routeInformationProvider,
+        backButtonDispatcher: ref.watch(lockBackProvider),
         builder: (context, child) {
           // Размер текста из настроек умножается на размер, выбранный в системе.
           final m = MediaQuery.of(context), k = m.textScaler.scale(1) * s.textScale;

@@ -150,6 +150,8 @@ void main() {
     expect(applyTerms('Это Сайтама.', t, 'en'), 'Это Saitama.');
     expect(applyTerms('A.B (x)', {'A.B': 'Аб'}, 'ru'), 'Аб (x)');
     expect(usedTerms(['Genos is here'], t, 'ru'), {'Genos': 'Генос'});
+    expect(usedTerms(['Это Генос'], t, 'en'), {'Генос': 'Genos'});
+    expect(usedTerms(['THE DEMON\nKING'], t, 'ru'), containsPair('Demon King', 'Король демонов'));
     expect(const AppSettings({'terms': 'мусор'}).terms, isEmpty);
     expect(const AppSettings({'terms': '{"a":1,"b":"в"}'}).terms, {'b': 'в'});
     final (c, e, _) = await app({...dev, 'terms': '{"Genos":"Генос"}'});

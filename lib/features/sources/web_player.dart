@@ -78,6 +78,9 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   /// Ведущий показывает комнате переходы и прокрутку, пока сам не остановит.
   bool sharing = false;
+
+  /// Человек решил смотреть один: предложение показать страницу больше не нужно.
+  bool privateShown = false;
   double _part = 0;
   Timer? _scroll;
 
@@ -672,6 +675,8 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   void _moved(String? url) {
     if (url == null || !mounted || url == address || !_web(url) || url == 'about:blank') return;
+    // Новая страница начинается сверху: прежнее место к ней не относится.
+    _part = 0;
     setState(() {
       address = url;
       // По ссылке можно уйти на другой сайт: в шапке должно быть его имя.
@@ -1088,6 +1093,23 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
         body: Column(
           children: [
             // Адреса уходят другим людям: это видно всё время и выключается одним касанием.
+            if (!sharing && room.isHost && !privateShown && !home)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(Icons.groups_outlined, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(tr('Комната не видит эту страницу.'))),
+                    TextButton(onPressed: () => share(true), child: Text(tr('Показать комнате'))),
+                    IconButton(
+                      tooltip: tr('Скрыть'),
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                      onPressed: () => setState(() => privateShown = true),
+                    ),
+                  ],
+                ),
+              ),
             if (sharing && room.isHost)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),

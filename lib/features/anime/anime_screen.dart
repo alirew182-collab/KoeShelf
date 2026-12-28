@@ -452,7 +452,14 @@ class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
                 children: [
                   Text(a.label, style: wide ? t.textTheme.headlineMedium : t.textTheme.titleLarge),
                   const SizedBox(height: 8),
-                  Text(animeFacts(a), style: TextStyle(color: t.colorScheme.onSurfaceVariant)),
+                  Text(
+                    '${animeFacts(a)} · ${a.age == null
+                        ? tr('возраст неизвестен')
+                        : a.age == 0
+                        ? tr('для всех')
+                        : '${a.age}+'}',
+                    style: TextStyle(color: t.colorScheme.onSurfaceVariant),
+                  ),
                   const SizedBox(height: 18),
                   Wrap(
                     spacing: 10,

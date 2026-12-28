@@ -481,7 +481,8 @@ class ChaptersRepository {
     return (prev: before == null ? null : pick(all, before), next: after == null ? null : pick(all, after));
   }
 
-  Future<void> saveProgress(Chapter c, int page, double part, int count) async {
+  /// [counted] — человек читал сам, а не поставил отметку: только такое идёт в статистику по дням.
+  Future<void> saveProgress(Chapter c, int page, double part, int count, {bool counted = true}) async {
     // Глава прочитана, когда человек дошёл до последней страницы. Вернулся назад — отметка остаётся.
     final old = await (db.select(
       db.chapterProgress,
@@ -500,6 +501,10 @@ class ChaptersRepository {
             updatedAt: Value(DateTime.now()),
           ),
         );
+    if (done && counted && !(old?.finished ?? false)) {
+      final key = readDay(DateTime.now());
+      await db.setSyncValue(key, '${(int.tryParse(await db.syncValue(key) ?? '') ?? 0) + 1}');
+    }
     if (done) {
       await db.customUpdate(
         'UPDATE library_entries SET chapter_read = MAX(COALESCE(chapter_read, 0), ?), updated_at = ? WHERE work_id = ?',
@@ -512,6 +517,10 @@ class ChaptersRepository {
       );
     }
   }
+
+  /// Под этим ключом — сколько глав дочитано за день.
+  static String readDay(DateTime d) =>
+      'read_day:${DateTime(d.year, d.month, d.day).toIso8601String().substring(0, 10)}';
 
   /// Начал читать — произведение встаёт на полку. Только один раз: убранное человеком не возвращается.
   Future<bool> shelve(int workId) => db.transaction(() async {
@@ -579,7 +588,8 @@ class ChaptersRepository {
   });
 
   Future<void> mark(Chapter c, bool read) async {
-    if (read) return saveProgress(c, c.pages > 0 ? c.pages - 1 : 0, 0, c.pages > 0 ? c.pages : 1);
+    if (read)
+      return saveProgress(c, c.pages > 0 ? c.pages - 1 : 0, 0, c.pages > 0 ? c.pages : 1, counted: false);
     // Прочитанное на другом языке считалось прочитанным и здесь: снимаем обе отметки.
     final same = c.number == null
         ? const <Chapter>[]
@@ -607,6 +617,18 @@ class ChaptersRepository {
 
   /// Появилось, что скачать: на Android просим систему закончить работу, если приложение закроют.
   void Function()? onQueued;
+
+  /// Стирание данных: очередь пустеет, начатая глава прерывается на ближайшей странице.
+  Future<void> stopAll() async {
+    loading.keys.toList().forEach(cancel);
+    for (var i = 0; i < 100 && _busy; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await _remember();
+  }
+
+  /// В фоне сервер попросил зайти позже: глава осталась в списке до следующего раза.
+  bool postponed = false;
 
   /// Всё, что можно, уже скачано.
   bool get idle => !_busy && _queue.isEmpty;
@@ -714,7 +736,12 @@ class ChaptersRepository {
             await _remember();
             break;
           }
-          if (!_stop.contains(c.id)) {
+          final code = e is DioException ? e.response?.statusCode ?? 0 : 0;
+          if (!_stop.contains(c.id) && _part == '.bg.part' && (code >= 500 || code == 429)) {
+            // Объяснить это сейчас некому: приложение закрыто.
+            loading[c.id] = 0;
+            postponed = true;
+          } else if (!_stop.contains(c.id)) {
             loading[c.id] = -1;
             errors[c.id] = e is FileSystemException
                 ? tr('Не удалось записать файл: {0}', [e.message])

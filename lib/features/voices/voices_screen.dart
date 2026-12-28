@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +14,7 @@ import '../../core/app_dir.dart';
 import '../../core/device.dart';
 import '../../core/i18n.dart';
 import '../../shared/format.dart';
+import '../../shared/metered.dart';
 import '../../shared/widgets.dart';
 import '../speech/speech.dart';
 import '../speech/voice_engine.dart';
@@ -72,21 +72,7 @@ class _VoicesScreenState extends ConsumerState<VoicesScreen> {
 
   Future<void> _install() async {
     final pack = ref.read(voicePackProvider);
-    final net = await Connectivity().checkConnectivity();
-    if (!mounted) return;
-    if (net.isEmpty || net.every((x) => x == ConnectivityResult.none)) {
-      return toast(context, tr('Нет соединения с интернетом.'));
-    }
-    if (!net.contains(ConnectivityResult.wifi) && !net.contains(ConnectivityResult.ethernet)) {
-      final left = formatBytes(pack.size - pack.got);
-      final ok = await confirm(
-        context,
-        tr('Вы не в Wi-Fi'),
-        tr('Скачать {0} через мобильную сеть? Оператор может взять за это деньги.', [left]),
-        action: tr('Скачать'),
-      );
-      if (!ok) return;
-    }
+    if (!await mayDownload(context, pack.size - pack.got)) return;
     await pack.install();
     if (mounted) unawaited(_device());
   }

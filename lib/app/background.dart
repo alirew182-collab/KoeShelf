@@ -88,7 +88,7 @@ Future<bool> finishChapters(
   while (!chapters.idle && DateTime.now().isBefore(end) && !await appAlive()) {
     await Future<void>.delayed(step);
   }
-  final done = chapters.idle;
+  final done = chapters.idle && !chapters.postponed;
   chapters.close();
   return done;
 }

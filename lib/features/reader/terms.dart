@@ -47,10 +47,14 @@ String applyTerms(String text, Map<String, String> terms, String to) {
   );
 }
 
-/// Записи словаря, которые встречаются в этих строках: остальные нейросети не нужны.
+/// Записи словаря, которые встречаются в этих строках, уже в нужном направлении: что → как передать.
 Map<String, String> usedTerms(Iterable<String> lines, Map<String, String> terms, String to) => {
   for (final e in terms.entries)
-    if (lines.any((l) => applyTerms(l, {e.key: e.value}, to) != l)) e.key: e.value,
+    // Имя из двух слов в облачке часто разорвано переносом строки.
+    if (lines
+        .map((l) => l.replaceAll(RegExp(r'\s+'), ' '))
+        .any((l) => applyTerms(l, {e.key: e.value}, to) != l))
+      to == 'ru' ? e.key : e.value: to == 'ru' ? e.value : e.key,
 };
 
 class TermsDialog extends ConsumerStatefulWidget {
@@ -61,6 +65,7 @@ class TermsDialog extends ConsumerStatefulWidget {
 
 class _TermsDialogState extends ConsumerState<TermsDialog> {
   final en = TextEditingController(), ru = TextEditingController();
+  String? problem;
   late final list = {...ref.read(settingsProvider).terms};
 
   @override
@@ -75,8 +80,14 @@ class _TermsDialogState extends ConsumerState<TermsDialog> {
 
   void _add() {
     final a = en.text.trim(), b = ru.text.trim();
-    if (a.isEmpty || b.isEmpty) return;
-    setState(() => list[a] = b);
+    if (a.isEmpty && b.isEmpty) return;
+    if (a.isEmpty || b.isEmpty) return setState(() => problem = tr('Заполните оба поля.'));
+    // Больше двухсот записей замедлили бы каждую страницу.
+    if (list.length >= 200) return setState(() => problem = tr('В словаре уже 200 записей: удалите лишнее.'));
+    setState(() {
+      problem = null;
+      list[a] = b;
+    });
     en.clear();
     ru.clear();
     _put();
@@ -104,11 +115,10 @@ class _TermsDialogState extends ConsumerState<TermsDialog> {
               controller: ru,
               maxLength: 60,
               onSubmitted: (_) => _add(),
-              decoration: InputDecoration(labelText: tr('По-русски'), counterText: ''),
+              decoration: InputDecoration(labelText: tr('По-русски'), counterText: '', errorText: problem),
             ),
             const SizedBox(height: 10),
-            // Больше двухсот записей замедлили бы каждую страницу.
-            FilledButton.tonal(onPressed: list.length >= 200 ? null : _add, child: Text(tr('Добавить'))),
+            FilledButton.tonal(onPressed: _add, child: Text(tr('Добавить'))),
             for (final e in list.entries)
               ListTile(
                 contentPadding: EdgeInsets.zero,
@@ -126,6 +136,14 @@ class _TermsDialogState extends ConsumerState<TermsDialog> {
         ),
       ),
     ),
-    actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(tr('Готово')))],
+    actions: [
+      FilledButton(
+        onPressed: () {
+          _add();
+          if (problem == null) Navigator.pop(context);
+        },
+        child: Text(tr('Готово')),
+      ),
+    ],
   );
 }

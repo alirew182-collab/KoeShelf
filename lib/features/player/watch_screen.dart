@@ -466,7 +466,7 @@ class _WatchScreenState extends ConsumerState<WatchScreen> with KeepsPlace imple
               child: OutlinedButton.icon(
                 onPressed: prev == null ? null : () => _open(prev.video.id),
                 icon: const Icon(Icons.skip_previous_rounded),
-                label: Text(tr('Предыдущее')),
+                label: FittedBox(child: Text(tr('Предыдущее'))),
               ),
             ),
             const SizedBox(width: 12),
@@ -474,7 +474,7 @@ class _WatchScreenState extends ConsumerState<WatchScreen> with KeepsPlace imple
               child: FilledButton.icon(
                 onPressed: next == null ? null : () => _open(next!.video.id),
                 icon: const Icon(Icons.skip_next_rounded),
-                label: Text(tr('Следующее')),
+                label: FittedBox(child: Text(tr('Следующее'))),
               ),
             ),
           ],

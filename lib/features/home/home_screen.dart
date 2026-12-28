@@ -28,10 +28,10 @@ import '../youtube/videos_query.dart';
 import '../../core/i18n.dart';
 
 Map<String, String> get homeBlocks => {
-  'continue': tr('Недосмотренное'),
+  'continue': tr('Продолжить смотреть'),
   'reading': tr('Мои книги и файлы'),
-  'chapters': tr('Недочитанное'),
-  'followed': tr('Новые главы отслеживаемых'),
+  'chapters': tr('Продолжить читать'),
+  'followed': tr('Новые озвучки с моей полки'),
   'new': tr('Новые озвучки'),
   'popular': tr('Популярные озвучки недели'),
   'recommended': tr('Рекомендации'),

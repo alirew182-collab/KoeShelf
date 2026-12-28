@@ -66,6 +66,28 @@ void main() {
     expect(d.seasons.map((s) => s.id), ['2', '3']);
   });
 
+  test('возраст: берётся только из каталога, фильтр уходит в запрос', () async {
+    int? age(String? r) => ShikimoriApi.parseAnime({...anime('1'), 'rating': r})?.age;
+    expect([age('g'), age('pg_13'), age('r'), age('rx')], [0, 13, 17, 18]);
+    // Каталог не знает — и мы не придумываем.
+    expect([age('none'), age(null)], [null, null]);
+    final asked = <String>[];
+    final api = ShikimoriApi(
+      fakeDio(
+        FakeAdapter((_, body) {
+          asked.add(body);
+          return jsonBody({
+            'data': {'animes': <Object>[]},
+          });
+        }),
+      ),
+    );
+    await api.animes();
+    await api.animes(mild: true);
+    expect(asked.first, isNot(contains('!r_plus')));
+    expect(asked.last, contains('!r,!r_plus,!rx'));
+  });
+
   test('статус серий', () {
     expect(animeProgress(status: 'ongoing', episodes: 12, aired: 5), 'Выходит · вышло 5 из 12');
     expect(animeProgress(status: 'released', episodes: 12, aired: 12), 'Завершено · 12 серий');

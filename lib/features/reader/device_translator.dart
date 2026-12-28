@@ -148,7 +148,9 @@ class DeviceTranslator extends ChangeNotifier {
   /// Переводит строки по одной: порядок и число строк не меняются, чужая реплика попасть не может.
   Future<Map<int, String>> translate(Map<int, String> lines, String pair) async {
     if (!await installed(pair)) {
-      throw AppError(tr('Файлы переводчика пропали. Скачайте его снова: «Настройки» → «Перевод».'));
+      throw AppError(
+        tr('Файлы переводчика пропали. Скачайте его снова: «Настройки» → «Для опытных» → «Перевод».'),
+      );
     }
     final keys = lines.keys.toList();
     final out = await _engine.run(pair, [for (final k in keys) lines[k]!]);

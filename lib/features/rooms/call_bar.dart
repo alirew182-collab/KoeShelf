@@ -22,7 +22,7 @@ class CallBar extends ConsumerWidget {
         context,
         tr('Поговорить голосом?'),
         tr(
-          'Звук идёт напрямую между устройствами и нигде не записывается. Поэтому участники разговора могут узнать ваш сетевой адрес (IP). Говорите с теми, кого знаете.',
+          'Звук идёт между устройствами и нигде не записывается. Поэтому участники разговора могут узнать ваш сетевой адрес (IP). Говорите с теми, кого знаете.',
         ),
         action: tr('Понятно, войти'),
       );
@@ -73,11 +73,7 @@ class CallBar extends ConsumerWidget {
             FilledButton.icon(
               onPressed: () => guard(context, () => c.speak(!c.talking)),
               icon: Icon(c.talking ? Icons.mic_rounded : Icons.mic_off_rounded),
-              label: Text(
-                c.talking
-                    ? (c.speaking ? tr('Вас слышно') : tr('Микрофон включён'))
-                    : tr('Микрофон выключен'),
-              ),
+              label: Text(c.talking ? tr('Выключить микрофон') : tr('Включить микрофон')),
             ),
             IconButton(
               tooltip: tr('Звук и микрофон'),
@@ -104,7 +100,13 @@ class CallBar extends ConsumerWidget {
               ? tr(
                   'С кем-то не получается соединиться напрямую: так бывает в мобильных и рабочих сетях. Попробуйте оба перейти на Wi-Fi.',
                 )
-              : tr('В разговоре: {0}', [n]),
+              : [
+                  tr('В разговоре: {0}', [n]),
+                  if (!c.talking)
+                    tr('вас не слышно: микрофон выключен')
+                  else if (c.speaking)
+                    tr('микрофон ловит ваш голос'),
+                ].join(' · '),
           style: t.textTheme.bodySmall,
         ),
       ],
@@ -179,7 +181,6 @@ class _Devices extends ConsumerStatefulWidget {
 
 class _DevicesState extends ConsumerState<_Devices> {
   var ins = <(String, String)>[], outs = <(String, String)>[];
-  bool speaker = true;
 
   @override
   void initState() {
@@ -233,9 +234,9 @@ class _DevicesState extends ConsumerState<_Devices> {
             if (Platform.isAndroid)
               SwitchListTile(
                 title: Text(tr('Громкая связь')),
-                value: speaker,
+                value: c.loud,
                 onChanged: (v) {
-                  setState(() => speaker = v);
+                  setState(() => c.loud = v);
                   unawaited(Helper.setSpeakerphoneOn(v));
                 },
               ),

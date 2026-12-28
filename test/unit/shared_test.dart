@@ -105,6 +105,24 @@ void main() {
     expect(e.asked, isEmpty);
   });
 
+  test('седьмой в разговоре: комната отказала, и приложение не делает вид, что он говорит', () async {
+    final h = _device(FakeEngine(), 'Тест 0').read(roomProvider);
+    await h.create(title: 'Тест', kind: 'talk', limit: 10);
+    final six = [h, for (var i = 1; i < 6; i++) _device(FakeEngine(), 'Тест $i').read(roomProvider)];
+    for (final r in six) {
+      if (r != h) await r.join(h.invite);
+      r.send({'t': 'mic', 'v': false});
+    }
+    final c = _device(FakeEngine(), 'Тест 7'), r = c.read(roomProvider), call = c.read(callProvider);
+    await r.join(h.invite);
+    await _until(() => r.members.where((m) => m.mic != null).length == 6);
+    final told = <String>[];
+    r.notes.stream.listen(told.add);
+    await call.join(speak: false);
+    await _until(() => told.isNotEmpty && !call.inside);
+    expect(call.talking, isFalse);
+  });
+
   test('создатель передал ведение и вернул себе; наблюдатель слышит объяснение', () async {
     final h = _device(FakeEngine(), 'Тест создатель').read(roomProvider);
     final g = _device(FakeEngine(), 'Тест друг').read(roomProvider);

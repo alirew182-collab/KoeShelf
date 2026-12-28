@@ -21,6 +21,7 @@ import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../core/network/safe_image.dart';
+import '../../shared/metered.dart';
 import '../../shared/widgets.dart';
 import '../../shared/format.dart';
 import '../speech/speech.dart';
@@ -102,6 +103,7 @@ Future<bool> askTranslate(BuildContext context, WidgetRef ref, {String? to}) asy
 /// Скачивает переводчик и показывает, сколько осталось.
 Future<bool> installTranslator(BuildContext context, WidgetRef ref, String pair) async {
   final d = ref.read(deviceTranslatorProvider), n = ref.read(settingsProvider.notifier);
+  if (!await mayDownload(context, d.size(pair)) || !context.mounted) return false;
   var open = true;
   final nav = Navigator.of(context, rootNavigator: true);
   unawaited(

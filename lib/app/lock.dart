@@ -83,6 +83,17 @@ class AppLock extends Notifier<bool> {
   }
 }
 
+/// Пока вход закрыт, «Назад» закрывает вопрос на самом замке, а не экран за ним.
+class LockBack extends RootBackButtonDispatcher {
+  LockBack(this.shut);
+  final bool Function() shut;
+  @override
+  Future<bool> didPopRoute() async =>
+      shut() ? await lockNavigator.currentState?.maybePop() ?? false : await super.didPopRoute();
+}
+
+final lockNavigator = GlobalKey<NavigatorState>();
+final lockBackProvider = Provider((ref) => LockBack(() => ref.read(lockProvider)));
 final lockProvider = NotifierProvider<AppLock, bool>(AppLock.new);
 
 /// Пока вход закрыт, приложение остаётся на месте, но его не видно, не нажать и не прочитать диктором.
@@ -122,6 +133,7 @@ class _LockGateState extends ConsumerState<LockGate> {
         // Свой навигатор: вопрос о сбросе открывается поверх замка, а не под ним.
         if (shut)
           Navigator(
+            key: lockNavigator,
             onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => _LockScreen(wipe: widget.wipe)),
           ),
       ],
@@ -171,7 +183,8 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
   }
 
   Future<void> _open() async {
-    if (busy || code.text.length < 4 || ref.read(lockProvider.notifier).wait() > Duration.zero) return;
+    if (code.text.length < 4) return setState(() => problem = tr('В коде от 4 до 8 цифр.'));
+    if (busy || ref.read(lockProvider.notifier).wait() > Duration.zero) return;
     setState(() => busy = true);
     final ok = await ref.read(lockProvider.notifier).open(code.text);
     if (!mounted || ok) return;
@@ -194,12 +207,18 @@ class _LockScreenState extends ConsumerState<_LockScreen> {
         [word],
       ),
     );
-    if (got?.trim().toUpperCase() != word || !mounted) return;
+    if (got == null || !mounted) return;
+    if (got.trim().toUpperCase() != word) {
+      return setState(() => problem = tr('Слово не совпало, ничего не удалено.'));
+    }
     // Стирание убирает замок с экрана: после него к ref обращаться уже нельзя.
     final l = ref.read(lockProvider.notifier), wipe = widget.wipe!;
     await guard(context, () async {
-      await wipe();
-      await l.choose(null);
+      try {
+        await wipe();
+      } finally {
+        await l.choose(null);
+      }
     });
   }
 

@@ -59,6 +59,9 @@ class CallPeer {
 class RoomCall extends ChangeNotifier {
   RoomCall(this.room, {this.turn}) {
     room.addListener(_sync);
+    _refused = room.refused.stream.listen((_) {
+      if (inside && room.mine?.mic == null) unawaited(leave(tell: false));
+    });
     _signals = room.signals.stream.listen((m) {
       if (_flood(m)) return;
       _queue(() => _signal(m));
@@ -67,13 +70,14 @@ class RoomCall extends ChangeNotifier {
   final RoomClient room;
   final Map<String, dynamic>? Function()? turn;
   late final StreamSubscription<Map<String, dynamic>> _signals;
+  late final StreamSubscription<String> _refused;
   final peers = <String, CallPeer>{};
 
   /// Громкость помним по участнику: после обрыва она та же.
   final _volumes = <String, double>{};
   MediaStream? _mic;
   Timer? _stats;
-  bool inside = false, speaking = false, joining = false;
+  bool inside = false, speaking = false, joining = false, loud = true;
   String? input, output;
 
   /// Свой экран, который сейчас виден комнате.
@@ -297,8 +301,13 @@ class RoomCall extends ChangeNotifier {
     input = id;
     if (_mic == null) return;
     await _close();
-    await _open(() => inside);
-    notifyListeners();
+    try {
+      await _open(() => inside);
+    } finally {
+      // Новый микрофон не открылся: остальные не должны видеть его включённым.
+      if (inside) room.send({'t': 'mic', 'v': talking});
+      notifyListeners();
+    }
   }
 
   Future<void> useOutput(String id) async {
@@ -366,6 +375,8 @@ class RoomCall extends ChangeNotifier {
         case RTCPeerConnectionState.RTCPeerConnectionStateConnected:
           p.wait?.cancel();
           p.state = PeerState.live;
+          // Связь есть: следующий обрыв снова получает все попытки.
+          _tries.remove(id);
         case RTCPeerConnectionState.RTCPeerConnectionStateDisconnected:
           p.state = PeerState.connecting;
           _later(p, const Duration(seconds: 6));
@@ -572,6 +583,7 @@ class RoomCall extends ChangeNotifier {
   void dispose() {
     room.removeListener(_sync);
     unawaited(_signals.cancel());
+    unawaited(_refused.cancel());
     unawaited(leave());
     super.dispose();
   }

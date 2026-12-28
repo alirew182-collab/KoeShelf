@@ -187,7 +187,9 @@ class _ServicesScreenState extends ConsumerState<ServicesScreen> {
         padding: EdgeInsets.fromLTRB(pagePadding(context), 8, pagePadding(context), 32),
         children: [
           Text(
-            tr('Платных сервисов приложение не подключает. «Проверить» отправляет один настоящий запрос.'),
+            tr(
+              'Само приложение ничего платного не подключает. «Проверить» отправляет один настоящий запрос.',
+            ),
           ),
           const SizedBox(height: 12),
           for (final x in list)

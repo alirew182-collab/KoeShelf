@@ -142,7 +142,7 @@ void main() {
     // Перезапуск: всё на месте.
     c = await launch();
     db = c.read(dbProvider);
-    expect(find.text('Недосмотренное'), findsOneWidget);
+    expect(find.text('Продолжить смотреть'), findsOneWidget);
     await live(t, () async {
       expectSync((await db.select(db.libraryEntries).get()).single.status, 'reading');
       expectSync((await c.read(libraryProvider).progress('yt:testfeed001'))!.positionSec, 321);
@@ -185,7 +185,7 @@ void main() {
 
     // Файл читается без интернета, место сохраняется.
     final media = await live(t, () => db.select(db.localMedia).getSingle());
-    t.element(find.text('Недосмотренное')).go('/read/${media.id}');
+    t.element(find.text('Продолжить смотреть')).go('/read/${media.id}');
     for (var i = 0; i < 100 && find.text('Глава 1').evaluate().isEmpty; i++) {
       await settle(t, 1);
     }

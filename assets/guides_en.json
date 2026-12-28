@@ -53,11 +53,12 @@
   "title": "How to read when there are no English chapters",
   "intro": "The app translates a Russian chapter right on the pages.",
   "steps": [
-   "Open a story and tap “Read” or “Read with translation”.",
-   "The first time, agree to the translation: the text of the pages is sent to an AI service.",
+   "Open a story and tap “Read with translation”.",
+   "The first time, choose how: “On this device” downloads a translator once and then works offline, the text goes nowhere. “AI” is more accurate but receives the page text and needs the internet.",
    "Tap a line to see it large and in the original. If you turn pages, press and hold it.",
-   "The “Original” button at the top turns translation off, “Translate” turns it on.",
-   "A computer translates, so mistakes happen. You need the internet."
+   "“Original” at the top turns translation off, “Translate” turns it on.",
+   "Names come out differently? Add them in Settings → Advanced → Name dictionary.",
+   "A computer translates, so mistakes happen."
   ],
   "tools": "",
   "example": "",
@@ -89,9 +90,43 @@
   "steps": [
    "Open the server and enter a room.",
    "Open a book, chapter or video: the same opens for the others.",
+   "Friends see a website only after you tap “Show to the room” on it. You can stop at any time.",
    "Ahead or behind? Tap “Catch up”.",
    "Want to read separately? Choose “On my own”.",
    "Without internet, on the same Wi-Fi: “Together” → “Room without internet”."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "talk",
+  "title": "How to talk and share your screen",
+  "intro": "Talk right in the room, up to six people at once.",
+  "steps": [
+   "Enter a room and tap “Talk by voice”.",
+   "Allow the microphone: the app asks for it only now.",
+   "“Turn microphone off” stops recording at once, and you can keep listening.",
+   "The host can share a screen from a computer: “Show screen”, then pick a window.",
+   "Cannot hear someone? Both try another Wi-Fi network: some mobile and work networks block such calls."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
+  "id": "sources",
+  "title": "If the manga you want is missing",
+  "intro": "The MangaDex catalog is built in. You add other sites yourself.",
+  "steps": [
+   "On the title card, look at the section with sites that carry the story.",
+   "Want your own site? Open Read → Sites and add its address.",
+   "Advanced: Read → Sources → Add by link. A link to a source collection for Mihon works.",
+   "Other people make these collections. Add only the ones you trust."
   ],
   "tools": "",
   "example": "",

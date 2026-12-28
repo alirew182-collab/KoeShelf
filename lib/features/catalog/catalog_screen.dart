@@ -209,11 +209,6 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                         runSpacing: 8,
                         children: [
                           OutlinedButton.icon(
-                            onPressed: () => context.go('/sites'),
-                            icon: const Icon(Icons.public_rounded),
-                            label: Text(tr('Открыть сайт')),
-                          ),
-                          OutlinedButton.icon(
                             onPressed: () => context.push('/advise'),
                             icon: const Icon(Icons.auto_awesome_rounded),
                             label: Text(tr('Подобрать для меня')),

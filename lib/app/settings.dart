@@ -97,6 +97,9 @@ class AppSettings {
   int get cacheMb => _i('cache_mb', 300);
   bool get saveHistory => _b('save_history', true);
 
+  /// Не показывать в каталоге аниме с отметкой 17+ и 18+.
+  bool get animeMild => _b('anime_mild', false);
+
   /// Поисковики прячут взрослые страницы. Приложением пользуются и дети.
   bool get safeSearch => _b('safe_search', true);
   bool get hideSpoilers => _b('hide_spoilers', true);
@@ -203,6 +206,7 @@ class SettingsNotifier extends Notifier<AppSettings> {
       'onboarded',
       'custom_sources',
       'pin',
+      'terms',
     };
     bool kept(String k) => keep.contains(k) || k.startsWith('ep_') || k.startsWith('device_');
     final db = ref.read(dbProvider);

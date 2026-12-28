@@ -1,6 +1,7 @@
 // 1.1.5: поиск главы, очередь глав после перезапуска. Данные: Тест.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show IsolateNameServer;
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -60,8 +61,10 @@ void main() {
     final root = Directory.systemTemp.createTempSync('qa115');
     customDataDir = root.path;
     final db = memoryDb();
+    var busy = false;
     final dio = fakeDio(
       FakeAdapter((o, _) {
+        if (busy) return ResponseBody.fromString('{}', 503);
         if (o.uri.path.contains('at-home')) {
           return ResponseBody.fromString(
             jsonEncode({
@@ -141,6 +144,18 @@ void main() {
       isFalse,
     );
     d.dispose();
+
+    // Сервер занят, а объяснить некому: глава остаётся в очереди.
+    busy = true;
+    final later = repo(true);
+    IsolateNameServer.removePortNameMapping('koeshelf-chapters');
+    final f = ProviderContainer(
+      overrides: [dbProvider.overrideWithValue(db), chaptersProvider.overrideWith((_) => later)],
+    );
+    expect(await finishChapters(f, step: const Duration(milliseconds: 20)), isFalse);
+    expect(await db.syncValue('chapter_queue'), 'mdx:2');
+    f.dispose();
+    busy = false;
 
     final second = repo(true);
     await second.restore();

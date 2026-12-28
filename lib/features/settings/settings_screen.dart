@@ -203,6 +203,12 @@ class SettingsScreen extends ConsumerWidget {
                         ]),
                 ),
               ),
+              action(
+                tr('Код на вход'),
+                Icons.lock_outline_rounded,
+                () => showDialog<void>(context: context, builder: (_) => const PinDialog()),
+                sub: s.raw['pin'] == null ? tr('Не задан') : tr('Включён'),
+              ),
               action(tr('Сохранить мои данные'), Icons.save_alt_rounded, () async {
                 final text = await guard(context, ref.read(backupProvider).export);
                 if (text != null && context.mounted) {
@@ -444,6 +450,12 @@ class SettingsScreen extends ConsumerWidget {
                       child: Text(s.ownAiKey.isEmpty && s.ownAiUrl.isEmpty ? tr('Добавить') : tr('Изменить')),
                     ),
                   ),
+                  if (s.aiPossible) ...[
+                    toggle(tr('Советы и узнавание названий'), 'ai_on', s.aiOn),
+                    toggle(tr('Перевод страниц через интернет'), 'ai_text_ok', s.textAllowed),
+                  ],
+
+                  head(tr('Разговоры')),
                   ListTile(
                     leading: const Icon(Icons.call_outlined),
                     title: Text(tr('Помощь со связью в разговорах')),
@@ -456,10 +468,6 @@ class SettingsScreen extends ConsumerWidget {
                     ),
                     onTap: () => showDialog<void>(context: context, builder: (_) => const TurnDialog()),
                   ),
-                  if (s.aiPossible) ...[
-                    toggle(tr('Советы и узнавание названий'), 'ai_on', s.aiOn),
-                    toggle(tr('Перевод страниц через интернет'), 'ai_text_ok', s.textAllowed),
-                  ],
 
                   head(tr('Перевод')),
                   for (final (pair, name) in [
@@ -588,11 +596,13 @@ class SettingsScreen extends ConsumerWidget {
                   }),
 
                   head(tr('Приватность')),
-                  action(
-                    tr('Код на вход'),
-                    Icons.lock_outline_rounded,
-                    () => showDialog<void>(context: context, builder: (_) => const PinDialog()),
-                    sub: s.raw['pin'] == null ? tr('Не задан') : tr('Включён'),
+                  toggle(
+                    tr('Скрывать аниме 17+'),
+                    'anime_mild',
+                    s.animeMild,
+                    sub: tr(
+                      'По данным Shikimori. Аниме без отметки о возрасте остаются. На сайты в браузере это не действует.',
+                    ),
                   ),
                   toggle(
                     tr('Вести историю'),
@@ -856,10 +866,17 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
 
 /// Только папки, которые создаёт и наполняет само приложение.
 Future<void> wipeFolders(Directory root, {bool copies = false}) async {
+  FileSystemException? stuck;
   for (final x in ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions', if (copies) 'backups']) {
     final d = Directory(p.join(root.path, x));
-    if (d.existsSync()) await d.delete(recursive: true);
+    try {
+      if (d.existsSync()) await d.delete(recursive: true);
+    } on FileSystemException catch (e) {
+      // Один занятый файл не спасает остальное.
+      stuck = e;
+    }
   }
+  if (stuck != null) throw stuck;
 }
 
 /// Стирает всё, что приложение накопило на устройстве. Файлы человека на диске не трогает.
@@ -870,7 +887,11 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   final voices = ref.read(voicePackProvider);
   final room = ref.read(roomProvider), hub = ref.read(spacesProvider), speech = ref.read(speechProvider);
   final db = ref.read(dbProvider);
+  final chapters = ref.read(chaptersProvider);
   await ref.read(callProvider).leave();
+  // Иначе загрузка создала бы стёртые папки заново.
+  device.cancel();
+  await chapters.stopAll();
   if (room.inside) await room.leave();
   await hub.wipe();
   await speech.pause();
@@ -887,14 +908,24 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   await device.close();
   await db.wipe();
   await voices.remove();
-  await wipeFolders(await appDataDir(), copies: copies);
+  Object? stuck;
+  await wipeFolders(await appDataDir(), copies: copies).catchError((Object e) => stuck = e);
   await wipeTraces();
   if (Platform.isWindows) {
     await Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']);
   }
   await coverCache.emptyCache();
   await n.reload();
+  // Прежние источники помнили стёртое, а их движок уже закрыт.
+  ref
+    ..invalidate(extensionsProvider)
+    ..invalidate(extensionEngineProvider);
   await channels.seedSuggestions();
+  if (stuck != null) {
+    throw AppError(
+      tr('Часть скачанных файлов занята. Закройте KoeShelf, откройте снова и повторите удаление.'),
+    );
+  }
 }
 
 /// Свой посредник для звука. Приложение его не предлагает и не оплачивает: адрес есть только у того, кто сам его завёл.

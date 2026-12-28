@@ -303,6 +303,15 @@ class ExtensionsRepository extends ChangeNotifier {
     for (final e in externalIds.entries.where((e) => e.key.startsWith('ext:'))) {
       final s = source(e.key.substring(4));
       if (s == null || !speaks(s, language)) continue;
+      if (s.lang == 'all') {
+        // Язык таких глав неизвестен: он тот, на котором их запросили впервые, и второй запрос его не меняет.
+        final had =
+            await (db.select(db.chapters)
+                  ..where((t) => t.workId.equals(w.id) & t.source.equals(e.key))
+                  ..limit(1))
+                .getSingleOrNull();
+        if (had != null && had.language != language) continue;
+      }
       try {
         final l = await _watch(s.id, () => engine.chapters(s.id, e.value, w.title));
         final seen = <String>{};

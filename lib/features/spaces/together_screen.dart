@@ -182,7 +182,8 @@ Future<String?> askMyName(BuildContext context, WidgetRef ref) async {
 }
 
 /// Создать сервер и сразу позвать друга: три нажатия от главного экрана.
-Future<void> createSpace(BuildContext context, WidgetRef ref) async {
+/// [open] — показать сервер после создания. Возвращает его, если человек не передумал.
+Future<Space?> createSpace(BuildContext context, WidgetRef ref, {bool open = true}) async {
   final me = TextEditingController(text: ref.read(settingsProvider).raw['room_name']);
   final name = TextEditingController(text: tr('Наш сервер'));
   final share = await showDialog<bool>(
@@ -232,8 +233,8 @@ Future<void> createSpace(BuildContext context, WidgetRef ref) async {
     name.dispose();
     me.dispose();
   });
-  if (share == null || !context.mounted) return;
-  await guard(context, () async {
+  if (share == null || !context.mounted) return null;
+  return guard(context, () async {
     await ref.read(settingsProvider.notifier).set('room_name', my);
     final hub = ref.read(spacesProvider);
     final s = await hub.create(name: title, myName: my, lang: lang);
@@ -244,8 +245,49 @@ Future<void> createSpace(BuildContext context, WidgetRef ref) async {
         toast(context, tr('Приглашение скопировано. Вставьте его в чат другу.'));
       }
     }
-    if (context.mounted) unawaited(context.push('/space/${s.id}'));
+    if (open && context.mounted) unawaited(context.push('/space/${s.id}'));
+    return s;
   });
+}
+
+/// «Читать вместе» с карточки: комната открывается в своём сервере, а если его ещё нет — сначала он.
+Future<void> readTogether(BuildContext context, WidgetRef ref) async {
+  final room = ref.read(roomProvider), hub = ref.read(spacesProvider);
+  if (room.inside) {
+    return toast(
+      context,
+      room.isHost
+          ? tr('Вы уже в комнате. Откройте главу — друзья увидят её.')
+          : tr('Вы уже в комнате, её ведёт другой участник.'),
+    );
+  }
+  await hub.load();
+  if (!context.mounted) return;
+  final mine = [
+    for (final s in hub.spaces)
+      if (s.active && s.doc != null && s.doc!.rooms.isNotEmpty && canStart(s.role, s.doc!)) s,
+  ];
+  final s = mine.length > 1
+      ? await showDialog<Space>(
+          context: context,
+          builder: (c) => SimpleDialog(
+            title: Text(tr('С кем читаем?')),
+            children: [
+              for (final x in mine)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.pop(c, x),
+                  child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(x.name)),
+                ),
+            ],
+          ),
+        )
+      : mine.firstOrNull ?? await createSpace(context, ref, open: false);
+  if (s == null || !context.mounted) return;
+  await guard(
+    context,
+    () => room.enter(s, s.doc!.rooms.first),
+    done: tr('Комната открыта. Откройте главу — друзья увидят её.'),
+  );
 }
 
 bool _isInvite(String s) => SpaceLink.parse(s) != null || parseInvite(s)?.server != null;

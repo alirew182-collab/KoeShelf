@@ -35,6 +35,10 @@ void main() {
     'listen': '/listen',
     'bookmarks': '/bookmarks',
     'sites': '/sites',
+    'services': '/services',
+    'together': '/rooms/local',
+    'voices': '/voices',
+    'sources': '/sources',
   };
   const sizes = {'phone': phone, 'landscape': landscape, 'tablet': tablet, 'desktop': desktop};
   for (final r in routes.entries) {

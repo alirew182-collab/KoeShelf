@@ -15,6 +15,7 @@ import '../sources/sources.dart';
 import '../sources/web_reads.dart';
 import '../youtube/video_tile.dart';
 import '../../core/i18n.dart';
+import '../chapters/chapters_repository.dart';
 
 typedef HistoryRow = ({
   WatchHistoryData h,
@@ -125,10 +126,9 @@ final statsProvider = FutureProvider.autoDispose<Stats>((ref) async {
       .get();
   final done = await (db.select(db.chapterProgress)..where((x) => x.finished.equals(true))).get();
   final readWeek = List.filled(7, 0);
-  for (final r in done) {
-    final d = DateTime(r.updatedAt.year, r.updatedAt.month, r.updatedAt.day);
-    final ago = today.difference(d).inHours ~/ 23;
-    if (ago >= 0 && ago < 7) readWeek[6 - ago]++;
+  for (var ago = 0; ago < 7; ago++) {
+    final key = ChaptersRepository.readDay(DateTime(now.year, now.month, now.day - ago));
+    readWeek[6 - ago] = int.tryParse(await db.syncValue(key) ?? '') ?? 0;
   }
   return Stats(
     rows.fold(0, (a, b) => a + b.seconds),
@@ -186,6 +186,8 @@ class HistoryScreen extends ConsumerWidget {
           const SizedBox(width: 8),
         ],
         bottom: TabBar(
+          // Крупным буквам тесно в трети экрана: вкладки прокручиваются, а не обрезаются.
+          isScrollable: MediaQuery.textScalerOf(context).scale(10) > 13,
           tabs: [
             Tab(text: tr('Продолжить')),
             Tab(text: tr('Просмотры')),

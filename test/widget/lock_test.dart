@@ -2,7 +2,6 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:drift/drift.dart' show Value;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -10,6 +9,7 @@ import 'package:koeshelf/app/lock.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/database/database.dart';
+import 'package:koeshelf/features/chapters/chapters_repository.dart';
 import 'package:koeshelf/features/settings/settings_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -150,23 +150,22 @@ void main() {
     final a = await pumpApp(t, route: '/history', size: const Size(360, 740));
     final db = a.container.read(dbProvider);
     await live(t, () async {
-      for (final (i, done) in [(1, true), (2, true), (3, false)]) {
-        await db
-            .into(db.chapterProgress)
-            .insertOnConflictUpdate(
-              ChapterProgressCompanion.insert(
-                chapterId: 'Тест-$i',
-                workId: 1,
-                page: 1,
-                pageCount: 5,
-              ).copyWith(finished: Value(done)),
-            );
-      }
+      final repo = a.container.read(chaptersProvider);
+      Chapter c(int i) =>
+          Chapter(id: 'Тест-$i', workId: 1, source: 'mdx', language: 'ru', sort: i * 1.0, pages: 5);
+      await repo.saveProgress(c(1), 4, 0, 5);
+      await repo.saveProgress(c(2), 4, 0, 5);
+      await repo.saveProgress(c(3), 1, 0, 5);
+      // Перечитал ту же главу и отметил старую: в сегодняшний день они не попадают.
+      await repo.saveProgress(c(1), 2, 0, 5);
+      await repo.mark(c(4), true);
+      expect(await db.syncValue(ChaptersRepository.readDay(DateTime.now())), '2');
     });
     await settle(t);
     await t.tap(find.text('Статистика'));
     await settle(t, 10);
     expect(find.text('глав прочитано здесь'), findsOneWidget);
+    expect(find.text('3'), findsWidgets);
     expect(find.text('2'), findsWidgets);
     expect(find.text('За неделю вы не дочитали ни одной главы.'), findsNothing);
     await shot(t, a, 'stats');

@@ -127,6 +127,9 @@ class RoomClient extends ChangeNotifier {
   /// Коротко показать на экране: реакция, вход, ошибка.
   final notes = StreamController<String>.broadcast();
 
+  /// Комната не пустила в разговор: микрофон не должен оставаться включённым.
+  final refused = StreamController<String>.broadcast();
+
   /// Ведущий открыл другой материал — оболочка приложения переходит к нему.
   final opened = StreamController<Map<String, dynamic>>.broadcast();
 
@@ -255,6 +258,10 @@ class RoomClient extends ChangeNotifier {
   /// Войти в комнату сервера. Если она ни у кого не открыта — открыть её на этом устройстве.
   Future<void> enter(Space s, SpaceRoom room) async {
     await leave();
+    // Только что приняли: новый список участников приходит на миг позже разрешения.
+    for (var i = 0; i < 50 && s.active && s.doc!.member(s.me) == null; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
     final hub = _ref.read(spacesProvider), live = s.liveIn(room.id);
     space = s;
     spaceRoom = room;
@@ -426,6 +433,7 @@ class RoomClient extends ChangeNotifier {
           _first!.completeError(AppError(_why(e)));
         } else {
           if (e != 'rate') notes.add(_why(e));
+          if ({'call-full', 'watch-only'}.contains(e)) refused.add(e);
           if (me != null && _tries > 0 && {'no-room', 'kicked', 'full', 'locked'}.contains(e)) {
             unawaited(leave());
           }

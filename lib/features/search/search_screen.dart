@@ -222,7 +222,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           SliverToBoxAdapter(
             child: online ? const LinearProgressIndicator(minHeight: 2) : const SizedBox(height: 2),
           ),
-          if (error != null)
+          if (error != null && !empty)
             SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.fromLTRB(p, 10, p, 0),
@@ -272,6 +272,17 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                       ),
                     ),
                 ],
+              ),
+            )
+          else if (empty && !online && error != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: EmptyState(
+                icon: Icons.cloud_off_rounded,
+                title: tr('Поиск в интернете не удался'),
+                text: tr('{0} На устройстве такого названия тоже нет.', [error]),
+                action: tr('Повторить'),
+                onAction: _search,
               ),
             )
           else if (empty && !online)

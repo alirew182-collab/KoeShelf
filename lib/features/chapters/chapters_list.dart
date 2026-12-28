@@ -457,7 +457,9 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
       Text(text),
-      if (extensionsPossible) OutlinedButton(onPressed: _source, child: Text(tr('Найти в источниках'))),
+      // Без подключённых источников искать негде: кнопка увела бы с карточки в никуда.
+      if (extensionsPossible && ref.read(extensionsProvider).sources.isNotEmpty)
+        OutlinedButton(onPressed: _source, child: Text(tr('Найти в источниках'))),
     ],
   );
 

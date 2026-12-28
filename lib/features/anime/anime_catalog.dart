@@ -27,8 +27,11 @@ final animeRowProvider = FutureProvider.autoDispose.family<List<RemoteAnime>, An
   final link = ref.keepAlive();
   final timer = Timer(const Duration(minutes: 30), link.close);
   ref.onDispose(timer.cancel);
+  final mild = ref.watch(settingsProvider.select((s) => s.animeMild));
   try {
-    return await ref.watch(shikimoriProvider).animes(order: q.order, kind: q.kind, status: q.status);
+    return await ref
+        .watch(shikimoriProvider)
+        .animes(order: q.order, kind: q.kind, status: q.status, mild: mild);
   } catch (_) {
     link.close();
     timer.cancel();
@@ -151,6 +154,7 @@ class _AnimeCatalogScreenState extends ConsumerState<AnimeCatalogScreen> {
             kind: q?.kind,
             status: q?.status,
             search: search.isEmpty ? null : search,
+            mild: ref.read(settingsProvider).animeMild,
           );
       if (!mounted || mine != run) return;
       page++;
