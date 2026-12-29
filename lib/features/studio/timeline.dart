@@ -223,7 +223,7 @@ class Waveform extends StatelessWidget {
 
   static Future<List<double>> of(String path) {
     if (_cache.length > 400) _cache.clear();
-    return _cache[path] ??= Isolate.run(() => measureWav(path, bars: 400).wave)
+    return _cache[path] ??= Isolate.run(() => visibleWave(measureWav(path, bars: 400).wave))
         .catchError((_) => const <double>[]);
   }
 

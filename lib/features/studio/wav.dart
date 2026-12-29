@@ -147,6 +147,13 @@ int mixWav(List<MixClip> clips, String out, {double gain = 1}) {
 }
 
 /// Громкость куска: пик, средний уровень речи и форма волны из [bars] столбиков.
+/// Дорожка для рисования: высота считается от самого громкого места, иначе тихая запись выглядит пустой.
+/// Настоящая тишина остаётся ровной линией.
+List<double> visibleWave(List<double> wave) {
+  final top = wave.fold(0.0, max);
+  return top < 0.01 ? wave : [for (final v in wave) v / top];
+}
+
 ({double peak, double rms, List<double> wave}) measureWav(String path, {int bars = 160}) {
   final w = WavInfo.read(path), f = File(path).openSync();
   try {

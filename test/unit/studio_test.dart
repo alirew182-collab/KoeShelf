@@ -241,4 +241,10 @@ void main() {
       }
     }
   });
+
+  test('дорожка: тихая запись видна, тишина остаётся ровной', () {
+    expect(visibleWave([0.02, 0.08, 0.04]), [0.25, 1.0, 0.5]);
+    expect(visibleWave([0, 0.001, 0]), [0, 0.001, 0]);
+    expect(visibleWave([]), isEmpty);
+  });
 }
