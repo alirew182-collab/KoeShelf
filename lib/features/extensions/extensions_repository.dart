@@ -323,7 +323,7 @@ class ExtensionsRepository extends ChangeNotifier {
     } catch (e) {
       final text = errorText(e);
       // Закрытая или пустая манга — ещё не беда всего сайта.
-      const single = {'login', 'licensed', 'empty', 'http404', 'source'};
+      const single = {'login', 'paid', 'licensed', 'empty', 'http404', 'source'};
       if (!whole && e is AppError && single.contains(e.code)) rethrow;
       working.remove(source);
       if (problems[source] != text) {
@@ -647,15 +647,16 @@ class ExtensionsRepository extends ChangeNotifier {
     final e = await (db.select(
       db.workExternalIds,
     )..where((t) => t.workId.equals(w.id) & t.source.equals('ext:${c.source}'))).getSingleOrNull();
-    return _watch(
-      c.source,
-      () => engine.pages(c.source, (
+    return _watch(c.source, () async {
+      final l = await engine.pages(c.source, (
         url: c.url,
         name: row.title ?? row.number ?? '',
         work: e?.externalId ?? '',
         title: w.title,
-      )),
-    );
+      ));
+      // Платную главу сайты отдают без единой страницы: пустая читалка ничего не объяснит.
+      return l.isEmpty ? throw extError('paid', '') : l;
+    });
   }
 
   /// Картинка источника: страница или обложка.

@@ -81,6 +81,7 @@ class SourceTrouble extends ConsumerWidget {
         () => _elsewhere(context),
       ),
       'licensed' => (tr('Здесь это не прочитать'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
+      'paid' => (tr('Глава закрыта на сайте'), Icons.lock_outline_rounded, tr('Повторить'), onRetry),
       'empty' => (tr('Глав пока нет'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
       'http404' ||
       'http429' ||
@@ -93,6 +94,8 @@ class SourceTrouble extends ConsumerWidget {
     };
     // Сеть пропала, а на устройстве есть скачанное: предлагаем его, а не браузер, который тоже не откроется.
     final local = code == 'net' && (ref.watch(savedMangaProvider).value ?? const []).isNotEmpty;
+    // Молчащий сайт чаще всего закрыт провайдером: «Доступ» это лечит.
+    final open = code == 'net' && !local && ref.watch(settingsProvider).raw['access_on'] != '1';
     // Входить ради одной манги хочет не каждый: её же ищем там, где вход не нужен.
     final free = code == 'login' && manga != null;
     final own = action == tr('Повторить'), away = code != 'login' && !own;
@@ -108,6 +111,8 @@ class SourceTrouble extends ConsumerWidget {
       onAction: run,
       second: local
           ? tr('Читать скачанное')
+          : open
+          ? tr('Включить «Доступ»')
           : own || away
           ? (web ? tr('Открыть этот сайт') : null)
           : free
@@ -115,6 +120,8 @@ class SourceTrouble extends ConsumerWidget {
           : tr('Повторить'),
       onSecond: local
           ? () => context.go('/downloads')
+          : open
+          ? () => context.go('/access')
           : away
           ? () => then(() => visitSite(context, source))
           : own

@@ -70,6 +70,8 @@ void main() {
     await settle(t);
     expect(find.text('Сайт не ответил'), findsOneWidget);
     expect(find.textContaining('сейчас не отвечает'), findsOneWidget);
+    // Молчать сайт может из-за провайдера: дорога к «Доступу» под рукой.
+    expect(find.text('Включить «Доступ»'), findsOneWidget);
     e.down.clear();
     await t.tap(find.text('Повторить'));
     await settle(t);

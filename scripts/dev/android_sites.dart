@@ -8,6 +8,8 @@ import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
 import 'package:koeshelf/core/errors.dart';
+import 'package:koeshelf/core/links.dart';
+import 'package:koeshelf/core/network/gate.dart';
 import 'package:koeshelf/features/extensions/android_engine.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
@@ -33,6 +35,14 @@ Future<void> main() async {
   // ignore: avoid_print
   void say(Object o) => print('SITE ${jsonEncode(o)}');
   try {
+    // Как через «Доступ»: порт SOCKS5 в /data/local/tmp/socks.txt, на компьютере — `adb reverse tcp:порт tcp:порт`.
+    final socks = File('/data/local/tmp/socks.txt');
+    if (socks.existsSync()) {
+      final gate = await Gate.open(
+        Hop(Way.socks, host: '127.0.0.1', port: int.parse(socks.readAsStringSync().trim())),
+      );
+      await appChannel.invokeMethod<bool>('route', gate.port);
+    }
     final engine = AndroidEngine();
     await engine.addRepo(defaultRepo);
     final bytes = await Dio().get<List<int>>(defaultRepo, options: Options(responseType: ResponseType.bytes));
@@ -95,12 +105,8 @@ Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) 
           r['chapters'] = c.length;
           if (c.isEmpty) throw 'нет глав';
           step = 'pages';
-          final p = await engine.pages(s.id, (
-            url: c.last.url,
-            name: c.last.name,
-            work: m.url,
-            title: m.title,
-          ));
+          final k = c.lastWhere((x) => !paidMark.hasMatch(x.name), orElse: () => c.last);
+          final p = await engine.pages(s.id, (url: k.url, name: k.name, work: m.url, title: m.title));
           r['pages'] = p.length;
           step = 'image';
           final b = await engine.image(p.first);

@@ -208,9 +208,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       builder: (context, _) {
         final q = normalize(_find.text), want = ref.watch(settingsProvider).mangaLangs;
         bool mine(Ext x) => fitsLangs(r.langsOf(x), want);
+        // На виду только сайты, которые у нас открылись без входа. Остальные — под кнопкой или по названию.
+        bool shown(Ext x) => _tested(x) || !_main(x) || x.adult;
         final counts = <String, int>{};
         for (final x in exts) {
-          if (!adult && x.adult) continue;
+          if (!adult && x.adult || !more && !shown(x)) continue;
           for (final l in r.langsOf(x)) {
             counts[l] = (counts[l] ?? 0) + 1;
           }
@@ -220,8 +222,6 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             // Остальные отключаются в настройках самого сайта.
             if (x.installed && (x.update || x.error != null || !r.sources.any((s) => s.pkg == x.pkg))) x,
         ];
-        // На виду только сайты, которые у нас открылись без входа. Остальные — под кнопкой или по названию.
-        bool shown(Ext x) => _tested(x) || !_main(x) || x.adult;
         final offered = [
           for (final x in exts)
             if (!x.installed &&
@@ -496,6 +496,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
       if (_main(x) && !x.adult && !_tested(x)) tr('у нас не открылся'),
+      if (_main(x) && needsAccess(x.pkg) && ref.read(settingsProvider).raw['access_on'] != '1')
+        tr('откроется, если включить «Доступ»'),
       if (x.repo.isNotEmpty && !_main(x))
         tr('список: {0}', [repos.where((r) => r.url == x.repo).firstOrNull?.name ?? x.repo]),
       if (x.adult) '18+',

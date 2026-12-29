@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koeshelf/core/errors.dart';
+import 'package:koeshelf/core/network/gate.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
 import 'package:koeshelf/features/extensions/store_index.dart';
@@ -20,13 +21,22 @@ void main() {
     'обзор сайтов на одном языке',
     () async {
       final dir = await Directory.systemTemp.createTemp('koeshelf_ru_');
+      final gate = e['SOCKS'] == null
+          ? null
+          : await Gate.open(
+              Hop(Way.socks, host: '127.0.0.1', port: int.parse(e['SOCKS']!), resolve: e['RESOLVE'] == '1'),
+            );
       final engine = SuwayomiEngine(
         Dio(),
         root: () async => dir,
+        browser: e['BROWSER'] == '1',
         command: [
           e['JAVA_EXE']!,
           '-Xmx${e['HEAP'] ?? '512m'}',
           '-XX:+UseSerialGC',
+          // SOCKS=порт — как через «Доступ».
+          if (gate != null)
+            for (final k in ['http', 'https']) ...['-D$k.proxyHost=127.0.0.1', '-D$k.proxyPort=${gate.port}'],
           '-Dsuwayomi.tachidesk.config.server.rootDir={data}',
           '-jar',
           e['SUWA_JAR']!,
@@ -95,12 +105,9 @@ void main() {
                   r['chapters'] = c.length;
                   if (c.isEmpty) throw 'нет глав';
                   step = 'pages';
-                  final p = await engine.pages(s.id, (
-                    url: c.last.url,
-                    name: c.last.name,
-                    work: m.url,
-                    title: m.title,
-                  ));
+                  // Платные главы сайты помечают: смотрим ту, что открыта всем.
+                  final k = c.lastWhere((x) => !paidMark.hasMatch(x.name), orElse: () => c.last);
+                  final p = await engine.pages(s.id, (url: k.url, name: k.name, work: m.url, title: m.title));
                   r['pages'] = p.length;
                   step = 'image';
                   r['image'] = (await engine.image(p.first)).length;

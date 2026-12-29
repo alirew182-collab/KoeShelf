@@ -230,6 +230,9 @@ Future<List<ExtChapter>> noChapters(Future<List<ExtChapter>> Function() f) async
   }
 }
 
+/// Так расширения помечают главы, за которые на сайте платят.
+final paidMark = RegExp('🔒|🔐|💴|💰|💵|💲|🪙|💎', unicode: true);
+
 /// Первая строка настоящей причины: без служебных слов движка и следа вызовов.
 String extDetail(String message) => message
     .split(RegExp(r'[\r\n]'))
@@ -249,12 +252,13 @@ String extReason(String code, String message) {
   if (has('лицензир|правообладател|licensed|DMCA')) return 'licensed';
   // Расширение не нашло нужной детали в самом приложении: сайт тут ни при чём.
   if (has('present in default client') || message.contains('LinkageError')) return 'old';
+  if (has(r'\blocked\b|purchas|premium|kilitli|satın al|🔒|bloqueado|付费|購入')) return 'paid';
   if (has('CEF is disabled|waiting for WebView')) return 'webview';
   if (has(r'авториз|войдите|войти в|log ?in|sign ?in|not logged|unauthorized')) return 'login';
   if (has('webview|cloudflare|captcha|капч|проверку сайта|not a robot|ddos')) return 'check';
   if (has(
     'UnknownHost|Unable to resolve|SocketTimeout|ConnectException|SocketException|SSLHandshake|InterruptedIO|'
-    'timed? ?out|failed to connect|connection (reset|closed|refused)|unexpected end of stream|stream was reset|'
+    'timed? ?out|failed to connect|response code for CONNECT|connection (reset|closed|refused)|unexpected end of stream|stream was reset|'
     'No address associated|CertPath|network',
   )) {
     return 'net';
@@ -271,6 +275,9 @@ AppError extError(String code, String message) => AppError(
       'Сайт показывает это только тем, кто вошёл в свой аккаунт. Остальное на нём может читаться без входа.',
     ),
     'licensed' => tr('Главы убраны с этого сайта по требованию правообладателя. Поищите на другом сайте.'),
+    'paid' => tr(
+      'Эта глава на сайте платная или пока закрыта. Откройте другую: у закрытых в названии обычно есть замок или значок денег.',
+    ),
     'empty' => tr('На этом сайте глав пока нет.'),
     'webview' => tr(
       'Этот сайт не читается внутри приложения на компьютере. Откройте его в браузере приложения или подключите другой сайт.',
@@ -286,7 +293,7 @@ AppError extError(String code, String message) => AppError(
     'http429' => tr('Сайт просит подождать: слишком много запросов. Попробуйте через минуту.'),
     _ when code.startsWith('http') => tr('Сайт ответил ошибкой {0}. Попробуйте позже.', [code.substring(4)]),
     'net' => tr(
-      'Этот сайт сейчас не отвечает. Проверьте интернет. Если он есть, попробуйте другой сайт или зайдите позже.',
+      'Этот сайт сейчас не отвечает. Если интернет есть, сайт может закрывать ваш провайдер: включите «Доступ» или попробуйте другой сайт.',
     ),
     'signature' => tr(
       'Подпись расширения не совпала с ключом репозитория. Мы его не установили: файл могли подменить.',

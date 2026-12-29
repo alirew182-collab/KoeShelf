@@ -104,6 +104,8 @@ class FakeEngine implements ExtensionEngine {
 
   /// Настройки сайта и причина, с которой он отвечает: код расширения и текст.
   List<ExtPref> prefList = const [];
+  /// Главы платные: сайт отдаёт их без страниц.
+  bool paid = false;
   final trouble = <String, (String, String)>{};
 
   @override
@@ -167,6 +169,7 @@ class FakeEngine implements ExtensionEngine {
     ({String url, String name, String work, String title}) chapter,
   ) async {
     _check(source, 'pages');
+    if (paid) return const [];
     return ['ext://$source/page?i=0', 'ext://$source/page?i=1'];
   }
 

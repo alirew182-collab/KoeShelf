@@ -2505,5 +2505,10 @@
   "Бесплатно, не во всех странах": "Free, not in every country",
   "у нас не открылся": "did not open for us",
   "Показать сайты, которые у нас не открылись: {0}": "Show sites that did not open for us: {0}",
-  "Выберите, откуда читать, и нажмите «Подключить». Все сайты в списке мы открывали сами, без входа. Ведут их другие люди, за содержимое мы не отвечаем.": "Choose where to read from and press “Connect”. We opened every site in this list ourselves, without signing in. Other people run them, and we are not responsible for their content."
+  "Выберите, откуда читать, и нажмите «Подключить». Все сайты в списке мы открывали сами, без входа. Ведут их другие люди, за содержимое мы не отвечаем.": "Choose where to read from and press “Connect”. We opened every site in this list ourselves, without signing in. Other people run them, and we are not responsible for their content.",
+  "Эта глава на сайте платная или пока закрыта. Откройте другую: у закрытых в названии обычно есть замок или значок денег.": "This chapter is paid or still locked on the site. Open another one: locked chapters usually have a padlock or a money icon in their name.",
+  "Этот сайт сейчас не отвечает. Если интернет есть, сайт может закрывать ваш провайдер: включите «Доступ» или попробуйте другой сайт.": "This site isn't responding right now. If your internet works, your provider may be blocking the site: turn on Access or try another site.",
+  "Глава закрыта на сайте": "The chapter is locked on the site",
+  "Включить «Доступ»": "Turn on Access",
+  "откроется, если включить «Доступ»": "opens if you turn on Access"
 }

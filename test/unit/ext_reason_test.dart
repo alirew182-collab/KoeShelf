@@ -21,6 +21,13 @@ void main() {
       ('${suwa}Лицензировано - Главы удалены по требованию правообладателя.', 'licensed'),
       ('${suwa}Failed to connect to api.novelcool.com/88.99.252.86:443', 'net'),
       ('${suwa}HTTP error 522', 'http522'),
+      // Через шлюз приложения молчащий сайт выглядит так.
+      ('${suwa}Unexpected response code for CONNECT: 502', 'net'),
+      ('${suwa}Chapter locked', 'paid'),
+      ('${suwa}This chapter must be purchased on Kodansha to read', 'paid'),
+      ('${suwa}Log in via WebView and purchase this chapter to read.', 'paid'),
+      ('${suwa}Bu bölüm kilitli, açmak için sitede oturum açıp satın almanız gerekiyor', 'paid'),
+      ('${suwa}You are blocked', 'source'),
       ('${suwa}HTTP error 401', 'login'),
       ('${suwa}null\r\n\r\njava.lang.ExceptionInInitializerError\r\n\tat login.webview(X)', 'source'),
     ]) {
@@ -37,6 +44,11 @@ void main() {
   test('пустой список глав — не ошибка, остальное остаётся ошибкой', () async {
     expect(await noChapters(() => throw extError('empty', '')), isEmpty);
     await expectLater(noChapters(() => throw extError('login', '')), throwsA(isA<AppError>()));
+  });
+
+  test('закрытая глава узнаётся по значку', () {
+    expect(['🔒 Chapter 3860', '💴 第4話①'].every(paidMark.hasMatch), isTrue);
+    expect(['Chapter 1', '第1話', 'Глава 12 ⭐'].any(paidMark.hasMatch), isFalse);
   });
 
   test('пароль узнаётся по названию', () {

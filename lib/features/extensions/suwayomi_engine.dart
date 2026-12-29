@@ -42,6 +42,7 @@ class SuwayomiEngine implements ExtensionEngine {
     this._dio, {
     this.root,
     this.command,
+    this.browser,
     this.idle = const Duration(minutes: 10),
     this.java = javaFile,
     this.program = suwayomiFile,
@@ -54,6 +55,7 @@ class SuwayomiEngine implements ExtensionEngine {
   /// Подмена папки и запуска — для проверок.
   final Future<Directory> Function()? root;
   final List<String>? command;
+  final bool? browser;
   final Duration idle;
 
   Process? _process;
@@ -137,7 +139,7 @@ class SuwayomiEngine implements ExtensionEngine {
     await s.close();
     final rnd = Random.secure(),
         pass = [for (var i = 0; i < 32; i++) rnd.nextInt(16).toRadixString(16)].join();
-    await _configure(File(p.join(data.path, 'server.conf')), port, pass);
+    await _configure(File(p.join(data.path, 'server.conf')), port, pass, browser ?? false);
     final cmd =
         command ??
         [
@@ -194,7 +196,7 @@ class SuwayomiEngine implements ExtensionEngine {
   }
 
   /// Настройки, которые мы задаём; остальное Suwayomi хранит в том же файле сам.
-  static Future<void> _configure(File f, int port, String pass) async {
+  static Future<void> _configure(File f, int port, String pass, bool browser) async {
     final ours = {
       'ip': '"127.0.0.1"',
       'port': '$port',
@@ -204,8 +206,8 @@ class SuwayomiEngine implements ExtensionEngine {
       'webUIEnabled': 'false',
       'initialOpenInBrowserEnabled': 'false',
       'systemTrayEnabled': 'false',
-      // Встроенный браузер на 300 МБ и обход проверок сайтов не нужны.
-      'kcefEnabled': 'false',
+      // Браузер нужен сайтам вроде MangaLib. Обход проверок сайтов не включаем.
+      'kcefEnabled': '$browser',
       'flareSolverrEnabled': 'false',
       'syncYomiEnabled': 'false',
       'globalUpdateInterval': '0',
@@ -360,7 +362,7 @@ class SuwayomiEngine implements ExtensionEngine {
     final d = await _ask(
       '{sources{nodes{id name lang supportsLatest contentWarning homeUrl extension{pkgName}}}}',
     );
-    return [
+    final all = [
       for (final j in _maps((d['sources'] as Map)['nodes']))
         // Номер 0 — папка с файлами самого Suwayomi: свои файлы у нас открываются без неё.
         if (j['id'] != '0')
@@ -375,6 +377,10 @@ class SuwayomiEngine implements ExtensionEngine {
             pkg: '${(j['extension'] as Map?)?['pkgName'] ?? ''}',
           ),
     ];
+    for (final s in all) {
+      if (_askLogin.any(s.pkg.endsWith)) await (_guests[s.id] ??= _guest(s.id).catchError((_) {}));
+    }
+    return all;
   }
 
   static const _simple =
@@ -421,6 +427,15 @@ class SuwayomiEngine implements ExtensionEngine {
       '...on EditTextPreference{key title summary t:currentValue td:default} '
       '...on ListPreference{key title summary t:currentValue td:default entries entryValues} '
       '...on MultiSelectListPreference{key title summary m:currentValue md:default entries entryValues}';
+
+  /// MangaLib и его соседи открывают страницу браузера, только чтобы узнать, вошёл ли человек. В Suwayomi её нет,
+  /// и сайт не читался совсем. В настройке самого расширения отвечаем заранее: это гость. Свой токен не трогаем.
+  static const _askLogin = ['.ru.mangalib', '.ru.yaoilib', '.ru.hentailib'];
+  final _guests = <String, Future<void>>{};
+  Future<void> _guest(String source) async {
+    final all = await prefs(source), i = all.indexWhere((x) => x.key == 'bearer_token' && x.value == '');
+    if (i >= 0) await setPref(source, i, 'text', 'guest');
+  }
 
   @override
   Future<List<ExtPref>> prefs(String source) async {

@@ -133,6 +133,18 @@ void main() {
     expect(left.single.id, one.id);
   });
 
+  test('платная глава объясняется словами и не портит весь сайт', () async {
+    final r = repo();
+    await r.addRepo('https://a.test/index.min.json');
+    await r.install('test.11');
+    final id = await r.open((await r.list('11', ExtList.search, query: 'манга 2')).items.single);
+    await c.read(chaptersProvider).sync(id, 'ru');
+    final l = await c.read(chaptersProvider).watch(id, 'ru').first;
+    engine.paid = true;
+    await expectLater(r.pages(l.first.id), throwsA(isA<AppError>().having((x) => x.code, 'причина', 'paid')));
+    expect(r.problems, isEmpty);
+  });
+
   test('источник прислал не картинку: понятная ошибка, мусор не сохраняется', () async {
     final r = repo(), chapters = c.read(chaptersProvider);
     await r.addRepo('https://a.test/i.json');

@@ -12,11 +12,15 @@ final _open = (Platform.isAndroid ? androidOpen : windowsOpen).trim().split(' ')
 /// Сайты, которые просят войти или пройти проверку. Приложение за человека не отвечает.
 final _refuse = (Platform.isAndroid ? androidRefuse : windowsRefuse).trim().split(' ').toSet();
 
+/// Молчат напрямую, но открылись через «Доступ»: их закрывает провайдер.
+final _access = (Platform.isAndroid ? androidAccess : windowsAccess).trim().split(' ').toSet();
+
 String _short(String pkg) => pkg.replaceFirst('eu.kanade.tachiyomi.extension.', '');
 
 /// Тестовые сайты, которых в настоящем списке нет.
 @visibleForTesting
 bool Function(String pkg) provenInTest = (_) => false;
 
-bool proven(String pkg) => _open.contains(_short(pkg)) || provenInTest(pkg);
+bool proven(String pkg) => _open.contains(_short(pkg)) || needsAccess(pkg) || provenInTest(pkg);
+bool needsAccess(String pkg) => _access.contains(_short(pkg));
 bool asksCheck(String pkg) => _refuse.contains(_short(pkg));
