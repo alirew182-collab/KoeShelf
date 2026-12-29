@@ -5,6 +5,7 @@ import 'dart:isolate';
 import 'package:path/path.dart' as p;
 import 'package:drift/drift.dart';
 
+import '../extensions/extensions_repository.dart' show safeExtCover, safeExtUrl;
 import '../../core/network/safe_image.dart' show withoutSecrets;
 import '../../core/app_dir.dart';
 import '../../core/database/database.dart';
@@ -440,7 +441,7 @@ class BackupService {
                   year: Value(w['year'] as int?),
                   author: Value(w['author'] as String?),
                   artist: Value(w['artist'] as String?),
-                  coverUrl: Value(w['coverUrl'] as String?),
+                  coverUrl: Value(safeExtCover(w['coverUrl'] as String?)),
                   description: Value(w['description'] as String?),
                   descriptionEn: Value(w['descriptionEn'] as String?),
                   chapters: Value(w['chapters'] as int?),
@@ -463,6 +464,7 @@ class BackupService {
             );
       }
       for (final e in (w['ids'] as Map<String, dynamic>? ?? const {}).entries) {
+        if (e.key.startsWith('ext:') && !safeExtUrl('${e.value}')) continue;
         await _db
             .into(_db.workExternalIds)
             .insert(

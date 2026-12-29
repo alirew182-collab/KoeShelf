@@ -24,7 +24,7 @@
    "On the home screen tap “Find manga, anime or a book”.",
    "Type the title or a part of it.",
    "Do not remember the title? On the home screen tap “Pick something for me” and describe the story.",
-   "To keep it, tap “Add to library” on its page. Everything you saved is under “Mine”."
+   "To keep it, tap “Add to library” on its page. Everything you saved is under “My stuff”."
   ],
   "tools": "",
   "example": "",
@@ -125,7 +125,7 @@
   "steps": [
    "Open “Read” → “Connect a site” and connect one more site from the list.",
    "Site not in the list? Open “Home” → “Catalog” → “Sites” and add its address.",
-   "Advanced: “Read” → “Connect a site” → “Add by link”. A link to a Mihon site list works.",
+   "Advanced: “Read” → “Connect a site” → “Advanced: site lists” → “Add by link”. A link to a Mihon site list works.",
    "Sites in the lists are added by other people and we haven't checked them. Connect only the ones you trust."
   ],
   "tools": "",
@@ -156,7 +156,9 @@
   "title": "If something does not work",
   "intro": "The most common cases.",
   "steps": [
-   "A chapter or video does not open: check the internet and try again. Still no? Open another site from the list on its page.",
+   "A chapter or video does not open: check the internet and try again. Still no? Go back to “Read” and find the manga on another site.",
+   "The site asks you to sign in: tap “Sign in to your account” and enter your login and password for that site. It asks whether you are a robot: tap “Open this site”.",
+   "You no longer need a site: the gear next to it → “Disconnect the site”.",
    "A friend cannot join: open your app and send a new link, the old one may have expired.",
    "The room is gone: the host closed the app or lost connection. When they return, the room opens again.",
    "The voice is silent: “Settings” → “Voice”, tap the triangle next to a name.",
@@ -176,13 +178,13 @@
   "steps": [
    "Take your own text or a work whose author allows narration.",
    "Open “Studio” and tap “Narrate text or video”.",
-   "Paste the text: every line becomes a cue.",
-   "Record three cues in a row and listen on headphones.",
+   "Paste the text: every row becomes a line.",
+   "Record three lines in a row and listen on headphones.",
    "Re-record what is hard to understand and keep the rest.",
    "Save the audio as WAV and play it to one friend."
   ],
   "tools": "A phone or computer with a microphone, headphones, a quiet room.",
-  "example": "An excerpt of 8 cues: 15 minutes to record, 10 to listen and fix.",
+  "example": "An excerpt of 8 lines: 15 minutes to record, 10 to listen and fix.",
   "mistakes": [
    "Starting with a whole chapter and giving up halfway.",
    "Buying gear before the first recording.",
@@ -190,7 +192,7 @@
   ],
   "checklist": [
    "You have the right to narrate this text",
-   "Cues are clear at low volume",
+   "Lines are clear at low volume",
    "No other voices in the background"
   ],
   "links": [
@@ -210,7 +212,7 @@
   "intro": "Text for the eyes and text for the voice are different things.",
   "steps": [
    "Read the excerpt aloud once without recording.",
-   "Break long sentences up: one cue, one breath.",
+   "Break long sentences up: one line, one breath.",
    "Name the speakers: “Lina: You came?”",
    "Decide how names and terms are pronounced.",
    "Spell out symbols and abbreviations: “10 km” becomes “ten kilometres”.",
@@ -223,8 +225,8 @@
    "Leaving footnotes in the middle of a sentence."
   ],
   "checklist": [
-   "Every cue fits one breath",
-   "Every cue has a speaker",
+   "Every line fits one breath",
+   "Every line has a speaker",
    "Names are always pronounced the same way"
   ],
   "links": []
@@ -263,7 +265,7 @@
    "Put headphones on and record a test line.",
    "Watch the level bar: it should not turn red on loud words.",
    "Press Record, wait for the countdown and read.",
-   "Made a mistake? Stop and record that cue again: the others stay untouched."
+   "Made a mistake? Stop and record that line again: the others stay untouched."
   ],
   "tools": "A phone, headset or USB microphone; the built-in countdown and silence trimming.",
   "example": "A phone under a blanket sounded cleaner than a studio microphone in an empty kitchen.",
@@ -275,7 +277,7 @@
   "checklist": [
    "Notifications are off",
    "The bar never turns red",
-   "The start and end of a cue are not cut"
+   "The start and end of a line are not cut"
   ],
   "links": [
    {
@@ -296,16 +298,16 @@
    "For strong noise open the WAV in Audacity and apply light noise reduction.",
    "Bring the file back with Take from file."
   ],
-  "tools": "Trimming in the cue window; Audacity, a free editor.",
+  "tools": "Trimming in the line window; Audacity, a free editor.",
   "example": "A 6 dB hum reduced gently: the voice stayed natural and the background stopped distracting.",
   "mistakes": [
    "Turning reduction up to the maximum: the voice becomes metallic.",
-   "Cleaning one cue out of ten: the difference stands out."
+   "Cleaning one line out of ten: the difference stands out."
   ],
   "checklist": [
    "Pauses are quiet",
    "The voice does not gurgle",
-   "All cues are processed the same way"
+   "All lines are processed the same way"
   ],
   "links": [
    {
@@ -321,15 +323,15 @@
   "steps": [
    "Add a video with Add → Video to dub. The file stays where it is.",
    "Import subtitles: they give you the timing at once.",
-   "Open a cue and record: the video plays along.",
+   "Open a line and record: the video plays along.",
    "If a phrase is longer than the shot, shorten the text instead of speeding up.",
-   "Correct the start of a cue in the Start field.",
+   "Correct the start of a line in the Start field.",
    "Watch the whole scene without stopping."
   ],
-  "tools": "Video next to the cues, the Start and Length fields.",
+  "tools": "Video next to the lines, the Start and Length fields.",
   "example": "“I will never forgive you for this” did not fit 1.2 s. “Never” did.",
   "mistakes": [
-   "Tuning every cue before watching the whole scene.",
+   "Tuning every line before watching the whole scene.",
    "Using a video you are not allowed to dub."
   ],
   "checklist": [
@@ -346,12 +348,12 @@
   "steps": [
    "Zoom in on the place you need.",
    "Drag a clip left or right to change its time.",
-   "Press a clip to open the cue and trim it.",
+   "Press a clip to open the line and trim it.",
    "A red frame means one character overlaps themselves: move the clips apart.",
-   "Place in a row puts cues one after another with their pauses.",
+   "Place in a row puts lines one after another with their pauses.",
    "Made a mistake? Ctrl+Z or the Undo button."
   ],
-  "tools": "Ctrl+Space plays, Ctrl+Enter adds a cue.",
+  "tools": "Ctrl+Space plays, Ctrl+Enter adds a line.",
   "example": "A 0.3 s pause inside a dialogue and 1.5 s between scenes.",
   "mistakes": [
    "Equal pauses everywhere: speech becomes mechanical.",
@@ -369,11 +371,11 @@
   "title": "Subtitles",
   "intro": "Subtitles are for those who cannot hear or watch without sound.",
   "steps": [
-   "Import an SRT or VTT file, or write the text in the cues.",
-   "Keep a cue within two lines.",
+   "Import an SRT or VTT file, or write the text in the lines.",
+   "Keep each line within two rows.",
    "Leave a phrase on screen for at least a second.",
-   "If everything is off by the same time, use Shift all cues.",
-   "Find typos with the cue search.",
+   "If everything is off by the same time, use Shift all lines.",
+   "Find typos with the line search.",
    "Save SRT for YouTube, or VTT when speaker names matter."
   ],
   "tools": "SRT and WebVTT import and export in Studio; size and background in the file player.",
@@ -440,7 +442,7 @@
    "One person gathers all WAVs into one project with Take from file.",
    "Give people channel permissions, never the password."
   ],
-  "tools": "The project as one file and a room with chat. The app has no voice calls: use any calling app.",
+  "tools": "The project as one file and a room with chat. You can talk by voice right in the room.",
   "example": "Three people per chapter: two record, the third edits and listens first.",
   "mistakes": [
    "Sharing the channel password.",

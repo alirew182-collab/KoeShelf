@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app.dart' show rootKey;
 import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
@@ -88,9 +89,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         agreed ||
         await confirm(
           context,
-          tr('Скачать {0} для работы источников?', [formatBytes(engine.download)]),
+          tr('Скачать {0} для работы сайтов?', [formatBytes(engine.download)]),
           tr(
-            'На компьютере источники выполняет открытая программа Suwayomi вместе с Java. Скачаем их с официальных страниц один раз и проверим, что файлы не подменили. Всё лежит в папке приложения и работает, только пока вы читаете.',
+            'На компьютере для этого нужна бесплатная программа Suwayomi вместе с Java. Скачаем их с официальных страниц один раз и проверим, что файлы не подменили. Всё лежит в папке приложения и работает, только пока вы читаете.',
           ),
           action: tr('Скачать'),
         );
@@ -180,7 +181,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     final want = ref.read(settingsProvider).mangaLangs;
     final fresh = [
       for (final s in repo.sources)
-        if (!before.contains(s.id)) s,
+        if (!before.contains(s.id) && (s.pkg.isEmpty || s.pkg == x.pkg)) s,
     ];
     final s = inLangs(fresh, want).firstOrNull;
     if (s == null || x.adult || !mounted) return;
@@ -189,7 +190,14 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     if (!mounted) return;
     setState(() => probing.remove(s.id));
     // Строка с причиной вверху списка, а человек может стоять ниже.
-    if (repo.problems[s.id] case final why?) toast(context, '${s.name}: $why');
+    if (repo.problems[s.id] != null) {
+      toast(
+        context,
+        tr('«{0}» подключён, но пока не открылся.', [s.name]),
+        label: tr('Что делать'),
+        onLabel: () => rootKey.currentContext?.push('/source/${s.id}'),
+      );
+    }
   }
 
   @override
@@ -209,7 +217,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         }
         final installed = [
           for (final x in exts)
-            if (x.installed) x,
+            // Остальные отключаются в настройках самого сайта.
+            if (x.installed && (x.update || x.error != null || !r.sources.any((s) => s.pkg == x.pkg))) x,
         ];
         final offered = [
           for (final x in exts)
@@ -221,7 +230,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         ];
         // Сначала сайты только на выбранных языках, потом многоязычные.
         // Проверенные нами — выше остальных.
-        int rank(Ext x) => (proven(x.pkg) ? 0 : 2) + (r.langsOf(x).every(want.contains) ? 0 : 1);
+        int rank(Ext x) => (_tested(x) ? 0 : 2) + (r.langsOf(x).every(want.contains) ? 0 : 1);
         offered.sort((a, b) {
           final x = rank(a), y = rank(b);
           return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -265,7 +274,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(tr('Готовим источники: {0}%', [(v * 100).round()])),
+                            Text(tr('Готовим программу: {0}%', [(v * 100).round()])),
                             const SizedBox(height: 8),
                             LinearProgressIndicator(value: v),
                           ],
@@ -300,13 +309,13 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 16, p, 0),
                   child: Text(
                     tr(
-                      'Выберите, откуда читать, и нажмите «Подключить». Сайты добавляет сообщество, мы их не проверяли: подключайте те, которым доверяете.',
+                      'Выберите, откуда читать, и нажмите «Подключить». Сайты ведут другие люди, за содержимое мы не отвечаем. Начните с тех, что «открывались у нас».',
                     ),
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
               if (r.sources.isNotEmpty) SectionHeader(tr('Подключены')),
-              for (final s in inLangs(r.sources, want))
+              for (final s in r.sources)
                 ListTile(
                   contentPadding: EdgeInsets.symmetric(horizontal: p),
                   leading: Icon(
@@ -390,52 +399,61 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                     ),
                   ),
                 if (installed.isNotEmpty) ...[
-                  SectionHeader(tr('Обновить или отключить')),
+                  SectionHeader(tr('Требуют внимания')),
                   for (final x in installed) _row(x, p),
                 ],
-                SectionHeader(tr('Списки сайтов')),
-                for (final x in repos)
-                  ListTile(
-                    contentPadding: EdgeInsets.symmetric(horizontal: p),
-                    leading: const Icon(Icons.inventory_2_outlined),
-                    title: Text(x.name),
-                    subtitle: Text(
-                      x.key.toLowerCase() == defaultRepoKey
-                          ? tr('Подключён сразу. Сайты добавляет сообщество, мы их не проверяли.')
-                          : tr('{0} · добавили вы, мы не проверяли', [Uri.tryParse(x.url)?.host ?? x.url]),
-                    ),
-                    trailing: IconButton(
-                      tooltip: tr('Убрать список'),
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      onPressed: () async {
-                        if (!await confirm(
-                          context,
-                          tr('Убрать «{0}»?', [x.name]),
-                          Platform.isAndroid
-                              ? tr('Его сайты отключатся, пока вы не добавите эту ссылку снова.')
-                              : tr('Подключённые сайты останутся, но перестанут обновляться.'),
-                          action: tr('Убрать'),
-                        )) {
-                          return;
-                        }
-                        if (context.mounted) await guard(context, () => r.removeRepo(x.url));
-                        await _load();
-                      },
-                    ),
-                  ),
               ],
-              // Кнопка в самом списке: поверх него она закрывала текст.
-              if (part == null && (ready || widget.add != null))
-                Padding(
-                  padding: EdgeInsets.fromLTRB(p, 16, p, 0),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton.icon(
-                      onPressed: loading ? null : _add,
-                      icon: const Icon(Icons.add_link_rounded),
-                      label: Text(tr('Добавить по ссылке')),
-                    ),
-                  ),
+              if (repos.isNotEmpty || part == null && (ready || widget.add != null))
+                ExpansionTile(
+                  tilePadding: EdgeInsets.symmetric(horizontal: p),
+                  initiallyExpanded: repos.isEmpty,
+                  title: Text(tr('Для опытных: списки сайтов')),
+                  children: [
+                    for (final x in repos)
+                      ListTile(
+                        contentPadding: EdgeInsets.symmetric(horizontal: p),
+                        leading: const Icon(Icons.inventory_2_outlined),
+                        title: Text(x.name),
+                        subtitle: Text(
+                          x.key.toLowerCase() == defaultRepoKey
+                              ? tr('Подключён сразу. Сайты в нём ведут другие люди.')
+                              : tr('{0} · добавили вы, мы не проверяли', [
+                                  Uri.tryParse(x.url)?.host ?? x.url,
+                                ]),
+                        ),
+                        trailing: IconButton(
+                          tooltip: tr('Убрать список'),
+                          icon: const Icon(Icons.delete_outline_rounded),
+                          onPressed: () async {
+                            if (!await confirm(
+                              context,
+                              tr('Убрать «{0}»?', [x.name]),
+                              Platform.isAndroid
+                                  ? tr('Его сайты отключатся, пока вы не добавите эту ссылку снова.')
+                                  : tr('Подключённые сайты останутся, но перестанут обновляться.'),
+                              action: tr('Убрать'),
+                            )) {
+                              return;
+                            }
+                            if (context.mounted) await guard(context, () => r.removeRepo(x.url));
+                            await _load();
+                          },
+                        ),
+                      ),
+                    // Кнопка в самом списке: поверх него она закрывала текст.
+                    if (part == null && (ready || widget.add != null))
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(p, 16, p, 0),
+                        child: Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: OutlinedButton.icon(
+                            onPressed: loading ? null : _add,
+                            icon: const Icon(Icons.add_link_rounded),
+                            label: Text(tr('Добавить по ссылке')),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
             ],
           ),
@@ -443,6 +461,10 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       },
     );
   }
+
+  /// Из основного списка: чужой мог взять имя проверенного сайта себе.
+  bool _main(Ext x) => repos.any((r) => r.url == x.repo && r.key.toLowerCase() == defaultRepoKey);
+  bool _tested(Ext x) => proven(x.pkg) && _main(x);
 
   Widget _row(Ext x, double p) {
     final langs = repo.langsOf(x), want = ref.read(settingsProvider).mangaLangs;
@@ -456,7 +478,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         tr('языков: {0}', [langs.length]),
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
-      if (proven(x.pkg)) tr('открывался при проверке {0}', [provenOn]),
+      if (_tested(x)) tr('открывался у нас'),
+      if (x.repo.isNotEmpty && !_main(x))
+        tr('список: {0}', [repos.where((r) => r.url == x.repo).firstOrNull?.name ?? x.repo]),
       if (x.adult) '18+',
       if (x.mixed) tr('есть разделы 18+'),
       if (x.obsolete) tr('больше не поддерживается'),
@@ -475,7 +499,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (x.update) TextButton(onPressed: () => _do(x, repo.install), child: Text(tr('Обновить'))),
+                if (x.update)
+                  TextButton(onPressed: () => _do(x, repo.install), child: Text(tr('Обновить версию'))),
                 IconButton(
                   tooltip: tr('Отключить'),
                   icon: const Icon(Icons.delete_outline_rounded),
@@ -509,7 +534,7 @@ Future<bool> pickSource(
   final linked = {for (final s in await r.linked(work)) s.id};
   if (!context.mounted) return false;
   if (r.sources.isEmpty) {
-    context.go('/sources');
+    context.push('/sources');
     return false;
   }
   final id = await showModalBottomSheet<String>(
@@ -543,7 +568,7 @@ Future<bool> pickSource(
             ),
           ListTile(
             leading: const Icon(Icons.add_rounded),
-            title: Text(tr('Все источники')),
+            title: Text(tr('Подключить другой сайт')),
             onTap: () => Navigator.pop(c, ''),
           ),
         ],
@@ -552,7 +577,7 @@ Future<bool> pickSource(
   );
   if (id == null || !context.mounted) return false;
   if (id.isEmpty) {
-    context.go('/sources');
+    context.push('/sources');
     return false;
   }
   if (id.startsWith('-')) {

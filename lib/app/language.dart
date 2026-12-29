@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../core/i18n.dart';
+import '../features/extensions/languages.dart';
 import 'providers.dart';
 
 /// Загружает словарь языка. Русский — исходный, словарь ему не нужен.
@@ -29,9 +30,15 @@ String get systemLanguage {
 Future<void> changeLanguage(WidgetRef ref, String code) async {
   final settings = ref.read(settingsProvider.notifier), channels = ref.read(channelsProvider);
   final started = ref.read(settingsProvider).onboarded;
+  final had = ref.read(settingsProvider).mangaLangs;
   await loadLanguage(code);
   for (final k in ['content_language', 'dub_language', 'subtitle_language', 'tts_language']) {
     await settings.set(k, null);
+  }
+  // Новый язык добавляется к выбранным, а подключённые сайты на прежнем не прячутся.
+  final ext = ref.read(extensionsProvider);
+  if (started && (await ext.load()).isNotEmpty && !had.contains('*')) {
+    await settings.set(langsKey, {...had, code}.join(','));
   }
   await settings.set('locale', code);
   await channels.seedSuggestions(track: started);

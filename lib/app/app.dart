@@ -112,6 +112,8 @@ final rootKey = GlobalKey<NavigatorState>();
 GoRouter createRouter({String initial = '/'}) => GoRouter(
   navigatorKey: rootKey,
   initialLocation: initial,
+  // Начальный экран выбирает само приложение, а не программа, которая его запустила.
+  overridePlatformDefaultLocation: true,
   errorBuilder: (c, _) => Scaffold(
     body: EmptyState(
       icon: Icons.explore_off_outlined,
@@ -175,7 +177,11 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
         ),
         GoRoute(
           path: '/source/:id/settings',
-          builder: (_, s) => SourceSettingsScreen(s.pathParameters['id']!, key: ValueKey(s.uri.toString())),
+          builder: (_, s) => SourceSettingsScreen(
+            s.pathParameters['id']!,
+            login: s.uri.queryParameters['login'] == '1',
+            key: ValueKey(s.uri.toString()),
+          ),
         ),
         GoRoute(
           path: '/source/:id',
@@ -192,6 +198,14 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
         ),
         GoRoute(
           path: '/work/:id',
+          // «К списку глав»: манга с подключённого сайта живёт в своей карточке.
+          redirect: (c, s) async {
+            if (s.uri.queryParameters['list'] != '1') return null;
+            final id = int.tryParse(s.pathParameters['id']!) ?? -1;
+            final db = ProviderScope.containerOf(c, listen: false).read(dbProvider);
+            final w = await (db.select(db.works)..where((t) => t.id.equals(id))).getSingleOrNull();
+            return w != null && w.source.startsWith('ext:') ? '/manga/$id' : '/work/$id';
+          },
           builder: (_, s) => WorkScreen(int.tryParse(s.pathParameters['id']!) ?? -1),
         ),
         GoRoute(path: '/channel/:id', builder: (_, s) => ChannelScreen(s.pathParameters['id']!)),

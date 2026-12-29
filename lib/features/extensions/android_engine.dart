@@ -64,6 +64,10 @@ class AndroidEngine implements ExtensionEngine {
   Future<void> install(String pkg) => _ask('install', {'pkg': pkg});
   @override
   Future<void> remove(String pkg) => _ask('remove', {'pkg': pkg});
+  @override
+  Future<void> wipe() => _ask('wipe');
+  @override
+  Future<bool> signOut(String source) => _ask<bool>('signOut', {'source': source});
 
   @override
   Future<List<ExtSource>> sources() async => [for (final j in await _rows('sources')) ExtSource.of(j)];

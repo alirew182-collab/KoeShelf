@@ -45,7 +45,11 @@ class ExtSource {
     this.adult = false,
     this.mixed = false,
     this.home,
+    this.pkg = '',
   });
+
+  /// Расширение, которое читает этот сайт. Пусто — список запомнен старой версией приложения.
+  final String pkg;
   final String id, name, lang;
   final bool latest, adult, mixed;
   final String? home;
@@ -58,6 +62,7 @@ class ExtSource {
     'adult': adult,
     'mixed': mixed,
     'home': home,
+    'pkg': pkg,
   };
   factory ExtSource.of(Map<String, dynamic> j) => ExtSource(
     '${j['id']}',
@@ -67,6 +72,7 @@ class ExtSource {
     adult: j['adult'] == true,
     mixed: j['mixed'] == true,
     home: j['home'] as String?,
+    pkg: '${j['pkg'] ?? ''}',
   );
 }
 
@@ -154,7 +160,12 @@ class ExtPref {
   final List<String> names, values;
 
   /// Пароль на экране не показываем.
-  bool get secret => RegExp('парол|password|token', caseSensitive: false).hasMatch('$title $key');
+  bool get secret =>
+      type == 'text' &&
+      RegExp(
+        r'парол|pass|token|токен|cookie|secret|session|api.?key',
+        caseSensitive: false,
+      ).hasMatch('$title $key');
 
   factory ExtPref.of(Map<String, dynamic> j) => ExtPref(
     '${j['t']}',
@@ -181,6 +192,12 @@ abstract interface class ExtensionEngine {
   Future<List<Ext>> extensions({bool refresh = false});
   Future<void> install(String pkg);
   Future<void> remove(String pkg);
+
+  /// Стирает расширения вместе с настройками и паролями сайтов.
+  Future<void> wipe();
+
+  /// Забывает вход на сайт. false — сайт мог его запомнить.
+  Future<bool> signOut(String source);
 
   Future<List<ExtSource>> sources();
   Future<List<ExtFilter>> filters(String source);
@@ -269,13 +286,11 @@ AppError extError(String code, String message) => AppError(
     'http403' || 'http503' => tr(
       'Сайт не пустил приложение: такое бывает из-за проверки «вы не робот» или закрытой страны. Откройте его в браузере или подключите другой сайт.',
     ),
-    'http404' => tr('На сайте источника этого больше нет.'),
-    'http429' => tr('Источник просит подождать: слишком много запросов. Попробуйте через минуту.'),
-    _ when code.startsWith('http') => tr('Сайт источника ответил ошибкой {0}. Попробуйте позже.', [
-      code.substring(4),
-    ]),
+    'http404' => tr('На сайте этого больше нет.'),
+    'http429' => tr('Сайт просит подождать: слишком много запросов. Попробуйте через минуту.'),
+    _ when code.startsWith('http') => tr('Сайт ответил ошибкой {0}. Попробуйте позже.', [code.substring(4)]),
     'net' => tr(
-      'Этот сайт сейчас не отвечает. Другие сайты могут работать: попробуйте их или зайдите позже.',
+      'Этот сайт сейчас не отвечает. Проверьте интернет. Если он есть, попробуйте другой сайт или зайдите позже.',
     ),
     'signature' => tr(
       'Подпись расширения не совпала с ключом репозитория. Мы его не установили: файл могли подменить.',
@@ -283,8 +298,10 @@ AppError extError(String code, String message) => AppError(
     'unsigned' => tr('У этого репозитория нет ключа подписи: проверить его расширения нельзя.'),
     'old' => tr('Это расширение сделано для другой версии приложений и здесь не работает.'),
     'broken' => tr('Файл расширения повреждён. Попробуйте установить его ещё раз.'),
+    'big' => tr('Сайт прислал слишком большой файл. Мы его не открыли.'),
+    'older' => tr('Уже стоит более новая версия.'),
     'gone' => tr('Этого расширения больше нет в репозитории.'),
-    'missing' => tr('Источник этой главы не подключён. Его можно вернуть: «Читать» → «Подключить сайт».'),
+    'missing' => tr('Сайт этой главы не подключён. Его можно вернуть: «Читать» → «Подключить сайт».'),
     _ => tr('Сайт ответил не так, как ожидалось. Попробуйте другую мангу или обновите список сайтов.'),
   },
   code: code,

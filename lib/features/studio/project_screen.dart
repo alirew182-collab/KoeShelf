@@ -396,12 +396,12 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
             title: Text(x.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
               IconButton(
-                tooltip: tr('Отменить'),
+                tooltip: tr('Отменить действие'),
                 onPressed: x.canUndo ? x.undo : null,
                 icon: const Icon(Icons.undo_rounded),
               ),
               IconButton(
-                tooltip: tr('Вернуть'),
+                tooltip: tr('Повторить действие'),
                 onPressed: x.canRedo ? x.redo : null,
                 icon: const Icon(Icons.redo_rounded),
               ),

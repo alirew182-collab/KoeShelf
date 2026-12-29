@@ -381,16 +381,19 @@ class Loading extends StatelessWidget {
       const Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)));
 }
 
-void toast(BuildContext context, String text, {VoidCallback? undo}) => ScaffoldMessenger.of(context)
-  ..hideCurrentSnackBar()
-  ..showSnackBar(
-    SnackBar(
-      content: Text(text),
-      duration: Duration(seconds: undo == null ? 4 : 8),
-      persist: false,
-      action: undo == null ? null : SnackBarAction(label: tr('Отменить'), onPressed: undo),
-    ),
-  );
+void toast(BuildContext context, String text, {VoidCallback? undo, String? label, VoidCallback? onLabel}) =>
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: Duration(seconds: undo == null && onLabel == null ? 4 : 9),
+          persist: false,
+          action: (undo ?? onLabel) == null
+              ? null
+              : SnackBarAction(label: label ?? tr('Вернуть как было'), onPressed: (undo ?? onLabel)!),
+        ),
+      );
 
 /// Выполняет действие, показывая ошибку понятным текстом.
 Future<T?> guard<T>(BuildContext context, Future<T> Function() f, {String? done}) async {

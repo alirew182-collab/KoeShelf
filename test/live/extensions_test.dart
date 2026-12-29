@@ -3,9 +3,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/features/catalog/works_repository.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';

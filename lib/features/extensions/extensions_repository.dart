@@ -25,6 +25,22 @@ const defaultRepoKey = '9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5
 bool get extensionsPossible => Platform.isAndroid || Platform.isWindows;
 
 /// Глава источника: `ext:<номер источника>:<адрес главы>`. Одинакова на Android и Windows.
+/// Адрес карточки или главы, который прислал другой человек. Источник приклеит его к адресу сайта, поэтому «@», «//»
+/// или «.чужой/x» увели бы на чужой сервер. Безопасен путь или слово без точек.
+/// Слово из одних латинских букв — нет: «сайт.com» с «pany» стал бы чужим «сайт.company».
+bool safeExtUrl(String s) =>
+    s.length < 1000 &&
+    !RegExp(r'[\\\s\x00-\x1f]|^//').hasMatch(s) &&
+    RegExp(r'^([/?#{]|(?![a-zA-Z]+([/?#]|$))[\p{L}\p{N}_,=+!~-]+([/?#]|$))', unicode: true).hasMatch(s);
+
+/// Обложка из чужой копии: прямой адрес картинки отбрасываем, источник найдёт её сам.
+String? safeExtCover(String? cover) {
+  final u = Uri.tryParse(cover ?? '');
+  if (u == null || !u.isScheme('ext')) return cover;
+  final card = u.queryParameters['u'] ?? '';
+  return safeExtUrl(card) ? extCover(u.host, card, null) : null;
+}
+
 ({String source, String url})? parseExtChapter(String id) {
   final m = RegExp(r'^ext:(\d{1,20}):(.+)$', dotAll: true).firstMatch(id);
   return m == null ? null : (source: m[1]!, url: m[2]!);
@@ -56,7 +72,13 @@ class ExtensionsRepository extends ChangeNotifier {
   Future<void> probe(String source) async {
     try {
       final r = await list(source, ExtList.popular).timeout(const Duration(seconds: 45));
-      if (r.items.isNotEmpty) working.add(source);
+      if (r.items.isNotEmpty) {
+        working.add(source);
+      } else {
+        problems[source] = tr('Сайт открылся, но список пуст. Попробуйте поиск или другой сайт.');
+      }
+    } on TimeoutException {
+      problems[source] = tr('Сайт отвечает слишком долго. Попробуйте позже или подключите другой.');
     } catch (_) {
       // Причина уже в [problems].
     }
@@ -284,20 +306,24 @@ class ExtensionsRepository extends ChangeNotifier {
   );
 
   /// Ищет во всех подключённых источниках. Результаты приходят по мере ответа, медленный сайт не держит остальные.
-  Stream<(ExtSource, List<ExtManga>)> searchAll(String query, {bool Function(ExtSource s)? where}) async* {
+  /// Вместе с пустым списком приходит причина, если сайт не ответил.
+  Stream<(ExtSource, List<ExtManga>, Object?)> searchAll(
+    String query, {
+    bool Function(ExtSource s)? where,
+  }) async* {
     final queue = [
       for (final s in await load())
         if (where?.call(s) ?? true) s,
     ];
-    final out = StreamController<(ExtSource, List<ExtManga>)>();
+    final out = StreamController<(ExtSource, List<ExtManga>, Object?)>();
     Future<void> worker() async {
       while (queue.isNotEmpty && !out.isClosed) {
         final s = queue.removeAt(0);
         try {
           final r = await list(s.id, ExtList.search, query: query).timeout(const Duration(seconds: 40));
-          if (!out.isClosed) out.add((s, r.items));
-        } catch (_) {
-          if (!out.isClosed) out.add((s, const []));
+          if (!out.isClosed) out.add((s, r.items, null));
+        } catch (e) {
+          if (!out.isClosed) out.add((s, const [], e));
         }
       }
     }
@@ -528,7 +554,7 @@ class ExtensionsRepository extends ChangeNotifier {
     final norms = {for (final t in titles) normalize(t)};
     final ask = titles.where((t) => hasCyrillic(t) == (language == 'ru')).firstOrNull ?? w.title;
     var tried = 0;
-    await for (final (_, items) in searchAll(
+    await for (final (_, items, _) in searchAll(
       ask,
       where: (s) => !s.adult && !s.mixed && speaks(s, language) && tried++ < 6,
     )) {

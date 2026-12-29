@@ -406,7 +406,7 @@ class _StatsView extends ConsumerWidget {
           const SizedBox(height: 24),
           Text(tr('Любимые жанры'), style: t.textTheme.titleMedium),
           const SizedBox(height: 8),
-          Text(s.genres.join(', ')),
+          Text(s.genres.map(tr).join(', ')),
         ],
         const SizedBox(height: 32),
         Text(tr('Достижения'), style: t.textTheme.titleMedium),

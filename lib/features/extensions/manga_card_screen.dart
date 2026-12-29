@@ -32,17 +32,23 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
   @override
   void initState() {
     super.initState();
-    ref.read(extensionsProvider).linked(widget.id).then((l) {
-      if (!mounted) return;
-      setState(() {
-        linked = l;
-        source =
-            l.where((s) => s.id == widget.source).firstOrNull ??
-            (widget.source == null ? l.firstOrNull : null);
-        loaded = true;
-      });
-    });
+    _link();
   }
+
+  Future<void> _connect() async {
+    await context.push('/sources');
+    if (mounted) await _link();
+  }
+
+  Future<void> _link() => ref.read(extensionsProvider).linked(widget.id).then((l) {
+    if (!mounted) return;
+    setState(() {
+      linked = l;
+      source =
+          l.where((s) => s.id == widget.source).firstOrNull ?? (widget.source == null ? l.firstOrNull : null);
+      loaded = true;
+    });
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -158,7 +164,7 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
                   'Место чтения и скачанные главы на месте. Подключите сайт снова, чтобы читать дальше.',
                 ),
                 action: tr('Подключить сайт'),
-                onAction: () => context.go('/sources'),
+                onAction: _connect,
               ),
             ),
         ],
@@ -168,14 +174,12 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
 
   /// Начать или продолжить с этого сайта.
   Widget _read(Work w, ExtSource s) {
-    final language = ref.read(extensionsProvider).languageOf(s);
-    final all = [
-      for (final c in ref.watch(chapterListProvider((w.id, language))).value ?? const <Chapter>[])
-        if (c.source == 'ext:${s.id}') c,
-    ];
+    final all = [for (final c in ref.watch(siteChaptersProvider((w.id, s.id))).value ?? const <Chapter>[]) c];
     final read = ref.watch(chapterProgressProvider(w.id)).value ?? const <String, ChapterProgressData>{};
     final next = nextChapter(all, read), searching = ref.watch(chaptersSearching(w.id));
     final begun = all.any((c) => read[c.id] != null);
+    // Почему глав нет и что нажать, написано ниже, в самом списке.
+    if (next == null && ref.watch(chaptersFailed(w.id))) return const SizedBox.shrink();
     return FilledButton.icon(
       style: FilledButton.styleFrom(minimumSize: const Size(150, 52)),
       onPressed: next == null ? null : () => openChapter(context, ref, next, plain: true),

@@ -58,6 +58,8 @@ import java.io.IOException
 
 private const val FLAGS = PackageManager.GET_CONFIGURATIONS or PackageManager.GET_META_DATA
 private const val MAX_IMAGE = 40L * 1024 * 1024
+/** Ключ основного списка сайтов. */
+private const val MAIN_KEY = "9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2"
 private const val MAX_APK = 60L * 1024 * 1024
 
 /** Настройки расширения лежат в его собственном файле, отдельно от настроек приложения. */
@@ -140,6 +142,8 @@ class ExtensionHost private constructor(private val app: Application) {
             "extensions" -> extensions(c.argument<Boolean>("refresh") == true).toString()
             "install" -> install(arg("pkg"))
             "remove" -> remove(arg("pkg"))
+            "wipe" -> wipe()
+            "signOut" -> signOut(arg("source"))
             "sources" -> sources().toString()
             "filters" -> filters(source(arg("source")).getFilterList()).toString()
             "prefs" -> prefs(arg("source")).toString()
@@ -171,7 +175,9 @@ class ExtensionHost private constructor(private val app: Application) {
             val f = file(pkg)
             val mine = if (f.exists()) archive(f)?.let(::keysOf) else null
             val fit = l.filter { val k = keys[it.getString("repo")]; k != null && (mine == null || k in mine) }
-            fit.maxByOrNull { it.getLong("code") }?.let { out[pkg] = it }
+            // Свой список человека не подменяет сайт из основного большим номером версии.
+            (fit.filter { keys[it.getString("repo")].equals(MAIN_KEY, true) }.ifEmpty { fit })
+                .maxByOrNull { it.getLong("code") }?.let { out[pkg] = it }
         }
         return out
     }
@@ -282,17 +288,49 @@ class ExtensionHost private constructor(private val app: Application) {
         }
         lock.withLock { loaded = loaded?.minus(pkg) }
         load()
-        failed[pkg]?.let { throw ExtError("old", it) }
+        failed[pkg]?.let { throw ExtError(it, "Расширение $pkg не загрузилось") }
         return null
     }
 
     private suspend fun remove(pkg: String): Any? {
+        // Вместе с сайтом уходят и его настройки: в них бывает пароль.
+        runCatching { load()[pkg] }.getOrNull()?.sources?.forEach { app.deleteSharedPreferences("source_${it.id}") }
         file(pkg).delete()
         lock.withLock {
             loaded = loaded?.minus(pkg)
             failed.remove(pkg)
         }
         return null
+    }
+
+    /** Стирает всё, что накопили расширения: сами файлы, настройки с паролями и ответы сайтов. */
+    private suspend fun wipe(): Any? {
+        for (pkg in files()) file(pkg).delete()
+        lock.withLock {
+            loaded = null
+            failed.clear()
+        }
+        File(app.applicationInfo.dataDir, "shared_prefs").list().orEmpty()
+            .filter { it.startsWith("source_") && it.endsWith(".xml") }
+            .forEach { app.deleteSharedPreferences(it.removeSuffix(".xml")) }
+        prefs.edit(commit = true) { clear() }
+        runCatching { network.client.cache?.evictAll() }
+        return null
+    }
+
+    /** Забывает вход на сайт: расширение и браузер приложения пользуются общими cookie. */
+    private suspend fun signOut(id: String): Any? {
+        val base = (source(id) as? HttpSource)?.baseUrl ?: return false
+        val host = Uri.parse(base).host ?: return false
+        val m = android.webkit.CookieManager.getInstance()
+        val names = m.getCookie(base).orEmpty().split(";").map { it.substringBefore("=").trim() }.filter { it.isNotEmpty() }
+        val parts = host.split(".")
+        for (n in names) {
+            m.setCookie(base, "$n=; Max-Age=0; Path=/")
+            for (i in 0..parts.size - 2) m.setCookie(base, "$n=; Max-Age=0; Path=/; Domain=${parts.drop(i).joinToString(".")}")
+        }
+        m.flush()
+        return m.getCookie(base).isNullOrBlank()
     }
 
     @Suppress("DEPRECATION")
@@ -328,7 +366,7 @@ class ExtensionHost private constructor(private val app: Application) {
                 out[pkg] = open(pkg, trusted)
                 failed.remove(pkg)
             } catch (e: Throwable) {
-                failed[pkg] = e.message ?: e.javaClass.simpleName
+                failed[pkg] = (e as? ExtError)?.code ?: if (e is LinkageError) "old" else "broken"
             }
         }
         loaded = out

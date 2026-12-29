@@ -42,6 +42,10 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   @override
   void initState() {
     super.initState();
+    _begin();
+  }
+
+  void _begin() {
     ref.read(extensionsProvider).load().then((_) {
       if (!mounted) return;
       setState(() => source = ref.read(extensionsProvider).source(widget.id));
@@ -159,12 +163,15 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     final p = pagePadding(context), s = source;
     if (s == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(tr('Источник'))),
+        appBar: AppBar(title: Text(tr('Сайт'))),
         body: EmptyState(
           icon: Icons.extension_off_outlined,
-          title: tr('Этот источник не подключён'),
+          title: tr('Этот сайт не подключён'),
           action: tr('Подключить сайт'),
-          onAction: () => context.go('/sources'),
+          onAction: () async {
+            await context.push('/sources');
+            if (mounted) _begin();
+          },
         ),
       );
     }

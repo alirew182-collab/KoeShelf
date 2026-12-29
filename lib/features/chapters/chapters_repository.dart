@@ -116,7 +116,7 @@ class ExtChapters implements ChapterSource {
   @override
   String get id => 'ext';
   @override
-  String get name => tr('Подключённые источники');
+  String get name => tr('Подключённые сайты');
   @override
   String get home => '';
   @override
@@ -124,8 +124,7 @@ class ExtChapters implements ChapterSource {
   @override
   bool get offline => true;
   @override
-  String get terms =>
-      tr('Часть глав — из источников, которые подключили вы. За их содержимое отвечает сайт источника.');
+  String get terms => tr('Часть глав — с сайтов, которые подключили вы. За содержимое отвечает сам сайт.');
   @override
   Future<String?> find(Work w, Map<String, String> externalIds, List<String> titles) async => null;
   @override
@@ -152,6 +151,15 @@ class ChaptersRepository {
   final List<ChapterSource> sources;
 
   ChapterSource sourceOf(String chapterId) => sources.firstWhere((s) => chapterId.startsWith('${s.id}:'));
+
+  Stream<List<Chapter>> watchSite(int workId, String site) =>
+      (db.select(db.chapters)
+            ..where((t) => t.workId.equals(workId) & t.source.equals('ext:$site'))
+            ..orderBy([
+              (t) => OrderingTerm(expression: t.sort),
+              (t) => OrderingTerm(expression: t.publishedAt),
+            ]))
+          .watch();
 
   Stream<List<Chapter>> watch(int workId, String language) =>
       (db.select(db.chapters)
@@ -422,18 +430,12 @@ class ChaptersRepository {
     }
     final u = Uri.tryParse(id), q = u?.queryParameters ?? const <String, String>{};
     final own = ext, chapter = q['c'] ?? '', card = q['m'] ?? '', language = q['l'] ?? '';
-    // Адреса прислал другой человек, а источник приклеит их к адресу сайта: «@», «//» или «.чужой/x» увели бы
-    // на чужой сервер. Поэтому это либо путь, либо номер, который не может продолжить имя сайта.
-    bool safe(String s) =>
-        s.length < 1000 &&
-        !RegExp(r'[@\\\s]|^//|://|[\x00-\x1f]').hasMatch(s) &&
-        RegExp(r'^([/?]|(?=[\w-]*[\d_-])[\w-]+$)').hasMatch(s);
     if (own == null ||
         u == null ||
         !RegExp(r'^\d{1,20}$').hasMatch(u.host) ||
-        !safe(chapter) ||
-        !safe(card)) {
-      throw AppError(tr('Источник этой главы приложению неизвестен.'));
+        !safeExtUrl(chapter) ||
+        !safeExtUrl(card)) {
+      throw AppError(tr('Сайт этой главы приложению неизвестен.'));
     }
     await own.load();
     if (own.source(u.host) == null) {
@@ -462,7 +464,7 @@ class ChaptersRepository {
     }
     if (parseExtChapter(chapterId) != null) throw extError('missing', '');
     final m = RegExp(r'^mdx:([0-9a-f-]{36})$').firstMatch(chapterId);
-    if (m == null) throw AppError(tr('Источник этой главы приложению неизвестен.'));
+    if (m == null) throw AppError(tr('Сайт этой главы приложению неизвестен.'));
     final r = await _mdx.chapter(m[1]!);
     final known = await (db.select(
       db.workExternalIds,
@@ -865,7 +867,7 @@ class ChaptersRepository {
     if (at(0, [0x47, 0x49, 0x46])) return 'gif';
     if (at(8, [0x57, 0x45, 0x42, 0x50])) return 'webp';
     if (at(4, [0x66, 0x74, 0x79, 0x70])) return 'avif';
-    throw AppError(tr('Источник прислал не картинку. Попробуйте позже.'));
+    throw AppError(tr('Сайт прислал не картинку. Попробуйте позже.'));
   }
 
   /// Удаляет скачанные приложением страницы. Прогресс чтения остаётся.

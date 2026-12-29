@@ -23,6 +23,11 @@ String chapterLabel(Chapter c) => [
 final chapterListProvider = StreamProvider.autoDispose.family<List<Chapter>, (int, String)>(
   (ref, k) => ref.watch(chaptersProvider).watch(k.$1, k.$2),
 );
+
+/// Главы одного сайта на любом языке: многоязычный хранит их под тем, на котором их загрузили.
+final siteChaptersProvider = StreamProvider.autoDispose.family<List<Chapter>, (int, String)>(
+  (ref, k) => ref.watch(chaptersProvider).watchSite(k.$1, k.$2),
+);
 final chapterProgressProvider = StreamProvider.autoDispose.family<Map<String, ChapterProgressData>, int>(
   (ref, id) => ref.watch(chaptersProvider).watchProgress(id),
 );
@@ -30,6 +35,9 @@ final chapterLoadsProvider = StreamProvider.autoDispose((ref) => ref.watch(chapt
 
 /// Идёт ли ещё поиск глав: кнопка на карточке говорит об этом словами.
 final chaptersSearching = StateProvider.autoDispose.family<bool, int>((_, _) => true);
+
+/// Главы не загрузились: это не то же, что «глав нет».
+final chaptersFailed = StateProvider.autoDispose.family<bool, int>((_, _) => false);
 
 /// Продолжить: начатая глава, иначе первая непрочитанная после прочитанных.
 Chapter? nextChapter(List<Chapter> all, Map<String, ChapterProgressData> read) {
@@ -200,6 +208,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
     }
     if (!mounted) return;
     ref.read(chaptersSearching(id).notifier).state = false;
+    ref.read(chaptersFailed(id).notifier).state = error != null;
     setState(() => loading = false);
   }
 
@@ -207,8 +216,13 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
   Widget build(BuildContext context) {
     // Главы ранобэ MangaDex не хранит.
     if (text) return const SizedBox.shrink();
-    var list = ref.watch(chapterListProvider((id, language))).value ?? const <Chapter>[];
-    if (widget.source case final s?) list = [...list.where((c) => c.source == 'ext:${s.id}')];
+    final site = widget.source;
+    var list =
+        (site == null
+                ? ref.watch(chapterListProvider((id, language)))
+                : ref.watch(siteChaptersProvider((id, site.id))))
+            .value ??
+        const <Chapter>[];
     final own = list.length;
     var read = ref.watch(chapterProgressProvider(id)).value ?? const <String, ChapterProgressData>{};
     if (mixed) {
@@ -298,7 +312,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'refresh', child: Text(tr('Обновить главы'))),
                   if (extensionsPossible && widget.source == null)
-                    PopupMenuItem(value: 'source', child: Text(tr('Выбрать источник глав'))),
+                    PopupMenuItem(value: 'source', child: Text(tr('Выбрать сайт с главами'))),
                   PopupMenuItem(
                     value: 'order',
                     child: Text(newFirst ? tr('Сначала первые') : tr('Сначала новые')),
@@ -369,7 +383,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
               (widget.source != null
                   ? tr('На этом сайте глав пока нет.')
                   : unknown
-                  ? tr('Среди подключённых источников этого произведения нет. Ниже — сайты, где его читают.')
+                  ? tr('На подключённых сайтах этого произведения нет. Ниже — сайты, где его читают.')
                   : tr('Глав на этом языке пока нет: {0}. Можно выбрать другой язык справа.', [
                       chapterLanguages[language] ?? language,
                     ])),
@@ -496,7 +510,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
       Text(text),
       // Без подключённых источников искать негде: кнопка увела бы с карточки в никуда.
       if (widget.source == null && extensionsPossible && ref.read(extensionsProvider).sources.isNotEmpty)
-        OutlinedButton(onPressed: _source, child: Text(tr('Найти в источниках'))),
+        OutlinedButton(onPressed: _source, child: Text(tr('Найти на подключённых сайтах'))),
     ],
   );
 

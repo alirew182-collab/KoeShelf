@@ -333,9 +333,17 @@ class SuwayomiEngine implements ExtensionEngine {
   @override
   Future<void> remove(String pkg) => _patch(pkg, 'uninstall:true');
 
+  /// Всё лежит в папке приложения: её стирают целиком.
+  @override
+  Future<void> wipe() async {}
+  @override
+  Future<bool> signOut(String source) async => false;
+
   @override
   Future<List<ExtSource>> sources() async {
-    final d = await _ask('{sources{nodes{id name lang supportsLatest contentWarning homeUrl}}}');
+    final d = await _ask(
+      '{sources{nodes{id name lang supportsLatest contentWarning homeUrl extension{pkgName}}}}',
+    );
     return [
       for (final j in _maps((d['sources'] as Map)['nodes']))
         // Номер 0 — папка с файлами самого Suwayomi: свои файлы у нас открываются без неё.
@@ -348,6 +356,7 @@ class SuwayomiEngine implements ExtensionEngine {
             adult: j['contentWarning'] == 'NSFW',
             mixed: j['contentWarning'] == 'MIXED',
             home: j['homeUrl'] as String?,
+            pkg: '${(j['extension'] as Map?)?['pkgName'] ?? ''}',
           ),
     ];
   }

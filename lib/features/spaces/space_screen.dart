@@ -11,7 +11,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../core/links.dart';
-import '../../shared/format.dart';
 import '../../shared/widgets.dart';
 import '../rooms/room_client.dart';
 import '../rooms/rooms_screen.dart' show roomKinds;
@@ -586,7 +585,7 @@ class _Staff extends StatelessWidget {
                     [
                       i.until == null
                           ? tr('без срока')
-                          : tr('до {0}', [formatDate(DateTime.fromMillisecondsSinceEpoch(i.until!))]),
+                          : tr('до {0}', [shortDate(DateTime.fromMillisecondsSinceEpoch(i.until!))]),
                       if (i.role == Role.guest) tr('гость'),
                       if (i.by.isNotEmpty) i.by,
                     ].join(' · '),
@@ -625,7 +624,7 @@ class _Staff extends StatelessWidget {
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   title: Text('${l.who}: ${what(l.what, l.whom)}'),
-                  subtitle: Text(formatDate(DateTime.fromMillisecondsSinceEpoch(l.at))),
+                  subtitle: Text(shortDate(DateTime.fromMillisecondsSinceEpoch(l.at))),
                 ),
             ],
           ),

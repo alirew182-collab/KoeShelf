@@ -226,7 +226,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ActionChip(
                       avatar: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(tr('Коллекция')),
+                      label: Text(tr('Новая коллекция')),
                       onPressed: () async {
                         final n = await askText(
                           context,

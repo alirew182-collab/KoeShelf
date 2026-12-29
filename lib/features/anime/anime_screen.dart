@@ -33,7 +33,7 @@ final animeProvider = FutureProvider.autoDispose.family<AnimeDetails?, String>((
 });
 
 /// Недосмотренная серия на сайте: место, с которого её можно продолжить.
-final _placeProvider = StreamProvider.autoDispose.family<WebPlace?, (String, String)>((ref, k) {
+final _placeProvider = StreamProvider.autoDispose.family<WebPlace?, (String, int)>((ref, k) {
   final db = ref.watch(dbProvider);
   final q =
       db.select(db.webPlaces).join([
@@ -41,7 +41,8 @@ final _placeProvider = StreamProvider.autoDispose.family<WebPlace?, (String, Str
         ])
         ..where(
           db.webPlaces.animeId.equals(k.$1) &
-              db.webPlaces.query.like('% ${k.$2}') &
+              // Место могли сохранить на другом языке приложения.
+              (db.webPlaces.query.like('% ${k.$2} серия') | db.webPlaces.query.like('% episode ${k.$2}')) &
               db.playbackProgress.finished.equals(false),
         )
         ..orderBy([OrderingTerm.desc(db.playbackProgress.updatedAt)])
@@ -432,7 +433,7 @@ class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
     // Все серии посмотрены: предлагаем начать сначала.
     final all = count > 1 && done >= count;
     final ep = count > 1 ? (last == 0 || all ? 1 : last.clamp(1, count)) : null;
-    final place = ep == null ? null : ref.watch(_placeProvider((widget.id, tr('{0} серия', [ep])))).value;
+    final place = ep == null ? null : ref.watch(_placeProvider((widget.id, ep))).value;
     final cover = DecoratedBox(
       decoration: const BoxDecoration(
         borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -491,7 +492,12 @@ class _AnimeScreenState extends ConsumerState<AnimeScreen> with KeepsPlace {
                                 ? tr('Смотреть заново')
                                 : place != null
                                 ? tr('Продолжить: серия {0}', [ep])
-                                : last > 0 && ep != null
+                                // Без прямой страницы сайт откроется на поиске: обещать просмотр нечестно.
+                                : ep != null &&
+                                      (last > 0 ||
+                                          !d.services.any(
+                                            (x) => x.name == currentSource(ref.watch(settingsProvider)).name,
+                                          ))
                                 ? tr('Найти серию {0}', [ep])
                                 : tr('Смотреть'),
                           ),

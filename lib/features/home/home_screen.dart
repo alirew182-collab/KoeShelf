@@ -145,7 +145,7 @@ final afterChapterProvider = FutureProvider.autoDispose.family<Chapter?, Chapter
         '/chapter/${Uri.encodeComponent(c.id)}',
       )
     : next == null || next.externalUrl != null
-    ? ('${chapterLabel(c)} · ${tr('прочитано')}', '/work/${c.workId}')
+    ? ('${chapterLabel(c)} · ${tr('прочитано')}', '/work/${c.workId}?list=1')
     : (tr('Дальше: {0}', [chapterLabel(next)]), '/chapter/${Uri.encodeComponent(next.id)}');
 final _projectsProvider = StreamProvider.autoDispose((ref) => ref.watch(studioProvider).watch());
 final shelfMediaProvider = StreamProvider.autoDispose

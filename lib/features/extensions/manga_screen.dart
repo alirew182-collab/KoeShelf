@@ -26,11 +26,15 @@ class MangaScreen extends ConsumerStatefulWidget {
 
 class _MangaScreenState extends ConsumerState<MangaScreen> {
   late final _text = TextEditingController(text: widget.query);
-  StreamSubscription<(ExtSource, List<ExtManga>)>? _sub;
+  StreamSubscription<(ExtSource, List<ExtManga>, Object?)>? _sub;
+
+  /// Сайты, которые на поиск не ответили.
+  final silent = <String>[];
 
   /// Поиск идёт по всем сайтам сразу; null — ещё не искали.
   List<(ExtSource, List<ExtManga>)>? found;
   bool loaded = false, searching = false;
+  int answered = 0;
 
   @override
   void initState() {
@@ -65,6 +69,8 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
     final q = _text.text.trim();
     setState(() {
       found = q.isEmpty ? null : [];
+      silent.clear();
+      answered = 0;
       searching = q.isNotEmpty;
     });
     if (q.isEmpty) return;
@@ -72,7 +78,11 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
         .read(extensionsProvider)
         .searchAll(q, where: (s) => !s.adult && fitsLangs([s.lang], ref.read(settingsProvider).mangaLangs))
         .listen(
-          (r) => mounted && r.$2.isNotEmpty ? setState(() => found!.add(r)) : null,
+          (r) {
+            if (!mounted) return;
+            setState(() => r.$3 == null ? answered++ : silent.add(r.$1.name));
+            if (r.$2.isNotEmpty) setState(() => found!.add((r.$1, r.$2)));
+          },
           onError: (Object _) {},
           onDone: () => mounted ? setState(() => searching = false) : null,
         );
@@ -239,8 +249,26 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
           padding: const EdgeInsets.only(top: 40),
           child: EmptyState(
             icon: Icons.search_off_rounded,
-            title: tr('Ничего не нашлось'),
-            text: tr('Попробуйте название на другом языке или подключите ещё один сайт.'),
+            title: answered > 0 || silent.isEmpty ? tr('Ничего не нашлось') : tr('Сайты не ответили'),
+            text: silent.isEmpty
+                ? tr('Попробуйте название на другом языке или подключите ещё один сайт.')
+                : answered > 0
+                ? '${tr('Попробуйте название на другом языке или подключите ещё один сайт.')} ${tr('Не ответили: {0}.', [silent.join(', ')])}'
+                : tr('Проверьте интернет и повторите поиск. Не ответили: {0}.', [silent.join(', ')]),
+            action: silent.isEmpty ? null : tr('Повторить'),
+            onAction: silent.isEmpty ? null : _search,
+          ),
+        ),
+      if (list != null && list.isNotEmpty && !searching && silent.isNotEmpty)
+        Padding(
+          padding: EdgeInsets.fromLTRB(p, 16, p, 0),
+          child: Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(tr('Не ответили: {0}.', [silent.join(', ')])),
+              TextButton(onPressed: _search, child: Text(tr('Повторить'))),
+            ],
           ),
         ),
       if (list == null && shown.isEmpty)

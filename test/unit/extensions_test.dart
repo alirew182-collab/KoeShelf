@@ -206,7 +206,7 @@ void main() {
     }
     engine.down.add('11');
     final got = await r.searchAll('Тест', where: (s) => !s.adult).toList();
-    expect({for (final (s, l) in got) s.id: l.length}, {'11': 0, '12': 3});
+    expect({for (final (s, l, _) in got) s.id: l.length}, {'11': 0, '12': 3});
     expect(r.problems.keys, ['11']);
     expect(r.problems['11'], contains('не отвечает'));
     engine.down.clear();

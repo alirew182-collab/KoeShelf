@@ -43,16 +43,24 @@ class SourceTrouble extends StatelessWidget {
       'login' => (
         tr('Нужно войти на сайт'),
         Icons.login_rounded,
-        tr('Войти'),
-        () => then(() => context.push(sourceSettingsRoute(source))),
+        tr('Войти в аккаунт'),
+        () => then(() => context.push('${sourceSettingsRoute(source)}?login=1')),
       ),
       'check' || 'webview' || 'http403' || 'http503' when web => (
         tr('Откройте сайт сами'),
         Icons.public_rounded,
-        tr('Открыть сайт'),
+        tr('Открыть этот сайт'),
         () => then(() => visitSite(context, source)),
       ),
       'licensed' => (tr('Здесь это не прочитать'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
+      'empty' => (tr('Глав пока нет'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
+      'http404' ||
+      'http429' ||
+      'old' ||
+      'broken' ||
+      'gone' ||
+      'big' ||
+      'source' => (tr('Не получилось открыть'), Icons.error_outline_rounded, tr('Повторить'), onRetry),
       _ => (tr('Сайт не ответил'), Icons.cloud_off_outlined, tr('Повторить'), onRetry),
     };
     final own = action == tr('Повторить');
@@ -66,7 +74,7 @@ class SourceTrouble extends StatelessWidget {
           : errorText(e),
       action: action,
       onAction: run,
-      second: own ? (web ? tr('Открыть сайт') : null) : tr('Повторить'),
+      second: own ? (web ? tr('Открыть этот сайт') : null) : tr('Повторить'),
       onSecond: own ? () => visitSite(context, source) : onRetry,
     );
   }

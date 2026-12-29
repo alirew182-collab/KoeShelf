@@ -177,10 +177,10 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
                 _chip(tr('С озвучкой'), filter.hasDub, () => _set(filter.copy(hasDub: !filter.hasDub))),
                 _chip(tr('С аниме'), filter.hasAnime, () => _set(filter.copy(hasAnime: !filter.hasAnime))),
                 for (final g in filter.genres)
-                  _chip(g, true, () => _set(filter.copy(genres: {...filter.genres}..remove(g)))),
+                  _chip(tr(g), true, () => _set(filter.copy(genres: {...filter.genres}..remove(g)))),
                 for (final g in filter.excluded)
                   _chip(
-                    tr('без: {0}', [g]),
+                    tr('без: {0}', [tr(g)]),
                     true,
                     () => _set(filter.copy(excluded: {...filter.excluded}..remove(g))),
                   ),

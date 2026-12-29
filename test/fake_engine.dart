@@ -81,9 +81,13 @@ class FakeEngine implements ExtensionEngine {
   @override
   Future<void> remove(String pkg) async => installed.remove(pkg.split('.').last);
   @override
+  Future<void> wipe() async => installed.clear();
+  @override
+  Future<bool> signOut(String source) async => true;
+  @override
   Future<List<ExtSource>> sources() async => [
     for (final s in _all)
-      if (installed.contains(s.id)) s,
+      if (installed.contains(s.id)) ExtSource.of({...s.toJson(), 'pkg': 'test.${s.id}'}),
   ];
   @override
   Future<List<ExtFilter>> filters(String source) async => [

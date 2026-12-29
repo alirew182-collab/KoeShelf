@@ -554,7 +554,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                         Padding(
                           padding: const EdgeInsets.only(top: 14),
                           child: FilledButton(
-                            onPressed: () => context.pushReplacement('/work/$workId'),
+                            onPressed: () => context.pushReplacement('/work/$workId?list=1'),
                             child: Text(tr('К списку глав')),
                           ),
                         ),

@@ -86,7 +86,7 @@ void main() {
     GoRouter.of(t.element(find.byType(Scaffold).first))
         .go('/search?q=${Uri.encodeQueryComponent('Тест манга')}');
     await settle(t, 14);
-    expect(find.text('В источнике «Тест источник»'), findsOneWidget);
+    expect(find.text('На сайте «Тест источник»'), findsOneWidget);
     expect(find.textContaining('Тест взрослый'), findsNothing);
     await close(t);
   });

@@ -21,7 +21,6 @@ import '../../shared/theme.dart';
 import '../../shared/widgets.dart';
 import '../backup/backup_service.dart';
 import '../channels/channels_screen.dart' show saveTextFile;
-import '../extensions/engine.dart';
 import '../home/home_screen.dart';
 import '../player/local_player.dart';
 import '../player/local_player_screen.dart' show speedLabel;
@@ -36,7 +35,7 @@ import '../spaces/spaces.dart';
 import '../speech/speech.dart';
 import '../speech/speech_bar.dart';
 
-const appVersion = '1.2.1';
+const appVersion = '1.2.2';
 
 Future<int> _dirSize(Directory d) async {
   if (!d.existsSync()) return 0;
@@ -553,7 +552,7 @@ class SettingsScreen extends ConsumerWidget {
                     toggle(tr('Тихие часы'), 'quiet', s.quiet),
                     if (s.quiet) ...[
                       pick(tr('Начало'), s.quietFrom, hours, (v) => n.set('quiet_from', v)),
-                      pick(tr('Конец'), s.quietTo, hours, (v) => n.set('quiet_to', v)),
+                      pick(tr('Окончание'), s.quietTo, hours, (v) => n.set('quiet_to', v)),
                     ],
                   ],
                   if (Platform.isWindows) const _Autostart(),
@@ -750,6 +749,9 @@ class SettingsScreen extends ConsumerWidget {
     final r = await showDialog<(ConflictPolicy, bool)>(context: context, builder: (_) => _ImportDialog(b));
     if (r == null) return;
     await ref.read(backupProvider).apply(b, policy: r.$1, settings: r.$2);
+    // Язык из копии включается сразу, а не после перезапуска.
+    final code = (await SettingsNotifier.load(ref.read(dbProvider)))['locale'];
+    if (code != null && code != lang) await loadLanguage(code);
     await ref.read(settingsProvider.notifier).reload();
     if (context.mounted) toast(context, tr('Данные восстановлены.'));
   }
@@ -921,15 +923,6 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   if (room.inside) await room.leave();
   await hub.wipe();
   await speech.pause();
-  if (Platform.isAndroid) {
-    // Здесь расширения хранит сама система приложения, а не папка данных.
-    for (final x in await engine.extensions().catchError((_) => <Ext>[])) {
-      if (x.installed) await engine.remove(x.pkg);
-    }
-    for (final x in await engine.repos().catchError((_) => <ExtRepo>[])) {
-      await engine.removeRepo(x.url);
-    }
-  }
   await engine.close();
   await device.close();
   // Копии — раньше базы: не удалились они — не снимется и замок.
@@ -937,6 +930,8 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   await db.wipe();
   Object? stuck;
   for (final step in <Future<void> Function()>[
+    // На Android расширения и пароли сайтов хранит система приложения, а не папка данных.
+    engine.wipe,
     voices.remove,
     () => wipeFolders(root),
     wipeTraces,

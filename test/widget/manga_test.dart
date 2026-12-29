@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/features/catalog/works_repository.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/manga_card_screen.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
 import 'package:koeshelf/features/reader/reader_screen.dart';
 import 'package:material_ui/material_ui.dart';
@@ -143,15 +144,15 @@ void main() {
     // Одна закрытая манга не делает сломанным весь сайт.
     expect(r.problems, isEmpty);
     await shot(t, a, 'site_login_need');
-    await t.ensureVisible(find.widgetWithText(FilledButton, 'Войти'));
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Войти в аккаунт'));
     await settle(t, 2);
-    await t.tap(find.widgetWithText(FilledButton, 'Войти'));
+    await t.tap(find.widgetWithText(FilledButton, 'Войти в аккаунт'));
     await settle(t);
     await shot(t, a, 'site_login');
     await t.enterText(find.widgetWithText(TextField, 'Логин или почта'), 'Тест');
     await t.enterText(find.widgetWithText(TextField, 'Пароль'), 'Тест-пароль');
     e.trouble.clear();
-    await t.tap(find.widgetWithText(FilledButton, 'Войти'));
+    await t.tap(find.widgetWithText(FilledButton, 'Войти в аккаунт'));
     await settle(t);
     expect(e.asked, containsAllInOrder(['set 2 Тест', 'set 3 Тест-пароль', 'set 1 true']));
     expect(find.text('Нужно войти на сайт'), findsNothing);
@@ -174,6 +175,62 @@ void main() {
     expect(find.textContaining('не робот'), findsOneWidget);
     await shot(t, a, 'site_checked');
     expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('настройки сайта: «Отключить сайт» убирает его', (t) async {
+    final e = FakeEngine(sources: const [ru]);
+    final a = await pumpApp(t, engine: e);
+    final r = a.container.read(extensionsProvider);
+    await live(t, () => r.install('test.11'));
+    go(t, '/source/11/settings');
+    await settle(t);
+    expect(find.text('Других настроек у этого сайта нет.'), findsOneWidget);
+    await t.tap(find.text('Отключить сайт'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, 'Отключить'));
+    await settle(t);
+    expect(r.sources, isEmpty);
+    expect(find.text('Откуда будете читать?'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('«К списку глав» ведёт в карточку сайта, главы многоязычного сайта видны на любом языке', (
+    t,
+  ) async {
+    const many = ExtSource('11', 'Тест много', 'all');
+    final e = FakeEngine(sources: const [many]);
+    final a = await pumpApp(t, engine: e);
+    final r = a.container.read(extensionsProvider);
+    await live(t, () => r.install('test.11'));
+    final id = await live(t, () async => r.open((await e.list('11', ExtList.popular)).items.first));
+    go(t, '/manga/$id?source=11');
+    await settle(t);
+    expect(find.text('Читать'), findsWidgets);
+    go(t, '/');
+    await settle(t);
+    // Сети нет, язык чтения другой: показываем то, что уже загружено.
+    e.down.add('11');
+    await live(t, () => a.container.read(settingsProvider.notifier).set('content_language', 'en'));
+    go(t, '/work/$id?list=1');
+    await settle(t);
+    expect(find.byType(MangaCardScreen), findsOneWidget);
+    expect(find.textContaining('глава 1'), findsWidgets);
+    await close(t);
+  });
+
+  testWidgets('поиск: сайт не ответил — это не «ничего не нашлось»', (t) async {
+    final e = FakeEngine(sources: const [ru]);
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    e.down.add('11');
+    go(t, '/manga');
+    await settle(t);
+    await t.enterText(find.byType(TextField).first, 'Тест');
+    await t.testTextInput.receiveAction(TextInputAction.search);
+    await settle(t);
+    expect(find.text('Сайты не ответили'), findsOneWidget);
+    expect(find.text('Ничего не нашлось'), findsNothing);
     await close(t);
   });
 

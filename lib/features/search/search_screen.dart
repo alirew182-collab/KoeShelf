@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../extensions/languages.dart';
 import '../../app/providers.dart';
 import '../../core/database/database.dart';
 import '../../core/errors.dart';
@@ -44,8 +45,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   var files = <LocalMediaData>[];
   var recent = <String>[];
   var found = <(ExtSource, List<ExtManga>)>[];
-  StreamSubscription<(ExtSource, List<ExtManga>)>? _ext;
+  StreamSubscription<(ExtSource, List<ExtManga>, Object?)>? _ext;
   bool online = false;
+
+  /// Подключённые сайты ещё отвечают.
+  bool asking = false;
   String? error;
 
   AppDatabase get db => ref.read(dbProvider);
@@ -94,7 +98,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         channels = [];
         anime = [];
         files = [];
-        online = false;
+        online = asking = false;
         error = null;
       });
     }
@@ -151,6 +155,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       videos = vids;
       error = null;
       online = q.length > 2;
+      asking = false;
     });
     if (q.length <= 2) return;
     await Future<void>.delayed(const Duration(milliseconds: 350));
@@ -158,9 +163,20 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     cancel = CancelToken();
     // Подключённые источники отвечают каждый в своё время и остальных не ждут.
     if (extensionsPossible) {
-      _ext = ref.read(extensionsProvider).searchAll(name, where: (s) => !s.adult).listen((r) {
-        if (e == epoch && mounted && r.$2.isNotEmpty) setState(() => found = [...found, r]);
-      }, onError: (Object _) {});
+      asking = true;
+      _ext = ref
+          .read(extensionsProvider)
+          .searchAll(
+            name,
+            where: (s) => !s.adult && fitsLangs([s.lang], ref.read(settingsProvider).mangaLangs),
+          )
+          .listen(
+            (r) {
+              if (e == epoch && mounted && r.$2.isNotEmpty) setState(() => found = [...found, (r.$1, r.$2)]);
+            },
+            onError: (Object _) {},
+            onDone: () => e == epoch && mounted ? setState(() => asking = false) : null,
+          );
     }
     // Аниме ищется рядом: его ошибка не прячет найденные книги.
     final films = ref
@@ -234,7 +250,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ),
           ),
           SliverToBoxAdapter(
-            child: online ? const LinearProgressIndicator(minHeight: 2) : const SizedBox(height: 2),
+            child: online || asking ? const LinearProgressIndicator(minHeight: 2) : const SizedBox(height: 2),
           ),
           if (error != null && !empty)
             SliverToBoxAdapter(
@@ -288,7 +304,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 ],
               ),
             )
-          else if (empty && !online && error != null)
+          else if (empty && !online && !asking && error != null)
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
@@ -299,7 +315,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                 onAction: _search,
               ),
             )
-          else if (empty && !online)
+          else if (empty && !online && !asking)
             SliverFillRemaining(
               hasScrollBody: false,
               child: EmptyState(
@@ -346,7 +362,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           for (final (s, l) in found) ...[
             SliverToBoxAdapter(
               child: SectionHeader(
-                tr('В источнике «{0}»', [s.name]),
+                tr('На сайте «{0}»', [s.name]),
                 onMore: () =>
                     context.push(Uri(path: '/source/${s.id}', queryParameters: {'q': text.text}).toString()),
               ),

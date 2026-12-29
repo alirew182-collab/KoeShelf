@@ -4,8 +4,13 @@ import android.content.Context
 import eu.kanade.tachiyomi.network.interceptor.UncaughtExceptionInterceptor
 import eu.kanade.tachiyomi.network.interceptor.UserAgentInterceptor
 import okhttp3.Cache
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
+import okhttp3.Response
 import java.io.File
+import java.io.IOException
+import java.net.Inet6Address
+import java.net.Proxy
 import java.util.concurrent.TimeUnit
 
 /**
@@ -24,7 +29,22 @@ class NetworkHelper(context: Context) {
             .cache(Cache(File(context.cacheDir, "ext_network"), 5L * 1024 * 1024))
             .addInterceptor(UncaughtExceptionInterceptor())
             .addInterceptor(UserAgentInterceptor(::defaultUserAgentProvider))
+            .addNetworkInterceptor(::noHomeRedirect)
             .build()
+    }
+
+    /** Сайт из интернета не должен перенаправить приложение в домашнюю сеть человека. */
+    private fun noHomeRedirect(chain: Interceptor.Chain): Response {
+        val to = chain.connection()?.route()
+        if (to != null && to.proxy.type() == Proxy.Type.DIRECT && chain.request().url.host != chain.call().request().url.host) {
+            val a = to.socketAddress.address
+            if (a == null || a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress || a.isAnyLocalAddress ||
+                (a is Inet6Address && (a.address[0].toInt() and 0xfe) == 0xfc)
+            ) {
+                throw IOException("Redirect to a local address")
+            }
+        }
+        return chain.proceed(chain.request())
     }
 
     @Deprecated("The regular client is enough")
