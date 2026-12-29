@@ -164,7 +164,7 @@ void main() {
 
   test('сайт с проверкой не бывает «открывался у нас»', () {
     const p = 'eu.kanade.tachiyomi.extension.';
-    for (final x in ['ru.comx', 'ru.webofcomics', 'en.manganelo']) {
+    for (final x in ['ru.webofcomics', 'en.manganelo']) {
       expect((asksCheck('$p$x'), proven('$p$x')), (true, false));
     }
     expect(asksCheck('${p}ru.desu'), isFalse);

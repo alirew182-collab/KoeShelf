@@ -34,7 +34,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   var repos = <ExtRepo>[];
   var exts = <Ext>[];
   final busy = <String>{}, probing = <String>{};
-  bool ready = false, loading = true, adult = false;
+  bool ready = false, loading = true, adult = false, more = false;
   double? part;
   String? error;
 
@@ -220,26 +220,27 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             // Остальные отключаются в настройках самого сайта.
             if (x.installed && (x.update || x.error != null || !r.sources.any((s) => s.pkg == x.pkg))) x,
         ];
+        // На виду только сайты, которые у нас открылись без входа. Остальные — под кнопкой или по названию.
+        bool shown(Ext x) => _tested(x) || !_main(x) || x.adult;
         final offered = [
           for (final x in exts)
             if (!x.installed &&
                 (adult || !x.adult) &&
                 mine(x) &&
-                // Сайты, которые не пускают приложение, не предлагаем. Кто ищет такой по имени, увидит его с пометкой.
-                (q.isEmpty ? !asksCheck(x.pkg) : normalize(x.name).contains(q)))
+                (q.isEmpty ? more || shown(x) : normalize(x.name).contains(q)))
               x,
         ];
         // Сначала сайты только на выбранных языках, потом многоязычные.
         // Проверенные нами — выше остальных, а с разделами 18+ — ниже: в их популярном бывает откровенное.
         int rank(Ext x) =>
-            (asksCheck(x.pkg) ? 8 : 0) +
-            (_tested(x) ? 0 : 4) +
-            (x.mixed || x.adult ? 2 : 0) +
-            (r.langsOf(x).every(want.contains) ? 0 : 1);
+            (_tested(x) ? 0 : 4) + (x.mixed || x.adult ? 2 : 0) + (r.langsOf(x).every(want.contains) ? 0 : 1);
         offered.sort((a, b) {
           final x = rank(a), y = rank(b);
           return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());
         });
+        final rest = more || q.isNotEmpty
+            ? 0
+            : exts.where((x) => !x.installed && !x.adult && mine(x) && !shown(x)).length;
         final grown = adult ? 0 : exts.where((x) => !x.installed && x.adult && mine(x)).length;
         return Scaffold(
           appBar: AppBar(
@@ -314,7 +315,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 16, p, 0),
                   child: Text(
                     tr(
-                      'Выберите, откуда читать, и нажмите «Подключить». Сайты ведут другие люди, за содержимое мы не отвечаем. Начните с тех, что «открывались у нас».',
+                      'Выберите, откуда читать, и нажмите «Подключить». Все сайты в списке мы открывали сами, без входа. Ведут их другие люди, за содержимое мы не отвечаем.',
                     ),
                     style: t.textTheme.bodyMedium,
                   ),
@@ -386,6 +387,17 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p, vertical: 8),
                     child: Text(tr('Показаны первые 80. Уточните название.'), style: t.textTheme.bodySmall),
+                  ),
+                if (rest > 0 && !loading)
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: p - 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(() => more = true),
+                        child: Text(tr('Показать сайты, которые у нас не открылись: {0}', [rest])),
+                      ),
+                    ),
                   ),
                 if (offered.isEmpty && !loading)
                   Padding(
@@ -483,8 +495,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         tr('языков: {0}', [langs.length]),
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
-      if (_tested(x)) tr('открывался у нас'),
-      if (asksCheck(x.pkg)) tr('не пускает приложение'),
+      if (_main(x) && !x.adult && !_tested(x)) tr('у нас не открылся'),
       if (x.repo.isNotEmpty && !_main(x))
         tr('список: {0}', [repos.where((r) => r.url == x.repo).firstOrNull?.name ?? x.repo]),
       if (x.adult) '18+',

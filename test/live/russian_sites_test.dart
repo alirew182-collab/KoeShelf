@@ -1,5 +1,5 @@
 // Живой обзор: какие сайты с русским языком подключаются, показывают тайтлы, главы и страницу.
-// SITES_LANG=en — другой язык. Нужны KOESHELF_LIVE=1, SUWA_JAR и JAVA_EXE. С каждого сайта одна страница списка, одна глава, одна картинка.
+// SITES_LANG=en — другой язык, SITES_LANG=* — все сайты списка на любом языке. Нужны KOESHELF_LIVE=1, SUWA_JAR и JAVA_EXE. С каждого сайта одна страница списка, одна глава, одна картинка.
 // Сайты 18+ только устанавливаются: содержимое не запрашивается.
 import 'dart:convert';
 import 'dart:io';
@@ -25,7 +25,7 @@ void main() {
         root: () async => dir,
         command: [
           e['JAVA_EXE']!,
-          '-Xmx512m',
+          '-Xmx${e['HEAP'] ?? '512m'}',
           '-XX:+UseSerialGC',
           '-Dsuwayomi.tachidesk.config.server.rootDir={data}',
           '-jar',
@@ -42,10 +42,15 @@ void main() {
       final info = readStoreIndex(
         (await Dio().get<List<int>>(defaultRepo, options: Options(responseType: ResponseType.bytes))).data!,
       );
+      // ONLY_FILE — повторить только эти расширения, по имени пакета в строке.
+      final only = e['ONLY_FILE'] == null ? null : File(e['ONLY_FILE']!).readAsLinesSync().toSet();
       final all = [
         for (final x in await engine.extensions(refresh: true))
-          if ((info[x.pkg]?.langs.contains(lang) ?? false) && (lang == 'ru' || !x.adult))
-            if (e['ONLY']?.split(',').contains(x.name) ?? true) x,
+          if (lang == '*'
+              ? !x.adult && info[x.pkg] != null
+              : (info[x.pkg]?.langs.contains(lang) ?? false) && (lang == 'ru' || !x.adult))
+            if (e['ONLY']?.split(',').contains(x.name) ?? true)
+              if (only?.contains(x.pkg) ?? true) x,
       ];
       var next = 0;
       Future<void> worker() async {
@@ -59,9 +64,22 @@ void main() {
             if (!x.adult) {
               step = 'source';
               final home = info[x.pkg]!.home;
-              final s = (await engine.sources())
-                  .where((s) => {lang, 'all'}.contains(baseLang(s.lang)))
-                  .firstWhere((s) => Uri.tryParse(s.home ?? '')?.host == home || s.name.startsWith(x.name));
+              final mine = [
+                for (final s in await engine.sources())
+                  if (s.pkg == x.pkg && !s.adult) s,
+              ];
+              int rank(ExtSource s) => switch (baseLang(s.lang)) {
+                'ru' => 0,
+                'en' => 1,
+                'all' => 2,
+                _ => 3,
+              };
+              final s =
+                  (mine.where((s) => lang == '*' || {lang, 'all'}.contains(baseLang(s.lang))).toList()
+                        ..sort((a, b) => rank(a) - rank(b)))
+                      .first;
+              r['langs'] = info[x.pkg]!.langs;
+              r['host'] = home;
               r['home'] = s.home;
               step = 'list';
               final l = await engine.list(s.id, ExtList.popular);
@@ -98,6 +116,41 @@ void main() {
               }
               if (tries.isNotEmpty) r['tries'] = tries;
               if (last != null) throw last;
+              // DEEP=10 — у стольких тайтлов открыть первую, среднюю и последнюю главу.
+              final deep = <String>[];
+              for (final m in l.items.take(int.parse(e['DEEP'] ?? '0'))) {
+                try {
+                  final c = await engine.chapters(s.id, m.url, m.title);
+                  if (c.isEmpty) throw 'нет глав';
+                  for (final k in {0, c.length ~/ 2, c.length - 1}) {
+                    try {
+                      final p = await engine.pages(s.id, (
+                        url: c[k].url,
+                        name: c[k].name,
+                        work: m.url,
+                        title: m.title,
+                      ));
+                      deep.add(
+                        '${m.title} / ${c[k].name}: ${p.length} стр., ${(await engine.image(p.last)).length} байт',
+                      );
+                    } catch (e) {
+                      deep.add(
+                        '${m.title} / ${c[k].name}: ${e is AppError ? '${e.code} ${e.detail.split('\n').first}' : e}',
+                      );
+                    }
+                  }
+                } catch (e) {
+                  deep.add('${m.title}: ${e is AppError ? '${e.code} ${e.detail.split('\n').first}' : e}');
+                }
+              }
+              if (deep.isNotEmpty) r['deep'] = deep;
+              // Поиск — отдельно: без него сайт читается, но найти нужное труднее.
+              try {
+                final q = l.items.first.title;
+                r['search'] = (await engine.list(s.id, ExtList.search, query: q)).items.length;
+              } catch (e) {
+                r['search'] = e is AppError ? '${e.code}' : '$e'.split('\n').first;
+              }
             }
             r['ok'] = true;
           } catch (e) {
@@ -105,15 +158,16 @@ void main() {
             r['error'] = e is AppError ? '${e.code}: ${e.detail}' : '$e';
             r['why'] = e is Error ? '${e.stackTrace}'.split('\n').first : null;
           }
+          if (lang == '*' && r['install'] != null) await engine.remove(x.pkg).catchError((_) {});
           r['ms'] = w.elapsedMilliseconds;
           // Сразу и целиком: сайты проверяются одновременно, общий поток записи этого не терпит.
           out.writeAsStringSync('${jsonEncode(r)}\n', mode: FileMode.append);
         }
       }
 
-      await Future.wait([for (var i = 0; i < 5; i++) worker()]);
+      await Future.wait([for (var i = 0; i < int.parse(e['WORKERS'] ?? '5'); i++) worker()]);
     },
     skip: on ? false : 'нужен настоящий Suwayomi',
-    timeout: const Timeout(Duration(minutes: 40)),
+    timeout: const Timeout(Duration(minutes: 90)),
   );
 }

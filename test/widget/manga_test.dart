@@ -8,6 +8,7 @@ import 'package:koeshelf/features/catalog/works_repository.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/manga_card_screen.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
+import 'package:koeshelf/features/extensions/proven.dart';
 import 'package:koeshelf/features/reader/reader_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -23,6 +24,31 @@ void go(WidgetTester t, String to) => GoRouter.of(t.element(find.byType(Scaffold
 
 void main() {
   setUpAll(loadFonts);
+  setUp(() => provenInTest = (pkg) => pkg.startsWith('test.'));
+  tearDown(() => provenInTest = (_) => false);
+
+  testWidgets('сайт, который у нас не открылся, спрятан под кнопкой и находится по названию', (t) async {
+    provenInTest = (pkg) => pkg == 'test.11';
+    final a = await pumpApp(
+      t,
+      engine: FakeEngine(sources: const [ru, part]),
+      route: '/sources',
+    );
+    await settle(t);
+    expect(find.text('Тест сайт'), findsOneWidget);
+    expect(find.text('Тест разный'), findsNothing);
+    await t.enterText(find.byType(TextField), 'разный');
+    await settle(t);
+    expect(find.text('Тест разный'), findsOneWidget);
+    expect(find.textContaining('у нас не открылся'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '');
+    await settle(t);
+    await t.tap(find.text('Показать сайты, которые у нас не открылись: 1'));
+    await settle(t);
+    expect(find.text('Тест разный'), findsOneWidget);
+    await shot(t, a, 'manga_connect_all');
+    await close(t);
+  });
 
   testWidgets('пусто → сайт из готового списка → манга с него → глава', (t) async {
     final e = FakeEngine(sources: const [ru, grown, en]);

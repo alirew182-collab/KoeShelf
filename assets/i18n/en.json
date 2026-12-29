@@ -2502,5 +2502,8 @@
   "Голос пойдёт мимо «Доступа»": "Voice will bypass Access",
   "Разговор соединяет устройства напрямую, поэтому участники увидят ваш настоящий адрес (IP). Переписка и чтение вместе останутся под защитой.": "A call connects devices directly, so participants will see your real address (IP). Chat and reading together stay protected.",
   "Войти напрямую": "Join directly",
-  "Бесплатно, не во всех странах": "Free, not in every country"
+  "Бесплатно, не во всех странах": "Free, not in every country",
+  "у нас не открылся": "did not open for us",
+  "Показать сайты, которые у нас не открылись: {0}": "Show sites that did not open for us: {0}",
+  "Выберите, откуда читать, и нажмите «Подключить». Все сайты в списке мы открывали сами, без входа. Ведут их другие люди, за содержимое мы не отвечаем.": "Choose where to read from and press “Connect”. We opened every site in this list ourselves, without signing in. Other people run them, and we are not responsible for their content."
 }

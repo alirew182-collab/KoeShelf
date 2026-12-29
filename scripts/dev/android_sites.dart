@@ -3,6 +3,7 @@
 // Ставить только в эмулятор: сборка занимает место обычного приложения. Сайты 18+ лишь подключаются, содержимое не запрашивается.
 // Настройки: --dart-define=SITES_LANG=ru, --dart-define=PROVEN=true — только сайты из `proven.dart`.
 import 'dart:convert';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
@@ -36,9 +37,15 @@ Future<void> main() async {
     await engine.addRepo(defaultRepo);
     final bytes = await Dio().get<List<int>>(defaultRepo, options: Options(responseType: ResponseType.bytes));
     final info = readStoreIndex(bytes.data!);
+    // Повторить только эти расширения: adb push список /data/local/tmp/only.txt
+    final f = File('/data/local/tmp/only.txt');
+    final only = f.existsSync() ? f.readAsLinesSync().toSet() : null;
     final all = [
       for (final x in await engine.extensions(refresh: true))
-        if ((info[x.pkg]?.langs.contains(lang) ?? false) && (!onlyProven || proven(x.pkg))) x,
+        if ((lang == '*' ? !x.adult && info[x.pkg] != null : info[x.pkg]?.langs.contains(lang) ?? false) &&
+            (!onlyProven || proven(x.pkg)) &&
+            (only?.contains(x.pkg) ?? true))
+          x,
     ];
     var next = 0, done = 0;
     Future<void> worker() async {
@@ -50,12 +57,19 @@ Future<void> main() async {
       }
     }
 
-    await Future.wait([for (var i = 0; i < 6; i++) worker()]);
+    await Future.wait([for (var i = 0; i < (lang == '*' ? 10 : 6); i++) worker()]);
     say({'done': all.length});
   } catch (e) {
     say({'done': 0, 'error': '$e'});
   }
 }
+
+int _rank(ExtSource s) => switch (baseLang(s.lang)) {
+  'ru' => 0,
+  'en' => 1,
+  'all' => 2,
+  _ => 3,
+};
 
 Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) async {
   final r = <String, Object?>{'name': x.name, 'pkg': x.pkg, 'adult': x.adult};
@@ -65,8 +79,10 @@ Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) 
     if (!x.adult) {
       step = 'source';
       final s = (await engine.sources())
-          .where((s) => s.pkg == x.pkg && {lang, 'all'}.contains(baseLang(s.lang)))
-          .first;
+          .where(
+            (s) => s.pkg == x.pkg && !s.adult && (lang == '*' || {lang, 'all'}.contains(baseLang(s.lang))),
+          )
+          .reduce((a, b) => _rank(b) < _rank(a) ? b : a);
       step = 'list';
       final l = await engine.list(s.id, ExtList.popular);
       r['list'] = l.items.length;
@@ -97,6 +113,11 @@ Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) 
         }
       }
       if (last != null) throw last;
+      try {
+        r['search'] = (await engine.list(s.id, ExtList.search, query: l.items.first.title)).items.length;
+      } catch (e) {
+        r['search'] = e is AppError ? e.code : '$e'.split('\n').first;
+      }
     }
     r['ok'] = true;
   } catch (e) {
@@ -104,5 +125,6 @@ Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) 
     r['step'] = step;
     r['error'] = d.length > 200 ? d.substring(0, 200) : d;
   }
+  if (lang == '*' && r['step'] != 'install') await engine.remove(x.pkg).catchError((_) {});
   return r;
 }

@@ -2,6 +2,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koeshelf/app/providers.dart';
+import 'package:koeshelf/features/extensions/proven.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,9 @@ import '../fake_engine.dart';
 import 'harness.dart';
 
 void main() {
+  setUp(() => provenInTest = (pkg) => pkg.startsWith('test.'));
+  tearDown(() => provenInTest = (_) => false);
+
   for (final size in [phone, const Size(1280, 800)]) {
     testWidgets(
       'ссылка репозитория → предупреждение → установка → каталог → карточка с главами ${size.width}',
