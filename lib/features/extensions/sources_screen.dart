@@ -12,16 +12,11 @@ import '../../core/i18n.dart';
 import '../../core/text/normalize.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
-import '../chapters/chapters_list.dart' show chapterLanguages;
 import 'engine.dart';
 import 'extensions_repository.dart';
+import 'languages.dart';
 
-String languageName(String code) => switch (code.toLowerCase()) {
-  'all' || 'multi' || '' => tr('Все языки'),
-  final c => chapterLanguages[c.split('-').first] ?? c.toUpperCase(),
-};
-
-/// «Источники»: откуда приложение берёт главы. MangaDex встроен, остальное подключает сам человек.
+/// «Подключить сайт»: откуда читать. Список сайтов готов сразу, выбирает из него сам человек.
 class SourcesScreen extends ConsumerStatefulWidget {
   const SourcesScreen({super.key, this.add});
 
@@ -36,7 +31,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   var repos = <ExtRepo>[];
   var exts = <Ext>[];
   final busy = <String>{};
-  bool ready = false, loading = true, any = false;
+  bool ready = false, loading = true, adult = false;
   double? part;
   String? error;
 
@@ -67,9 +62,15 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       await repo.load();
       ready = await engine.ready();
       if (ready) {
+        // Своя ссылка важнее: без готового списка экран всё равно работает.
+        try {
+          await repo.ensureDefault();
+        } catch (e) {
+          error = errorText(e);
+        }
         if (refresh) await repo.refresh(force: true);
         repos = await engine.repos();
-        exts = await engine.extensions(refresh: refresh && repos.isNotEmpty);
+        exts = refresh && repos.isNotEmpty ? await engine.extensions(refresh: true) : await repo.offers();
       }
     } catch (e) {
       error = errorText(e);
@@ -78,17 +79,19 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   }
 
   /// На Windows расширениям нужна отдельная программа: скачиваем её только после согласия.
-  Future<bool> _prepare() async {
+  Future<bool> _prepare({bool agreed = false}) async {
     if (await engine.ready()) return true;
     if (!mounted) return false;
-    final ok = await confirm(
-      context,
-      tr('Скачать {0} для работы источников?', [formatBytes(engine.download)]),
-      tr(
-        'На компьютере источники выполняет открытая программа Suwayomi вместе с Java. Скачаем их с официальных страниц один раз и проверим, что файлы не подменили. Всё лежит в папке приложения и работает, только пока вы читаете.',
-      ),
-      action: tr('Скачать'),
-    );
+    final ok =
+        agreed ||
+        await confirm(
+          context,
+          tr('Скачать {0} для работы источников?', [formatBytes(engine.download)]),
+          tr(
+            'На компьютере источники выполняет открытая программа Suwayomi вместе с Java. Скачаем их с официальных страниц один раз и проверим, что файлы не подменили. Всё лежит в папке приложения и работает, только пока вы читаете.',
+          ),
+          action: tr('Скачать'),
+        );
     if (!ok || !mounted) return false;
     setState(() => part = 0);
     try {
@@ -120,10 +123,10 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
           (copied.contains('.json') || copied.contains('.pb') || copied.contains('url='));
       link = await askText(
         context,
-        tr('Добавить репозиторий'),
+        tr('Свой список сайтов'),
         initial: fits ? copied.trim() : '',
-        hint: 'https://…/index.min.json',
-        help: tr('Вставьте ссылку на репозиторий расширений. Её дают на странице самого репозитория.'),
+        hint: 'https://…/index.pb',
+        help: tr('Вставьте ссылку на список сайтов для Mihon. Её дают на странице самого списка.'),
         action: tr('Дальше'),
       );
     }
@@ -162,13 +165,14 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     if (x.adult &&
         !await confirm(
           context,
-          tr('Источник для взрослых'),
-          tr('«{0}» помечен как источник с материалами 18+. Он не попадёт в общий поиск.', [x.name]),
-          action: tr('Мне есть 18, установить'),
+          tr('Сайт для взрослых'),
+          tr('«{0}» помечен как сайт с материалами 18+. Он не попадёт в общий поиск.', [x.name]),
+          action: tr('Мне есть 18, подключить'),
         )) {
       return;
     }
-    if (mounted) await _do(x, repo.install, done: tr('«{0}» установлен. Можно искать и читать.', [x.name]));
+    // Без всплывающей надписи: она закрывала бы кнопку «Читать», которая появляется в этот момент.
+    if (mounted) await _do(x, repo.install);
   }
 
   @override
@@ -177,31 +181,59 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     return ListenableBuilder(
       listenable: r,
       builder: (context, _) {
-        final q = normalize(_find.text), lang = ref.watch(settingsProvider).contentLanguage;
-        bool mine(Ext x) =>
-            any || q.isNotEmpty || {'all', 'multi', lang}.contains(x.lang.toLowerCase().split('-').first);
+        final q = normalize(_find.text), want = ref.watch(settingsProvider).mangaLangs;
+        bool mine(Ext x) => fitsLangs(r.langsOf(x), want);
+        final counts = <String, int>{};
+        for (final x in exts) {
+          if (!adult && x.adult) continue;
+          for (final l in r.langsOf(x)) {
+            counts[l] = (counts[l] ?? 0) + 1;
+          }
+        }
         final installed = [
           for (final x in exts)
             if (x.installed) x,
         ];
         final offered = [
           for (final x in exts)
-            if (!x.installed && mine(x) && (q.isEmpty || normalize(x.name).contains(q))) x,
+            if (!x.installed &&
+                (adult || !x.adult) &&
+                mine(x) &&
+                (q.isEmpty || normalize(x.name).contains(q)))
+              x,
         ];
-        final hidden = exts.where((x) => !x.installed && !mine(x)).length;
+        // Сначала сайты только на выбранных языках, потом многоязычные.
+        int rank(Ext x) => r.langsOf(x).every(want.contains) ? 0 : 1;
+        offered.sort((a, b) {
+          final x = rank(a), y = rank(b);
+          return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        });
+        final grown = adult ? 0 : exts.where((x) => !x.installed && x.adult && mine(x)).length;
         return Scaffold(
           appBar: AppBar(
-            title: Text(tr('Источники')),
+            title: Text(tr('Подключить сайт')),
             actions: [
-              if (repos.isNotEmpty)
+              if (ready)
                 IconButton(
-                  tooltip: tr('Проверить обновления'),
+                  tooltip: tr('Обновить'),
                   icon: const Icon(Icons.refresh_rounded),
                   onPressed: loading ? null : () => _load(refresh: true),
                 ),
               const SizedBox(width: 8),
             ],
           ),
+          bottomNavigationBar: r.sources.isEmpty
+              ? null
+              : SafeArea(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(p, 8, p, 12),
+                    child: FilledButton.icon(
+                      onPressed: () => context.go('/manga'),
+                      icon: const Icon(Icons.auto_stories_rounded),
+                      label: Text(tr('Читать')),
+                    ),
+                  ),
+                ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 32),
             children: [
@@ -230,16 +262,33 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 16, p, 0),
                   child: Text(e, style: TextStyle(color: t.colorScheme.error)),
                 ),
-              SectionHeader(tr('Подключены')),
-              ListTile(
-                contentPadding: EdgeInsets.symmetric(horizontal: p),
-                leading: const Icon(Icons.verified_outlined),
-                title: const Text('MangaDex'),
-                subtitle: Text(tr('Встроен и работает сразу. Главы на многих языках, без оплаты.')),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => context.go('/catalog'),
-              ),
-              for (final s in r.sources)
+              if (!ready && !loading && part == null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 24),
+                  child: EmptyState(
+                    icon: Icons.download_rounded,
+                    title: tr('Один раз подготовим чтение'),
+                    text: tr(
+                      'Сайты на компьютере открывает бесплатная программа Suwayomi вместе с Java. Скачаем её с официальных страниц и проверим, что файлы не подменили. Потом появится список сайтов.',
+                    ),
+                    action: tr('Скачать {0}', [formatBytes(engine.download)]),
+                    onAction: () async {
+                      if (await _prepare(agreed: true)) await _load();
+                    },
+                  ),
+                ),
+              if (ready && r.sources.isEmpty && repos.isNotEmpty)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(p, 16, p, 0),
+                  child: Text(
+                    tr(
+                      'Выберите, откуда читать, и нажмите «Подключить». Сайты добавляет сообщество, мы их не проверяли: подключайте те, которым доверяете.',
+                    ),
+                    style: t.textTheme.bodyMedium,
+                  ),
+                ),
+              if (r.sources.isNotEmpty) SectionHeader(tr('Подключены')),
+              for (final s in inLangs(r.sources, want))
                 ListTile(
                   contentPadding: EdgeInsets.symmetric(horizontal: p),
                   leading: Icon(
@@ -249,47 +298,45 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   title: Text(s.name),
                   subtitle: Text(
                     r.problems[s.id] ??
-                        [languageName(s.lang), if (s.adult) '18+', tr('добавили вы')].join(' · '),
+                        [
+                          languageName(s.lang),
+                          if (s.adult) '18+',
+                          if (s.mixed) tr('есть разделы 18+'),
+                        ].join(' · '),
                   ),
                   trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () => context.push('/source/${s.id}'),
                 ),
-              if (installed.isNotEmpty) ...[
-                SectionHeader(tr('Установленные расширения')),
-                for (final x in installed) _row(x, p),
-              ],
-              if (repos.isEmpty && !loading)
+              if (repos.isEmpty && !loading && ready)
                 Padding(
                   padding: EdgeInsets.fromLTRB(p, 24, p, 0),
                   child: Text(
                     tr(
-                      'Не хватает произведений? Другие сайты подключаются по ссылке на набор источников для Mihon. Есть такая ссылка — нажмите «Добавить по ссылке», и сайты появятся здесь, в поиске и на карточках. Без неё всё остальное работает как обычно.',
+                      'Списка сайтов нет. Нажмите «Обновить» вверху или добавьте свой список по ссылке для Mihon.',
                     ),
                     style: t.textTheme.bodyMedium,
                   ),
                 ),
-              // Кнопка в самом списке: поверх него она закрывала текст.
-              if (part == null)
+              if (repos.isNotEmpty) ...[
+                SectionHeader(tr('Можно подключить')),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(p, 16, p, 0),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: OutlinedButton.icon(
-                      onPressed: loading ? null : _add,
-                      icon: const Icon(Icons.add_link_rounded),
-                      label: Text(tr('Добавить по ссылке')),
-                    ),
+                  padding: EdgeInsets.fromLTRB(p, 0, p, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr('На каком языке читать'), style: t.textTheme.titleSmall),
+                      const SizedBox(height: 8),
+                      LanguageBar(counts),
+                    ],
                   ),
                 ),
-              if (repos.isNotEmpty) ...[
-                SectionHeader(tr('Можно установить')),
                 Padding(
                   padding: EdgeInsets.fromLTRB(p, 0, p, 8),
                   child: TextField(
                     controller: _find,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: tr('Название расширения'),
+                      hintText: tr('Название сайта'),
                       prefixIcon: const Icon(Icons.search_rounded),
                     ),
                   ),
@@ -303,38 +350,44 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                 if (offered.isEmpty && !loading)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p, vertical: 8),
-                    child: Text(tr('Ничего не нашлось')),
+                    child: Text(tr('На выбранных языках ничего не нашлось. Отметьте ещё один язык.')),
                   ),
-                if (hidden > 0)
+                if (grown > 0)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p - 8),
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => setState(() => any = true),
-                        child: Text(tr('Показать на других языках: {0}', [hidden])),
+                        onPressed: () => setState(() => adult = true),
+                        child: Text(tr('Показать сайты 18+: {0}', [grown])),
                       ),
                     ),
                   ),
-                SectionHeader(tr('Репозитории')),
+                if (installed.isNotEmpty) ...[
+                  SectionHeader(tr('Обновить или отключить')),
+                  for (final x in installed) _row(x, p),
+                ],
+                SectionHeader(tr('Списки сайтов')),
                 for (final x in repos)
                   ListTile(
                     contentPadding: EdgeInsets.symmetric(horizontal: p),
                     leading: const Icon(Icons.inventory_2_outlined),
                     title: Text(x.name),
                     subtitle: Text(
-                      tr('{0} · добавили вы, мы не проверяли', [Uri.tryParse(x.url)?.host ?? x.url]),
+                      x.key.toLowerCase() == defaultRepoKey
+                          ? tr('Подключён сразу. Сайты добавляет сообщество, мы их не проверяли.')
+                          : tr('{0} · добавили вы, мы не проверяли', [Uri.tryParse(x.url)?.host ?? x.url]),
                     ),
                     trailing: IconButton(
-                      tooltip: tr('Убрать репозиторий'),
+                      tooltip: tr('Убрать список'),
                       icon: const Icon(Icons.delete_outline_rounded),
                       onPressed: () async {
                         if (!await confirm(
                           context,
                           tr('Убрать «{0}»?', [x.name]),
                           Platform.isAndroid
-                              ? tr('Его источники выключатся, пока вы не добавите эту ссылку снова.')
-                              : tr('Установленные расширения останутся, но перестанут обновляться.'),
+                              ? tr('Его сайты отключатся, пока вы не добавите эту ссылку снова.')
+                              : tr('Подключённые сайты останутся, но перестанут обновляться.'),
                           action: tr('Убрать'),
                         )) {
                           return;
@@ -345,6 +398,19 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                     ),
                   ),
               ],
+              // Кнопка в самом списке: поверх него она закрывала текст.
+              if (part == null && (ready || widget.add != null))
+                Padding(
+                  padding: EdgeInsets.fromLTRB(p, 16, p, 0),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: OutlinedButton.icon(
+                      onPressed: loading ? null : _add,
+                      icon: const Icon(Icons.add_link_rounded),
+                      label: Text(tr('Добавить по ссылке')),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -353,10 +419,19 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   }
 
   Widget _row(Ext x, double p) {
+    final langs = repo.langsOf(x), want = ref.read(settingsProvider).mangaLangs;
+    final known = langs.where(want.contains).toList();
     final note = [
-      languageName(x.lang),
-      x.version,
+      // У многоязычного сайта называем выбранные языки, а не все сорок.
+      if (langs.length == 1)
+        languageName(langs.single)
+      else ...[
+        for (final l in known.take(3)) languageName(l),
+        tr('языков: {0}', [langs.length]),
+      ],
+      if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
       if (x.adult) '18+',
+      if (x.mixed) tr('есть разделы 18+'),
       if (x.obsolete) tr('больше не поддерживается'),
     ].join(' · ');
     return ListTile(
@@ -369,20 +444,20 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       trailing: busy.contains(x.pkg)
           ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.5))
           : !x.installed
-          ? FilledButton.tonal(onPressed: () => _install(x), child: Text(tr('Установить')))
+          ? FilledButton.tonal(onPressed: () => _install(x), child: Text(tr('Подключить')))
           : Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (x.update) TextButton(onPressed: () => _do(x, repo.install), child: Text(tr('Обновить'))),
                 IconButton(
-                  tooltip: tr('Удалить расширение'),
+                  tooltip: tr('Отключить'),
                   icon: const Icon(Icons.delete_outline_rounded),
                   onPressed: () async {
                     if (await confirm(
                           context,
-                          tr('Удалить «{0}»?', [x.name]),
-                          tr('Скачанные главы и место чтения останутся. Новые главы из него не откроются.'),
-                          action: tr('Удалить'),
+                          tr('Отключить «{0}»?', [x.name]),
+                          tr('Скачанные главы и место чтения останутся. Новые главы оттуда не откроются.'),
+                          action: tr('Отключить'),
                         ) &&
                         mounted) {
                       await _do(x, repo.remove);

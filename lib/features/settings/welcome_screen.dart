@@ -149,7 +149,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                   Text(tr('Остальное всегда рядом, в меню.'), style: t.textTheme.bodyLarge),
                   const SizedBox(height: 22),
                   for (final (icon, name, text, route) in [
-                    (Icons.auto_stories_rounded, tr('Читать'), tr('Манга, манхва и книги'), '/catalog'),
+                    (Icons.auto_stories_rounded, tr('Читать'), tr('Манга и манхва'), '/manga'),
                     (Icons.live_tv_rounded, tr('Смотреть'), tr('Аниме и видео'), '/anime'),
                     (
                       Icons.headphones_rounded,

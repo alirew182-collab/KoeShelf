@@ -2,12 +2,17 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/extensions_repository.dart' show defaultRepo, defaultRepoKey;
 
 /// Движок расширений для проверок: один репозиторий, расширения с источниками, всё с пометкой «Тест».
 class FakeEngine implements ExtensionEngine {
   FakeEngine({this.prepared = true, List<ExtSource>? sources})
     : _all = sources ?? const [ExtSource('11', 'Тест источник', 'ru', latest: true)];
   bool prepared;
+
+  /// Списка по ссылке не достать.
+  bool offline = false;
+  String key = defaultRepoKey;
   final List<ExtSource> _all;
   final repoList = <ExtRepo>[];
   final installed = <String>{};
@@ -49,7 +54,8 @@ class FakeEngine implements ExtensionEngine {
   Future<List<ExtRepo>> repos() async => repoList;
   @override
   Future<ExtRepo> addRepo(String url) async {
-    final r = ExtRepo(url, 'Тест репозиторий', key: 'ab');
+    if (offline) throw extError('net', '');
+    final r = ExtRepo(url, 'Тест репозиторий', key: url == defaultRepo ? key : 'ab');
     repoList.add(r);
     return r;
   }
@@ -66,6 +72,7 @@ class FakeEngine implements ExtensionEngine {
           lang: s.lang,
           version: '1.4.1',
           adult: s.adult,
+          mixed: s.mixed,
           installed: installed.contains(s.id),
         ),
   ];
@@ -83,6 +90,11 @@ class FakeEngine implements ExtensionEngine {
     ExtFilter('check', 'Тест завершено', value: false),
     ExtFilter('tri', 'Тест жанр', value: 0),
     ExtFilter('select', 'Тест порядок', value: 0, values: ['первый', 'второй']),
+    ExtFilter(
+      'group',
+      'Тест жанры',
+      items: [for (var i = 1; i < 9; i++) ExtFilter('tri', 'Тест жанр $i', value: 0)],
+    ),
   ];
 
   void _check(String source, String what) {

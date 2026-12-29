@@ -121,7 +121,7 @@ class _CatalogScreenState extends ConsumerState<CatalogScreen> {
     final p = pagePadding(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(tr('Читать')),
+        title: Text(tr('Каталог')),
         actions: [
           IconButton(
             tooltip: tr('Поиск'),

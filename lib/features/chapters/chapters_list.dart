@@ -7,6 +7,7 @@ import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
+import '../extensions/engine.dart' show ExtSource;
 import '../extensions/extensions_repository.dart' show extensionsPossible;
 import '../extensions/sources_screen.dart' show pickSource;
 import '../reader/translate.dart';
@@ -115,14 +116,19 @@ Map<String, String> get chapterLanguages => {
 
 /// «Читать здесь»: главы, которые источник разрешает открывать внутри приложения.
 class ChaptersList extends ConsumerStatefulWidget {
-  const ChaptersList(this.work, {super.key});
+  const ChaptersList(this.work, {super.key, this.source});
   final Work work;
+
+  /// Только главы этого подключённого сайта, без других языков и перевода: для «Читать».
+  final ExtSource? source;
   @override
   ConsumerState<ChaptersList> createState() => _ChaptersListState();
 }
 
 class _ChaptersListState extends ConsumerState<ChaptersList> {
-  late String language = ref.read(settingsProvider).contentLanguage;
+  late String language = widget.source == null
+      ? ref.read(settingsProvider).contentLanguage
+      : ref.read(extensionsProvider).languageOf(widget.source!);
   bool loading = true, all = false, newFirst = false;
 
   /// Человек сам нажал «Обновить главы»: ход и ошибку показываем и над готовым списком.
@@ -142,7 +148,10 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
   /// Недостающие главы берутся с другого языка: их читают с переводом.
   bool get mixed {
     final s = ref.read(settingsProvider);
-    return language == s.contentLanguage && s.canTranslate && otherLanguage(language).isNotEmpty;
+    return widget.source == null &&
+        language == s.contentLanguage &&
+        s.canTranslate &&
+        otherLanguage(language).isNotEmpty;
   }
 
   int get id => widget.work.id;
@@ -161,13 +170,17 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
       error = null;
     });
     try {
-      final n = await ref.read(chaptersProvider).sync(id, language, force: force);
-      unknown = n == null;
+      if (widget.source case final s?) {
+        await ref.read(chaptersProvider).syncSource(id, s.id);
+      } else {
+        final n = await ref.read(chaptersProvider).sync(id, language, force: force);
+        unknown = n == null;
+      }
     } catch (e) {
       error = errorText(e);
     }
     // Своих глав нет или их мало: узнаём, что есть на другом языке.
-    if (mounted && error == null && (mixed || language != 'en')) {
+    if (mounted && widget.source == null && error == null && (mixed || language != 'en')) {
       final repo = ref.read(chaptersProvider), l = await repo.watch(id, language).first;
       final more = mixed && otherLanguage(language).isNotEmpty ? otherLanguage(language) : 'en';
       if (!mounted) return;
@@ -192,6 +205,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
     // Главы ранобэ MangaDex не хранит.
     if (text) return const SizedBox.shrink();
     var list = ref.watch(chapterListProvider((id, language))).value ?? const <Chapter>[];
+    if (widget.source case final s?) list = [...list.where((c) => c.source == 'ext:${s.id}')];
     final own = list.length;
     var read = ref.watch(chapterProgressProvider(id)).value ?? const <String, ChapterProgressData>{};
     if (mixed) {
@@ -234,29 +248,30 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
           trailing: Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              PopupMenuButton<String>(
-                tooltip: tr('Язык глав'),
-                onSelected: (v) {
-                  setState(() {
-                    language = v;
-                    team = null;
-                    all = false;
-                    _find.clear();
-                  });
-                  _sync();
-                },
-                itemBuilder: (_) => [
-                  for (final l in chapterLanguages.entries)
-                    CheckedPopupMenuItem(value: l.key, checked: l.key == language, child: Text(l.value)),
-                ],
-                child: Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Text(
-                    chapterLanguages[language] ?? language,
-                    style: t.textTheme.labelLarge!.copyWith(color: t.colorScheme.primary),
+              if (widget.source == null)
+                PopupMenuButton<String>(
+                  tooltip: tr('Язык глав'),
+                  onSelected: (v) {
+                    setState(() {
+                      language = v;
+                      team = null;
+                      all = false;
+                      _find.clear();
+                    });
+                    _sync();
+                  },
+                  itemBuilder: (_) => [
+                    for (final l in chapterLanguages.entries)
+                      CheckedPopupMenuItem(value: l.key, checked: l.key == language, child: Text(l.value)),
+                  ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Text(
+                      chapterLanguages[language] ?? language,
+                      style: t.textTheme.labelLarge!.copyWith(color: t.colorScheme.primary),
+                    ),
                   ),
                 ),
-              ),
               PopupMenuButton<String>(
                 onSelected: (v) {
                   switch (v) {
@@ -279,7 +294,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                 },
                 itemBuilder: (_) => [
                   PopupMenuItem(value: 'refresh', child: Text(tr('Обновить главы'))),
-                  if (extensionsPossible)
+                  if (extensionsPossible && widget.source == null)
                     PopupMenuItem(value: 'source', child: Text(tr('Выбрать источник глав'))),
                   PopupMenuItem(
                     value: 'order',
@@ -346,7 +361,9 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
           Padding(
             padding: EdgeInsets.symmetric(horizontal: p),
             child: _none(
-              (unknown
+              (widget.source != null
+                  ? tr('На этом сайте глав пока нет.')
+                  : unknown
                   ? tr('Среди подключённых источников этого произведения нет. Ниже — сайты, где его читают.')
                   : tr('Глав на этом языке пока нет: {0}. Можно выбрать другой язык справа.', [
                       chapterLanguages[language] ?? language,
@@ -473,7 +490,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
     children: [
       Text(text),
       // Без подключённых источников искать негде: кнопка увела бы с карточки в никуда.
-      if (extensionsPossible && ref.read(extensionsProvider).sources.isNotEmpty)
+      if (widget.source == null && extensionsPossible && ref.read(extensionsProvider).sources.isNotEmpty)
         OutlinedButton(onPressed: _source, child: Text(tr('Найти в источниках'))),
     ],
   );
@@ -484,7 +501,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
 
   void _open(Chapter c) => c.externalUrl != null
       ? openSource(context, source: 'web', query: '', url: c.externalUrl!, work: id)
-      : openChapter(context, ref, c);
+      : openChapter(context, ref, c, plain: widget.source != null);
 
   /// Прочитана в любом переводе — значит прочитана.
   static ChapterProgressData? _best(List<Chapter> g, Map<String, ChapterProgressData> read) =>

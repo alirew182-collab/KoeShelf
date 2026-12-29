@@ -107,9 +107,7 @@ void main() {
     await settle(t);
 
     // Своё произведение.
-    await t.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
-    await t.sendKeyEvent(LogicalKeyboardKey.digit2);
-    await t.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await t.tap(find.text('Каталог'));
     await settle(t);
     await t.tap(find.byTooltip('Ещё').first);
     await t.pumpAndSettle();

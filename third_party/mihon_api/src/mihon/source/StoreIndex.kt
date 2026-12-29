@@ -140,7 +140,8 @@ class StoreIndex(private val network: NetworkHelper, private val json: Json, pri
             JSONObject().put("pkg", e.packageName).put("name", e.name)
                 .put("lang", e.sources.map { it.language }.toSet().singleOrNull() ?: "all")
                 .put("version", e.versionName).put("code", e.versionCode)
-                .put("adult", e.contentWarning >= Warning.MIXED).put("apk", e.resources.apkUrl).put("repo", url)
+                .put("adult", e.contentWarning == Warning.NSFW)
+                .put("mixed", e.contentWarning == Warning.MIXED).put("apk", e.resources.apkUrl).put("repo", url)
         }
     }
 

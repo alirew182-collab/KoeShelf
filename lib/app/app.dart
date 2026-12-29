@@ -49,7 +49,8 @@ import 'language.dart';
 import 'lock.dart';
 import 'providers.dart';
 import '../core/i18n.dart';
-import '../features/extensions/extensions_repository.dart' show extensionsPossible;
+import '../features/extensions/manga_card_screen.dart';
+import '../features/extensions/manga_screen.dart';
 import '../features/extensions/source_screen.dart';
 import '../features/extensions/sources_screen.dart';
 
@@ -62,7 +63,7 @@ class _Section {
 /// Пять главных разделов. Остальное — внутри них, поэтому меню помещается целиком.
 List<_Section> get _sections => [
   _Section('/', tr('Главная'), Icons.home_outlined, Icons.home_rounded),
-  _Section('/catalog', tr('Читать'), Icons.auto_stories_outlined, Icons.auto_stories_rounded),
+  _Section('/manga', tr('Читать'), Icons.auto_stories_outlined, Icons.auto_stories_rounded),
   _Section('/anime', tr('Смотреть'), Icons.live_tv_outlined, Icons.live_tv_rounded),
   _Section('/rooms', tr('Вместе'), Icons.groups_outlined, Icons.groups_rounded),
   _Section('/library', tr('Моё'), Icons.bookmark_border_rounded, Icons.bookmark_rounded),
@@ -78,7 +79,7 @@ List<_Section> get _wide => [
 /// Какой раздел подсветить на внутреннем экране.
 String sectionOf(String path, {bool wide = false}) {
   bool any(List<String> l) => l.any((p) => path == p || path.startsWith('$p/'));
-  if (any(['/catalog', '/work', '/advise', '/search', '/reading', '/sources', '/source'])) return '/catalog';
+  if (any(['/manga', '/sources', '/source'])) return '/manga';
   if (any(['/anime', '/dubs', '/sites', '/channels', '/channel', '/review'])) return '/anime';
   if (any(['/rooms', '/room', '/space'])) return '/rooms';
   if (wide && any(['/studio', '/guides', '/settings'])) return path;
@@ -94,11 +95,8 @@ String sectionOf(String path, {bool wide = false}) {
 /// Вкладки внутри раздела.
 List<(String, String)> _tabs(String path) {
   final watch = [('/anime', tr('Аниме')), ('/dubs', tr('Озвучка манги')), ('/sites', tr('Сайты'))];
-  final read = [
-    ('/catalog', tr('Каталог')),
-    if (extensionsPossible) ('/sources', tr('Источники')),
-    ('/reading', tr('Сайты')),
-  ];
+  // Каталог открывается с главной. «Читать» живёт отдельно и только с подключённых сайтов.
+  final read = [('/catalog', tr('Каталог')), ('/reading', tr('Сайты'))];
   final mine = [
     ('/library', tr('Полка')),
     ('/history', tr('История')),
@@ -154,6 +152,19 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
               sort: s.uri.queryParameters['sort'],
               dubbed: s.uri.queryParameters['dubbed'] == '1',
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/manga',
+          pageBuilder: (_, s) =>
+              _fade(s, MangaScreen(key: ValueKey(s.uri.toString()), query: s.uri.queryParameters['q'] ?? '')),
+        ),
+        GoRoute(
+          path: '/manga/:id',
+          builder: (_, s) => MangaCardScreen(
+            int.tryParse(s.pathParameters['id']!) ?? -1,
+            key: ValueKey(s.uri.toString()),
+            source: s.uri.queryParameters['source'],
           ),
         ),
         GoRoute(
@@ -267,6 +278,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
       parentNavigatorKey: rootKey,
       builder: (_, s) => ReaderScreen.chapter(
         s.pathParameters['id']!,
+        plain: s.uri.queryParameters['plain'] == '1',
         key: ValueKey(s.uri.toString()),
         at: int.tryParse(s.uri.queryParameters['p'] ?? ''),
       ),

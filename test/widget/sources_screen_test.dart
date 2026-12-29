@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/extensions_repository.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../fake_engine.dart';
@@ -22,16 +23,16 @@ void main() {
               '/sources?add=${Uri.encodeQueryComponent('tachiyomi://add-repo?url=https://a.test/index.min.json')}',
         );
         await settle(t);
-        expect(find.text('MangaDex'), findsOneWidget);
         expect(find.text('Подключить a.test?'), findsOneWidget);
         expect(find.textContaining('Мы этот репозиторий не проверяли'), findsOneWidget);
-        expect(e.repoList, isEmpty);
-        await t.tap(find.text('Подключить'));
+        // Готовый список подключён сам, чужой — только после согласия.
+        expect(e.repoList.map((r) => r.url), [defaultRepo]);
+        await t.tap(find.widgetWithText(FilledButton, 'Подключить').last);
         await settle(t);
-        expect(e.repoList.single.url, 'https://a.test/index.min.json');
+        expect(e.repoList.last.url, 'https://a.test/index.min.json');
         await shot(t, a, 'sources_${size.width.round()}');
-        await t.ensureVisible(find.text('Установить'));
-        await t.tap(find.text('Установить'));
+        await t.ensureVisible(find.text('Подключить'));
+        await t.tap(find.text('Подключить'));
         await settle(t);
         expect(e.installed, {'11'});
         final row = find.widgetWithText(ListTile, 'Тест источник').first;

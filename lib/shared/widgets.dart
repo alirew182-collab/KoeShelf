@@ -262,7 +262,8 @@ class WorkTile extends StatelessWidget {
               text: card.maxDubbed == null ? '${card.dubs}' : tr('до {0}', [formatChapter(card.maxDubbed!)]),
             ),
       corner: card.library?.favorite ?? false ? const Badge2(icon: Icons.favorite_rounded) : null,
-      onTap: () => context.push('/work/${w.id}'),
+      // Манга с подключённого сайта открывается своей карточкой.
+      onTap: () => context.push(w.source.startsWith('ext:') ? '/manga/${w.id}' : '/work/${w.id}'),
     );
   }
 }

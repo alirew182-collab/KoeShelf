@@ -13,6 +13,7 @@ void main() {
     'home': '/',
     'dubs': '/dubs',
     'animes': '/anime',
+    'manga': '/manga',
     'catalog': '/catalog',
     'search': '/search?q=Башня',
     'work': '/work/{id}',

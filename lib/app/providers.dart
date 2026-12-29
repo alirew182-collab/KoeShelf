@@ -56,6 +56,9 @@ final extensionsProvider = Provider((ref) {
     ref.watch(worksProvider),
     ref.watch(extensionEngineProvider),
     own: () => ref.read(settingsProvider).contentLanguage,
+    fetch: (url) async =>
+        (await ref.read(dioProvider).get<List<int>>(url, options: Options(responseType: ResponseType.bytes)))
+            .data!,
   );
   extImages = r.image;
   ref.onDispose(r.dispose);

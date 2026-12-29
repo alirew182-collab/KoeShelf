@@ -57,7 +57,7 @@ private class ExtError(val code: String, message: String) : Exception(message)
  * приложения и принимается, только если подписан ключом, который объявил добавленный пользователем репозиторий.
  */
 class ExtensionHost private constructor(private val app: Application) {
-    private class Loaded(val name: String, val code: Long, val adult: Boolean, val key: String, val sources: List<Source>)
+    private class Loaded(val name: String, val code: Long, val adult: Boolean, val mixed: Boolean, val key: String, val sources: List<Source>)
 
     private val main = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -199,7 +199,7 @@ class ExtensionHost private constructor(private val app: Application) {
             if (pkg in listed) continue
             val x = live[pkg]
             out += JSONObject().put("pkg", pkg).put("name", x?.name ?: pkg).put("lang", langOf(x?.sources.orEmpty()))
-                .put("version", "").put("code", x?.code ?: 0L).put("adult", x?.adult ?: false).put("repo", "")
+                .put("version", "").put("code", x?.code ?: 0L).put("adult", x?.adult ?: false).put("mixed", x?.mixed ?: false).put("repo", "")
                 .put("installed", true).put("update", false).put("obsolete", true).put("error", failed[pkg])
         }
         return JSONArray(out)
@@ -328,8 +328,10 @@ class ExtensionHost private constructor(private val app: Application) {
             }
         val name = meta.getString("tachiyomix.name") ?: rows(JSONArray(prefs.getString("available", "[]")))
             .firstOrNull { it.getString("pkg") == pkg }?.getString("name") ?: pkg
-        val adult = meta.getInt("tachiyomi.extension.nsfw") == 1 || meta.getInt("tachiyomix.contentWarning") > 0
-        return Loaded(name, PackageInfoCompat.getLongVersionCode(info), adult, key, sources)
+        // 0 — без взрослого, 1 — есть разделы 18+, 2 — сайт для взрослых. Старая пометка этих случаев не различает.
+        val warn = if (meta.containsKey("tachiyomix.contentWarning")) meta.getInt("tachiyomix.contentWarning")
+        else meta.getInt("tachiyomi.extension.nsfw") * 2
+        return Loaded(name, PackageInfoCompat.getLongVersionCode(info), warn >= 2, warn == 1, key, sources)
     }
 
     // ---------- Источники ----------
@@ -338,7 +340,7 @@ class ExtensionHost private constructor(private val app: Application) {
         load().flatMap { (pkg, x) ->
             x.sources.map {
                 JSONObject().put("id", it.id.toString()).put("name", it.name).put("lang", it.lang.ifEmpty { "all" })
-                    .put("latest", it.supportsLatest).put("adult", x.adult).put("pkg", pkg)
+                    .put("latest", it.supportsLatest).put("adult", x.adult).put("mixed", x.mixed).put("pkg", pkg)
                     .put("home", runCatching { (it as? HttpSource)?.getHomeUrl() }.getOrNull())
             }
         },

@@ -2,10 +2,10 @@
  {
   "id": "read",
   "title": "How to read",
-  "intro": "From the home screen to a page in three taps.",
+  "intro": "Connect a site once, then it takes two taps.",
   "steps": [
-   "Tap “Read” and choose a cover.",
-   "Tap the big button under the title: it opens the right chapter.",
+   "Tap “Read” → “Connect a site” and choose where to read from. Tick the languages above the list, more than one is fine.",
+   "Pick a site at the top, then a cover. Genres and sorting are under “Filters”. Tap the big button under the title: it opens the right chapter.",
    "Turn pages by tapping the edge or scroll down. Change this in “More” → “How to turn pages”.",
    "Tap the middle of the screen to hide or show the buttons.",
    "Next time open “Home” → “Continue”: the book opens on the same page."
@@ -23,7 +23,7 @@
   "steps": [
    "On the home screen tap “Find manga, anime or a book”.",
    "Type the title or a part of it.",
-   "Do not remember the title? Open “Read” → “Pick something for me” and describe the story.",
+   "Do not remember the title? On the home screen tap “Pick something for me” and describe the story.",
    "To keep it, tap “Add to library” on its page. Everything you saved is under “Mine”."
   ],
   "tools": "",
@@ -37,7 +37,7 @@
   "title": "How to open and add a site",
   "intro": "Sites open right in the app and it remembers your place.",
   "steps": [
-   "To read, open “Read” → “Sites”; for video, “Watch” → “Sites”.",
+   "To read, open “Home” → “Catalog” → “Sites”; for video, “Watch” → “Sites”.",
    "Choose a site from the list or type its address at the top.",
    "To keep a site in the list, tap “Add a website” and paste the address.",
    "On a chapter page tap “Reader view”: only text and pictures remain, without ads."
@@ -121,12 +121,12 @@
  {
   "id": "sources",
   "title": "If the manga you want is missing",
-  "intro": "The MangaDex catalog is built in. You add other sites yourself.",
+  "intro": "Connect one more site or open any site in the browser.",
   "steps": [
-   "On the title card, look at the section with sites that carry the story.",
-   "Want your own site? Open Read → Sites and add its address.",
-   "Advanced: Read → Sources → Add by link. A link to a source collection for Mihon works.",
-   "Other people make these collections. Add only the ones you trust."
+   "Open “Read” → “Connect a site” and connect one more site from the list.",
+   "Site not in the list? Open “Home” → “Catalog” → “Sites” and add its address.",
+   "Advanced: “Read” → “Connect a site” → “Add by link”. A link to a Mihon site list works.",
+   "Sites in the lists are added by other people and we haven't checked them. Connect only the ones you trust."
   ],
   "tools": "",
   "example": "",

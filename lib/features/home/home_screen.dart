@@ -500,7 +500,7 @@ class _Start extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context), wide = isWide(context);
     final list = [
-      (Icons.auto_stories_rounded, tr('Читать'), tr('Манга, манхва, книги'), '/catalog'),
+      (Icons.auto_stories_rounded, tr('Читать'), tr('Манга и манхва'), '/manga'),
       (Icons.live_tv_rounded, tr('Смотреть'), tr('Аниме и видео'), '/anime'),
       (Icons.groups_rounded, tr('Вместе'), tr('С друзьями'), '/rooms'),
       (Icons.mic_rounded, tr('Озвучить'), tr('Своим голосом'), '/studio'),
@@ -564,6 +564,11 @@ class _Start extends ConsumerWidget {
           Wrap(
             spacing: 6,
             children: [
+              TextButton.icon(
+                onPressed: () => context.go('/catalog'),
+                icon: const Icon(Icons.grid_view_rounded),
+                label: Text(tr('Каталог')),
+              ),
               TextButton.icon(
                 onPressed: () => importFiles(context, ref),
                 icon: const Icon(Icons.folder_open_rounded),

@@ -146,16 +146,26 @@ Future<bool> installTranslator(BuildContext context, WidgetRef ref, String pair)
   return ok;
 }
 
+/// [plain] — глава из «Читать»: открывается как есть, без перевода и глав с других сайтов.
+String chapterRoute(String id, {bool plain = false}) =>
+    '/chapter/${Uri.encodeComponent(id)}${plain ? '?plain=1' : ''}';
+
 /// Открывает главу. Глава на чужом языке сразу открывается с переводом, если человек его не выключал.
-Future<void> openChapter(BuildContext context, WidgetRef ref, Chapter c, {bool force = false}) async {
+Future<void> openChapter(
+  BuildContext context,
+  WidgetRef ref,
+  Chapter c, {
+  bool force = false,
+  bool plain = false,
+}) async {
   final s = ref.read(settingsProvider);
-  if (c.language == otherLanguage(s.contentLanguage) && (force || s.askTranslation)) {
+  if (!plain && c.language == otherLanguage(s.contentLanguage) && (force || s.askTranslation)) {
     if (await askTranslate(context, ref) && context.mounted) {
       await ref.read(settingsProvider.notifier).set(translateKey, true);
     }
     if (!context.mounted) return;
   }
-  await context.push('/chapter/${Uri.encodeComponent(c.id)}');
+  await context.push(chapterRoute(c.id, plain: plain));
 }
 
 const translateKey = 'reader_translate';

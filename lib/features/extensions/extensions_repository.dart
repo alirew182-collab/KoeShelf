@@ -14,6 +14,12 @@ import '../catalog/remote_work.dart';
 import '../catalog/works_repository.dart';
 import 'android_engine.dart';
 import 'engine.dart';
+import 'store_index.dart';
+
+/// Список сайтов, подключённый сразу: сообщество Keiyoushi. Так решил владелец приложения.
+/// Ключ записан здесь, чтобы подменённый список не прошёл.
+const defaultRepo = 'https://github.com/keiyoushi/extensions/raw/repo/index.pb';
+const defaultRepoKey = '9add655a78e96c4ec7a53ef89dccb557cb5d767489fac5e785d671a5a75d4da2';
 
 /// Устройства, где расширения вообще возможны.
 bool get extensionsPossible => Platform.isAndroid || Platform.isWindows;
@@ -26,7 +32,10 @@ bool get extensionsPossible => Platform.isAndroid || Platform.isWindows;
 
 /// Связывает расширения с библиотекой: карточки, главы, обложки, обновления и состояние источников.
 class ExtensionsRepository extends ChangeNotifier {
-  ExtensionsRepository(this.db, this._works, this.engine, {this.own});
+  ExtensionsRepository(this.db, this._works, this.engine, {this.own, this.fetch});
+
+  /// Скачивает файл списка: из него узнаём языки сайтов.
+  final Future<List<int>> Function(String url)? fetch;
 
   /// Язык, на котором человек читает.
   final String Function()? own;
@@ -92,6 +101,73 @@ class ExtensionsRepository extends ChangeNotifier {
     }
     await engine.extensions(refresh: true);
     return r;
+  }
+
+  /// Подключает готовый список один раз. Убрали его — сам он не вернётся.
+  Future<void> ensureDefault() async {
+    if (await db.syncValue('ext_default') != null) return;
+    final r = await addRepo(defaultRepo);
+    if (r.key.toLowerCase() != defaultRepoKey) {
+      await engine.removeRepo(r.url);
+      throw extError('signature', '');
+    }
+    await db.setSyncValue('ext_default', '1');
+    await _listed();
+  }
+
+  /// Языки и адреса сайтов из готового списка.
+  Map<String, SiteInfo> sites = const {};
+
+  Future<void> _sites({required bool fresh}) async {
+    if (sites.isEmpty) {
+      final raw = await db.syncValue('ext_sites');
+      if (raw != null) {
+        sites = {
+          for (final e in (jsonDecode(raw) as Map<String, dynamic>).entries)
+            e.key: (
+              langs: ((e.value as List)[0] as List).cast<String>(),
+              home: (e.value as List)[1] as String,
+            ),
+        };
+      }
+    }
+    if (fetch == null || !fresh && sites.isNotEmpty) return;
+    try {
+      final got = readStoreIndex(await fetch!(defaultRepo));
+      if (got.isEmpty) return;
+      sites = got;
+      await db.setSyncValue(
+        'ext_sites',
+        jsonEncode({
+          for (final e in got.entries) e.key: [e.value.langs, e.value.home],
+        }),
+      );
+    } catch (e) {
+      // Без точных языков остаётся пометка самого расширения.
+      debugPrint('языки сайтов: $e');
+    }
+  }
+
+  /// На каких языках читается сайт.
+  List<String> langsOf(Ext x) => sites[x.pkg]?.langs ?? [baseLang(x.lang)];
+
+  Future<void> _listed() => db.setSyncValue('ext_listed', '${DateTime.now().millisecondsSinceEpoch}');
+
+  /// Все предложенные и установленные расширения. Старше суток — список спрашиваем заново.
+  Future<List<Ext>> offers() async {
+    final at = int.tryParse(await db.syncValue('ext_listed') ?? '') ?? 0;
+    final old = DateTime.now().millisecondsSinceEpoch - at > const Duration(hours: 24).inMilliseconds;
+    await _sites(fresh: old);
+    if (old) {
+      try {
+        final l = await engine.extensions(refresh: true);
+        await _listed();
+        return l;
+      } catch (_) {
+        // Без сети остаётся прежний список.
+      }
+    }
+    return engine.extensions();
   }
 
   Future<void> removeRepo(String url) async {
@@ -287,6 +363,26 @@ class ExtensionsRepository extends ChangeNotifier {
     ];
   }
 
+  /// Начатое и отложенное на полку из подключённых сайтов: последнее — первым.
+  Stream<List<(Work, String)>> watchReading() => db
+      .customSelect(
+        "SELECT w.*, e.source AS ext_source, "
+        "(SELECT MAX(p.updated_at) FROM chapter_progress p WHERE p.work_id = w.id AND p.chapter_id LIKE e.source || ':%') AS read_at "
+        "FROM work_external_ids e JOIN works w ON w.id = e.work_id LEFT JOIN library_entries l ON l.work_id = w.id "
+        "WHERE e.source LIKE 'ext:%' AND (read_at IS NOT NULL OR l.work_id IS NOT NULL) "
+        "ORDER BY COALESCE(read_at, l.updated_at) DESC LIMIT 60",
+        readsFrom: {db.works, db.workExternalIds, db.libraryEntries, db.chapterProgress},
+      )
+      .watch()
+      .map((rows) {
+        final seen = <int>{};
+        return [
+          for (final r in rows)
+            if (seen.add(r.read<int>('id')))
+              (db.works.map(r.data), r.read<String>('ext_source').substring(4)),
+        ];
+      });
+
   // ---------- Главы ----------
 
   /// Язык источника подходит к языку глав. «Все языки» и так отдают то, что человек выбрал в самом источнике.
@@ -321,6 +417,19 @@ class ExtensionsRepository extends ChangeNotifier {
     }
     if (out.isEmpty && failed != null) throw failed;
     return out;
+  }
+
+  /// На каком языке хранятся главы этого источника.
+  String languageOf(ExtSource s) =>
+      s.lang == 'all' ? own?.call() ?? 'ru' : s.lang.toLowerCase().split('-').first;
+
+  /// Главы одного источника: для «Читать», где чужие сайты ни при чём.
+  Future<List<ChaptersCompanion>> chaptersFrom(Work w, ExtSource s, String url) async {
+    final l = await _watch(s.id, () => engine.chapters(s.id, url, w.title)), seen = <String>{};
+    return [
+      for (final c in l)
+        if (seen.add(c.url)) _row(w.id, s, c, languageOf(s)),
+    ];
   }
 
   static ChaptersCompanion _row(int workId, ExtSource s, ExtChapter c, String language) {
@@ -372,7 +481,7 @@ class ExtensionsRepository extends ChangeNotifier {
     var tried = 0;
     await for (final (_, items) in searchAll(
       ask,
-      where: (s) => !s.adult && speaks(s, language) && tried++ < 6,
+      where: (s) => !s.adult && !s.mixed && speaks(s, language) && tried++ < 6,
     )) {
       final hit = items.where((m) => norms.contains(normalize(m.title))).firstOrNull;
       if (hit != null) {

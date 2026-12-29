@@ -17,6 +17,7 @@ class Ext {
     this.lang = 'all',
     this.version = '',
     this.adult = false,
+    this.mixed = false,
     this.installed = false,
     this.update = false,
     this.obsolete = false,
@@ -26,15 +27,26 @@ class Ext {
   final String pkg, name, lang, version, repo;
   final bool adult, installed, update, obsolete;
 
+  /// Обычный сайт, на котором есть и разделы 18+.
+  final bool mixed;
+
   /// Почему установленное расширение не работает.
   final String? error;
 }
 
 /// Источник: сайт, который читает установленное расширение. Номер одинаков на всех устройствах.
 class ExtSource {
-  const ExtSource(this.id, this.name, this.lang, {this.latest = false, this.adult = false, this.home});
+  const ExtSource(
+    this.id,
+    this.name,
+    this.lang, {
+    this.latest = false,
+    this.adult = false,
+    this.mixed = false,
+    this.home,
+  });
   final String id, name, lang;
-  final bool latest, adult;
+  final bool latest, adult, mixed;
   final String? home;
 
   Map<String, Object?> toJson() => {
@@ -43,6 +55,7 @@ class ExtSource {
     'lang': lang,
     'latest': latest,
     'adult': adult,
+    'mixed': mixed,
     'home': home,
   };
   factory ExtSource.of(Map<String, dynamic> j) => ExtSource(
@@ -51,6 +64,7 @@ class ExtSource {
     '${j['lang']}',
     latest: j['latest'] == true,
     adult: j['adult'] == true,
+    mixed: j['mixed'] == true,
     home: j['home'] as String?,
   );
 }
@@ -172,6 +186,6 @@ AppError extError(String code, String message) => AppError(switch (code) {
   'old' => tr('Это расширение сделано для другой версии приложений и здесь не работает.'),
   'broken' => tr('Файл расширения повреждён. Попробуйте установить его ещё раз.'),
   'gone' => tr('Этого расширения больше нет в репозитории.'),
-  'missing' => tr('Источник этой главы не подключён. Его можно вернуть в разделе «Источники».'),
+  'missing' => tr('Источник этой главы не подключён. Его можно вернуть: «Читать» → «Подключить сайт».'),
   _ => tr('Источник ответил не так, как ожидалось. Возможно, сайт изменился: обновите расширение.'),
 });

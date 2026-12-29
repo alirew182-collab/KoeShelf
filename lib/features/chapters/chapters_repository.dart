@@ -238,6 +238,20 @@ class ChaptersRepository {
     return total;
   }
 
+  /// Обновляет главы только одного подключённого источника.
+  Future<void> syncSource(int workId, String source) async {
+    final own = ext;
+    if (own == null) return;
+    await own.load();
+    final s = own.source(source), key = 'ext:$source';
+    if (s == null) throw extError('missing', '');
+    final w = await (db.select(db.works)..where((t) => t.id.equals(workId))).getSingle();
+    final e = await (db.select(
+      db.workExternalIds,
+    )..where((t) => t.workId.equals(workId) & t.source.equals(key))).getSingle();
+    await _store(workId, own.languageOf(s), key, await own.chaptersFrom(w, s, e.externalId));
+  }
+
   Future<void> _store(
     int workId,
     String language,
@@ -426,7 +440,7 @@ class ChaptersRepository {
       final name = (q['n'] ?? '').replaceAll(RegExp(r'[^\w\s.\-А-Яа-яЁё]'), '');
       throw AppError(
         tr(
-          'Ведущий читает из источника «{0}», у вас его нет. Подключите такой же в «Читать» → «Источники».',
+          'Ведущий читает из источника «{0}», у вас его нет. Подключите такой же в «Читать» → «Подключить сайт».',
           [name.length > 40 ? name.substring(0, 40) : name],
         ),
       );
@@ -461,10 +475,16 @@ class ChaptersRepository {
 
   /// Соседние главы того же языка. Из нескольких переводов одной главы берётся та же команда.
   /// [own] — язык читателя: тогда глав, которых на нём нет, не хватать не будет, они идут с переводом.
-  Future<({Chapter? prev, Chapter? next})> around(Chapter c, {String? own}) async {
+  /// [alone] — только главы того же источника.
+  Future<({Chapter? prev, Chapter? next})> around(Chapter c, {String? own, bool alone = false}) async {
     Future<List<Chapter>> of(String language) =>
         (db.select(db.chapters)
-              ..where((t) => t.workId.equals(c.workId) & t.language.equals(language))
+              ..where(
+                (t) =>
+                    t.workId.equals(c.workId) &
+                    t.language.equals(language) &
+                    (alone ? t.source.equals(c.source) : const Constant(true)),
+              )
               ..orderBy([(t) => OrderingTerm(expression: t.sort)]))
             .get();
     final other = own == null ? null : otherLanguage(own);

@@ -354,6 +354,8 @@ FROM works w LEFT JOIN library_entries l ON l.work_id = w.id''';
       return List.filled(xs.length, '?').join(',');
     }
 
+    // Манга с подключённых сайтов живёт в «Читать» и в общий каталог не попадает.
+    w.add("w.source NOT LIKE 'ext:%'");
     if (f.kinds.isNotEmpty) w.add('w.kind IN (${marks(f.kinds)})');
     for (final g in f.genres) {
       v.add(Variable.withString(g));

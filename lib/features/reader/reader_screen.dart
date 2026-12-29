@@ -33,15 +33,18 @@ import 'zoom.dart';
 import '../../core/i18n.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
-  const ReaderScreen(this.id, {super.key, this.at}) : chapter = null;
+  const ReaderScreen(this.id, {super.key, this.at}) : chapter = null, plain = false;
 
   /// Глава из онлайн-источника: та же читалка, страницы берутся из сети или со скачанной копии.
-  const ReaderScreen.chapter(String this.chapter, {super.key, this.at}) : id = -1;
+  const ReaderScreen.chapter(String this.chapter, {super.key, this.at, this.plain = false}) : id = -1;
   final int id;
   final String? chapter;
 
   /// Страница из закладки.
   final int? at;
+
+  /// Открыта из «Читать»: перевод сам не включается, соседние главы — с того же сайта.
+  final bool plain;
   @override
   ConsumerState<ReaderScreen> createState() => _ReaderScreenState();
 }
@@ -131,6 +134,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
 
   /// Адреса соседних глав.
   String? prev, next;
+  late bool plain = widget.plain;
   bool ready = false;
   double part = 0;
   // Нужны и при закрытии экрана, когда ref уже недоступен.
@@ -179,6 +183,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     if (c == null) throw AppError(tr('Глава не найдена. Обновите список глав.'));
     final p = await (db.select(db.chapterProgress)..where((t) => t.chapterId.equals(c.id))).getSingleOrNull();
     final w = await (db.select(db.works)..where((t) => t.id.equals(c.workId))).getSingle();
+    // Карточка с подключённого сайта: всё как там, откуда бы главу ни открыли.
+    plain = plain || w.source.startsWith('ext:');
     images = await chapters.open(c, saver: ref.read(settingsProvider).dataSaver);
     count = images!.length;
     // Дочитанная глава открывается с начала.
@@ -195,10 +201,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
     final own = ref.read(settingsProvider).contentLanguage;
     foreign = c.language == otherLanguage(own);
     // Глав на своём языке не хватило — следующая откроется с переводом.
-    final both = ref.read(settingsProvider).canTranslate ? own : null;
-    final n = await chapters.around(c, own: both);
+    final both = !plain && ref.read(settingsProvider).canTranslate ? own : null;
+    final n = await chapters.around(c, own: both, alone: plain);
     if (n.next == null) unawaited(_fresh(c, both));
-    String? to(Chapter? x) => x == null ? null : '/chapter/${Uri.encodeComponent(x.id)}';
+    String? to(Chapter? x) => x == null ? null : chapterRoute(x.id, plain: plain);
     prev = to(n.prev);
     next = to(n.next);
   }
@@ -207,9 +213,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
   Future<void> _fresh(Chapter c, String? own) async {
     final chapters = ref.read(chaptersProvider);
     try {
-      await chapters.sync(c.workId, c.language, force: true);
-      final n = (await chapters.around(c, own: own)).next;
-      if (n != null && mounted) setState(() => next = '/chapter/${Uri.encodeComponent(n.id)}');
+      plain
+          ? await chapters.syncSource(c.workId, c.source.substring(4))
+          : await chapters.sync(c.workId, c.language, force: true);
+      final n = (await chapters.around(c, own: own, alone: plain)).next;
+      if (n != null && mounted) setState(() => next = chapterRoute(n.id, plain: plain));
     } catch (_) {
       // Без сети остаётся то, что известно.
     }
@@ -239,7 +247,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
       if (kind != 'pdf') room.attach(this);
       final s = ref.read(settingsProvider);
       // Сюда приходят и кнопкой «Следующая глава», и с главной: вопрос о переводе один на все пути.
-      if (foreign && (s.translateOn || s.askTranslation)) {
+      if (foreign && !plain && (s.translateOn || s.askTranslation)) {
         unawaited(
           guard(context, () => _translate(true)).then(
             (_) => mounted && doc != null
@@ -253,7 +261,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                 : null,
           ),
         );
-      } else if (foreign) {
+      } else if (foreign && !plain) {
         unawaited(_tip('translate', tr('Глава на другом языке. Нажмите «Перевести» вверху.'), 5));
       } else if (images != null) {
         unawaited(

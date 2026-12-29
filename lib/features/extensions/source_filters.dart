@@ -14,23 +14,101 @@ ExtFilter copyFilter(ExtFilter f) => ExtFilter(
 );
 
 /// Фильтры самого источника. Возвращает новый список или null, если человек передумал.
-Future<List<ExtFilter>?> showSourceFilters(BuildContext context, List<ExtFilter> filters) =>
-    showModalBottomSheet<List<ExtFilter>>(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      showDragHandle: true,
-      builder: (_) => _Sheet([for (final f in filters) copyFilter(f)]),
-    );
+/// [clean] — как было на сайте до выбора: для «Сбросить».
+Future<List<ExtFilter>?> showSourceFilters(
+  BuildContext context,
+  List<ExtFilter> filters,
+  List<ExtFilter> clean, {
+  required Future<List<ExtFilter>?> Function() reload,
+}) => showModalBottomSheet<List<ExtFilter>>(
+  context: context,
+  isScrollControlled: true,
+  useRootNavigator: true,
+  showDragHandle: true,
+  builder: (_) => _Sheet([for (final f in filters) copyFilter(f)], clean, reload),
+);
+
+/// Сколько фильтров отличается от исходных.
+int changedFilters(List<ExtFilter> a, List<ExtFilter> clean) {
+  var n = 0;
+  for (var i = 0; i < a.length && i < clean.length; i++) {
+    n += a[i].type == 'group'
+        ? changedFilters(a[i].items, clean[i].items)
+        : a[i].value != clean[i].value || a[i].up != clean[i].up
+        ? 1
+        : 0;
+  }
+  return n;
+}
 
 class _Sheet extends StatefulWidget {
-  const _Sheet(this.filters);
-  final List<ExtFilter> filters;
+  const _Sheet(this.filters, this.clean, this.reload);
+
+  /// Многие сайты отдают жанры не сразу, а после «Сбросить»: спрашиваем заново.
+  final Future<List<ExtFilter>?> Function() reload;
+  final List<ExtFilter> filters, clean;
   @override
   State<_Sheet> createState() => _SheetState();
 }
 
 class _SheetState extends State<_Sheet> {
+  late var filters = widget.filters, clean = widget.clean;
+  bool loading = false;
+
+  Future<void> _reset() async {
+    setState(() => loading = true);
+    final l = await widget.reload();
+    if (!mounted) return;
+    setState(() {
+      loading = false;
+      clean = l ?? clean;
+      filters = [for (final f in clean) copyFilter(f)];
+      round++;
+    });
+  }
+
+  /// Номер сброса: поля ввода создаются заново со старыми значениями.
+  int round = 0;
+
+  /// Жанры и метки кнопками: видно сразу много. Первое нажатие — обязательно, второе — без этого.
+  Widget _chip(ExtFilter f) {
+    final c = Theme.of(context).colorScheme, no = f.type == 'tri' && f.value == 2;
+    return FilterChip(
+      label: Text(
+        f.name,
+        style: no ? TextStyle(color: c.error, decoration: TextDecoration.lineThrough) : null,
+      ),
+      tooltip: no ? tr('без этого') : null,
+      selected: f.value == true || f.value == 1,
+      onSelected: (_) =>
+          setState(() => f.value = f.type == 'check' ? f.value != true : (((f.value as int?) ?? 0) + 1) % 3),
+    );
+  }
+
+  Widget _group(ExtFilter f) {
+    final i = filters.indexOf(f), used = changedFilters(f.items, clean[i].items);
+    final small = f.items.every((x) => x.type == 'check' || x.type == 'tri');
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 12),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      title: Text(used == 0 ? f.name : '${f.name}: $used'),
+      children: small
+          ? [
+              if (f.items.any((x) => x.type == 'tri'))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    tr('Нажмите один раз — обязательно, второй — исключить.'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              Wrap(spacing: 8, runSpacing: 8, children: [for (final x in f.items) _chip(x)]),
+            ]
+          : [for (final x in f.items) _one(x)],
+    );
+  }
+
   Widget _one(ExtFilter f) {
     final t = Theme.of(context);
     return switch (f.type) {
@@ -108,11 +186,7 @@ class _SheetState extends State<_Sheet> {
           ),
         ],
       ),
-      'group' => ExpansionTile(
-        tilePadding: EdgeInsets.zero,
-        title: Text(f.name),
-        children: [for (final x in f.items) _one(x)],
-      ),
+      'group' => _group(f),
       _ => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(f.name, style: t.textTheme.bodySmall),
@@ -127,21 +201,28 @@ class _SheetState extends State<_Sheet> {
     maxChildSize: 0.95,
     builder: (_, scroll) => Column(
       children: [
+        if (loading) const LinearProgressIndicator(minHeight: 2),
         Expanded(
           child: ListView(
+            key: ValueKey(round),
             controller: scroll,
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            children: [for (final f in widget.filters) _one(f)],
+            children: [for (final f in filters) _one(f)],
           ),
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + MediaQuery.viewInsetsOf(context).bottom),
-          child: SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: () => Navigator.pop(context, widget.filters),
-              child: Text(tr('Показать')),
-            ),
+          child: Row(
+            children: [
+              TextButton(onPressed: loading ? null : _reset, child: Text(tr('Сбросить'))),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, filters),
+                  child: Text(tr('Показать')),
+                ),
+              ),
+            ],
           ),
         ),
       ],

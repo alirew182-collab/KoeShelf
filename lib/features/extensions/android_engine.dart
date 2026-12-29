@@ -51,6 +51,7 @@ class AndroidEngine implements ExtensionEngine {
         lang: '${j['lang']}',
         version: '${j['version']}',
         adult: j['adult'] == true,
+        mixed: j['mixed'] == true,
         installed: j['installed'] == true,
         update: j['update'] == true,
         obsolete: j['obsolete'] == true,
