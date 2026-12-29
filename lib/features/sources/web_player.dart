@@ -17,6 +17,7 @@ import '../../app/providers.dart';
 import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../../core/exit.dart';
+import '../../core/links.dart' show appChannel;
 import '../../core/network/safe_image.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
@@ -143,8 +144,14 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     );
   }
 
-  late WatchSource source = allSources(ref.read(settingsProvider))
-      .firstWhere((x) => x.id == widget.source, orElse: () => currentSource(ref.read(settingsProvider)));
+  late WatchSource source = _first();
+
+  /// Открыли по ссылке: в шапке имя её сайта, а не последнего выбранного.
+  WatchSource _first() {
+    final s = ref.read(settingsProvider), all = allSources(s);
+    return all.where((x) => x.id == widget.source).firstOrNull ??
+        (widget.url == null ? currentSource(s) : sourceOf(widget.url!, all) ?? webSource(s));
+  }
 
   /// Закладка могла прийти из чужой копии: файлы и сетевые папки браузер не открывает.
   late String address = switch (widget.url ?? source.url(widget.query)) {
@@ -235,7 +242,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   /// Вкладка уходит на задний план: место записано, звук остановлен.
   Future<void> rest() async {
     await savePlace();
-    await _js("document.querySelectorAll('video,audio').forEach(function(v){v.pause()})");
+    await _js(pauseScript);
   }
 
   bool get _active => widget.browser == null || widget.browser!.now == widget.tab;
@@ -593,8 +600,16 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
       ..setMediaPlaybackRequiresUserGesture(false)
       ..setCustomWidgetCallbacks(onShowCustomWidget: _enter, onHideCustomWidget: _leave);
     if (visitedFor.contains(Uri.tryParse(address)?.host)) c.setUserAgent(extensionAgent);
-    c.loadRequest(Uri.parse(address));
     _android = c;
+    unawaited(
+      appChannel
+          .invokeMethod<bool>('frames', {
+            'id': (c.platform as AndroidWebViewController).webViewIdentifier,
+            'script': placeScript,
+          })
+          .catchError((Object _) => false)
+          .whenComplete(() => c.loadRequest(Uri.parse(address))),
+    );
   }
 
   void _enter(Widget view, void Function() hide) {
@@ -736,7 +751,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     setState(() => home = !home);
     if (home) {
       await savePlace();
-      await _js("document.querySelectorAll('video,audio').forEach(function(v){v.pause()})");
+      await _js(pauseScript);
     }
   }
 

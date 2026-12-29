@@ -354,7 +354,7 @@ class ScreenTranslator extends ChangeNotifier {
   Future<File?> _file() async {
     final d = await dir?.call();
     // До 1.1.3 реплики могли сохраниться со сдвигом: такие переводы не берём.
-    final kind = pictures ? 'tr2' : 'tr';
+    final kind = pictures ? 'tr3' : 'tr';
     return d == null ? null : File(p.join(d.path, '${kind}_${sha1.convert(utf8.encode(key))}_$to.json'));
   }
 

@@ -83,6 +83,7 @@ dependencies {
     implementation("org.jsoup:jsoup:1.23.2")
     implementation("uy.kohesive.injekt:injekt-core:1.16.1")
     implementation("com.github.zhanghai.quickjs-java:quickjs-android:547f5b1597")
+    implementation("androidx.webkit:webkit:1.15.0")
     implementation("androidx.preference:preference-ktx:1.2.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.12.0")

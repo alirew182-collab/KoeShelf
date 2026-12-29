@@ -429,7 +429,8 @@ class _LocalPlayerScreenState extends ConsumerState<LocalPlayerScreen> implement
         shadows: s.subtitleBack ? null : const [Shadow(blurRadius: 4), Shadow(blurRadius: 2)],
       ),
       textScaler: TextScaler.noScaling,
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+      // На полном экране кнопки лежат поверх картинки: строка поднимается над ними.
+      padding: EdgeInsets.fromLTRB(24, 0, 24, full && bars ? 190 : 28),
     );
   }
 

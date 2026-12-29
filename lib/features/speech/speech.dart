@@ -394,11 +394,17 @@ class PageText {
     final d = await Directory(p.join((await appDataDir()).path, 'ocr')).create(recursive: true);
     final name = '${sha1.convert(image)}_$language';
     // До 1.1.4 облачка распадались на куски, терялись и двоились: такие страницы распознаём заново, правки человека бережём.
-    for (final old in ['${name}_5.json', '${name}_3.json', '${name}_2.json', '$name.json']) {
+    for (final old in [
+      '${name}_6.json',
+      '${name}_5.json',
+      '${name}_3.json',
+      '${name}_2.json',
+      '$name.json',
+    ]) {
       final f = File(p.join(d.path, old));
       if (f.existsSync() && (await f.readAsString().catchError((_) => '')).contains('"e":true')) return f;
     }
-    return File(p.join(d.path, '${name}_6.json'));
+    return File(p.join(d.path, '${name}_7.json'));
   }
 
   Future<List<Bubble>> read(Uint8List image, String language, {bool rtl = false, bool again = false}) async {
@@ -427,6 +433,18 @@ class PageText {
       }
     }
     return l;
+  }
+
+  /// Язык страницы, о котором файл ничего не говорит. Читаем на обоих и берём тот, где вышли слова.
+  Future<String> languageOf(Uint8List image, String likely, {bool rtl = false}) async {
+    final other = likely == 'en' ? 'ru' : 'en';
+    final own = looksLike(await read(image, likely, rtl: rtl), likely);
+    try {
+      return looksLike(await read(image, other, rtl: rtl), other) > own ? other : likely;
+    } catch (_) {
+      // В Windows второй язык распознавания бывает не установлен.
+      return likely;
+    }
   }
 
   Future<void> save(Uint8List image, String language, List<Bubble> l) async =>

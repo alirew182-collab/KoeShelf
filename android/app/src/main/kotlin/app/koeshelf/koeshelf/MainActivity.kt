@@ -26,6 +26,9 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.Locale
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import io.flutter.plugins.webviewflutter.WebViewFlutterAndroidExternalApi
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -117,6 +120,16 @@ class MainActivity : AudioServiceActivity() {
                 language = call.arguments as String
                 applyLanguage()
                 result.success(null)
+            }
+            // Плеер многих сайтов живёт во вложенном окне страницы: туда сценарий попадает только так.
+            "frames" -> {
+                val a = call.arguments as Map<*, *>
+                val view = flutterEngine?.let {
+                    WebViewFlutterAndroidExternalApi.getWebView(it, (a["id"] as Number).toLong())
+                }
+                val ok = view != null && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                if (ok) WebViewCompat.addDocumentStartJavaScript(view!!, a["script"] as String, setOf("*"))
+                result.success(ok)
             }
             "free" -> result.success(filesDir.usableSpace)
             "memory" -> {
@@ -246,12 +259,23 @@ class VoiceChannel(private val activity: MainActivity) {
         return root
     }
 
+    private inline fun lines(api: TessBaseAPI, put: (Rect, Int, String) -> Unit) {
+        api.utF8Text
+        val it = api.resultIterator ?: return
+        val level = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
+        it.begin()
+        do {
+            val text = it.getUTF8Text(level)?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+            if (text.isNotEmpty()) put(it.getBoundingRect(level), it.confidence(level).toInt().coerceIn(0, 100), text)
+        } while (it.next(level))
+        it.delete()
+    }
+
     private fun recognize(bytes: ByteArray, language: String): String {
         val code = if (language == "en") "eng" else "rus"
         val api = TessBaseAPI()
         try {
             check(api.init(data(code).path, code)) { "init" }
-            api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
             val box = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, box)
             val out = StringBuilder()
@@ -268,23 +292,32 @@ class VoiceChannel(private val activity: MainActivity) {
                 })
                 val k = if (box.outWidth < 1200) 2 else 1
                 val bmp = if (k == 1) source else Bitmap.createScaledBitmap(source, source.width * k, source.height * k, true)
-                api.setImage(bmp)
-                api.utF8Text
-                val it = api.resultIterator
-                val level = TessBaseAPI.PageIteratorLevel.RIL_TEXTLINE
-                if (it != null) {
-                    it.begin()
-                    do {
-                        val text = it.getUTF8Text(level)?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
-                        if (text.isEmpty()) continue
-                        val r = it.getBoundingRect(level)
-                        val mid = r.exactCenterY() / k
-                        if (!last && mid >= bottom - top - lap / 2f || top > 0 && mid < lap / 2f) continue
-                        out.append("${r.left / k}\t${top + r.top / k}\t${r.width() / k}\t${r.height() / k}\t")
-                            .append("${it.confidence(level).toInt()}\t$text\n")
-                    } while (it.next(level))
-                    it.delete()
+                var pass = 0
+                fun put(r: Rect, sure: Int, text: String) {
+                    val mid = r.exactCenterY() / k
+                    if (!last && mid >= bottom - top - lap / 2f || top > 0 && mid < lap / 2f) return
+                    out.append("${r.left / k}\t${top + r.top / k}\t${r.width() / k}\t${r.height() / k}\t")
+                        .append("${pass * 1000 + sure}\t$text\n")
                 }
+                // Сначала каждое облачко отдельно, рисунок вокруг закрыт: штрихи фона сбивают распознавание целой страницы.
+                api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SINGLE_BLOCK
+                val read = ArrayList<Balloon>()
+                for (b in Balloons.find(bmp)) {
+                    var good = 0
+                    val cut = b.cut(bmp)
+                    api.setImage(cut)
+                    lines(api) { r, sure, text ->
+                        if (sure >= 60) good += text.count(Char::isLetter)
+                        put(r.apply { offset(b.x - Balloons.EDGE, b.y - Balloons.EDGE) }, sure, text)
+                    }
+                    if (good >= 4) read += b
+                    cut.recycle()
+                }
+                // Потом вся страница: текст бывает и вне облачков.
+                pass = 1
+                api.pageSegMode = TessBaseAPI.PageSegMode.PSM_SPARSE_TEXT
+                api.setImage(bmp)
+                lines(api) { r, sure, text -> if (read.none { it.holds(r) }) put(r, sure, text) }
                 if (bmp !== source) bmp.recycle()
                 source.recycle()
                 if (last) break

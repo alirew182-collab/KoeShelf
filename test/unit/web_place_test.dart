@@ -3,6 +3,12 @@ import 'package:koeshelf/features/library/library_repository.dart';
 import 'package:koeshelf/features/sources/web_place.dart';
 
 void main() {
+  test('одно видео VK с разными метками поиска помнит одно место', () {
+    const v = 'https://m.vkvideo.ru/video-1_2';
+    expect(placeKey('$v?search_track_code=abc'), placeKey(v));
+    expect(placeKey('$v?from=search'), placeKey(v));
+  });
+
   test('одно видео узнаётся при разных адресах', () {
     final a = placeKey('https://www.youtube.com/watch?v=abc&t=120s&pp=x');
     expect(a, placeKey('https://youtube.com/watch?v=abc#top'));

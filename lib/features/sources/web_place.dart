@@ -14,11 +14,19 @@ const placeScript = r"""
 function out(o){if(!root){window.parent.postMessage({__koe:1,o:o},'*');return}
 var m=document.querySelector('meta[property="og:image"]');o.n=document.title;o.i=m?m.content:'';var s=JSON.stringify(o);
 if(window.KoeShelf)KoeShelf.postMessage(s);else if(window.chrome&&chrome.webview)chrome.webview.postMessage(s)}
-function best(){var b=null,a=0;document.querySelectorAll('video').forEach(function(v){
+// VK и часть других сайтов держат плеер в скрытой части страницы: обычный поиск его не видит.
+var roots=[document];
+function scan(){roots=[document];for(var i=0;i<roots.length;i++)roots[i].querySelectorAll('*').forEach(function(e){
+if(e.shadowRoot)roots.push(e.shadowRoot)})}
+function each(what,f){roots.forEach(function(r){r.querySelectorAll(what).forEach(f)})}
+function best(){var b=null,a=0;each('video',function(v){
 var r=v.getBoundingClientRect(),s=r.width*r.height;if(isFinite(v.duration)&&v.duration>=180&&s>=a){a=s;b=v}});return b}
 function seek(p,d){var v=best();if(v&&Math.abs(v.duration-d)<4)v.currentTime=p;
 for(var i=0;i<window.frames.length;i++)window.frames[i].postMessage({__koeSeek:[p,d]},'*')}
 window.__koeSeek=seek;
+function stop(){scan();each('video,audio',function(v){v.pause()});
+for(var i=0;i<window.frames.length;i++)window.frames[i].postMessage({__koePause:1},'*')}
+window.__koePause=stop;
 // Android на миг прячет страницу, когда видео уходит на полный экран и обратно, и сайт сам ставит паузу.
 // Такую паузу снимаем. Если человек остановил видео раньше или свернул приложение, не трогаем.
 var seen=0,hid=0;
@@ -27,10 +35,15 @@ document.addEventListener('visibilitychange',function(){var n=Date.now();if(docu
 if(n-hid>1500||seen<hid-700)return;setTimeout(function(){var v=best();if(v&&v.paused&&!v.ended)v.play()},700)},true);
 window.addEventListener('message',function(e){var x=e.data;if(!x||typeof x!=='object')return;
 if(x.__koe===1&&x.o)out({t:'vid',p:+x.o.p,d:+x.o.d,s:!!x.o.s});
+else if(x.__koePause&&e.source===window.parent&&!root)stop();
 else if(x.__koeSeek&&e.source===window.parent&&!root)seek(+x.__koeSeek[0],+x.__koeSeek[1])});
-setInterval(function(){var v=best();if(!v||v.currentTime===last)return;last=v.currentTime;
+setInterval(function(){scan();var v=best();if(!v||v.currentTime===last)return;last=v.currentTime;
 out({t:'vid',p:v.currentTime,d:v.duration,s:!v.paused})},2000)})();
 """;
+
+/// Остановить всё, что звучит на странице.
+const pauseScript =
+    "window.__koePause?__koePause():document.querySelectorAll('video,audio').forEach(function(v){v.pause()})";
 
 /// На месте страницы ошибка браузера или пусто. [look] — «протокол|сколько на странице текста и картинок».
 bool pageMissing(String look) {
@@ -47,7 +60,8 @@ String placeKey(String url) {
   try {
     final q = {
       for (final e in u.queryParameters.entries)
-        if (!e.key.startsWith('utm_') && !const {'t', 'pp', 'si', 'start', 'feature'}.contains(e.key))
+        if (!e.key.startsWith('utm_') &&
+            !const {'t', 'pp', 'si', 'start', 'feature', 'search_track_code', 'from', 'ref'}.contains(e.key))
           e.key: e.value,
     };
     query = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';

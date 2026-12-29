@@ -17,18 +17,28 @@ Future<void> showPageText(
   required String language,
   required bool rtl,
   required String title,
+  bool guess = false,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
   constraints: const BoxConstraints(maxWidth: 720),
   builder: (_) => FractionallySizedBox(
     heightFactor: 0.85,
-    child: _PageText(image: image, language: language, rtl: rtl, title: title),
+    child: _PageText(image: image, language: language, rtl: rtl, title: title, guess: guess),
   ),
 );
 
 class _PageText extends ConsumerStatefulWidget {
-  const _PageText({required this.image, required this.language, required this.rtl, required this.title});
+  const _PageText({
+    required this.image,
+    required this.language,
+    required this.rtl,
+    required this.title,
+    required this.guess,
+  });
+
+  /// Язык файла неизвестен: определить по самой странице.
+  final bool guess;
   final Future<Uint8List> Function() image;
   final String language, title;
   final bool rtl;
@@ -63,10 +73,10 @@ class _PageTextState extends ConsumerState<_PageText> {
   @override
   void initState() {
     super.initState();
-    _load();
+    _load(guess: widget.guess);
   }
 
-  Future<void> _load({bool again = false}) async {
+  Future<void> _load({bool again = false, bool guess = false}) async {
     setState(() {
       other = null;
       list = null;
@@ -74,6 +84,7 @@ class _PageTextState extends ConsumerState<_PageText> {
     });
     try {
       bytes = await widget.image();
+      if (guess) language = await ref.read(pageTextProvider).languageOf(bytes, language, rtl: widget.rtl);
       list = [...await ref.read(pageTextProvider).read(bytes, language, rtl: widget.rtl, again: again)];
     } catch (e) {
       error = errorText(e);

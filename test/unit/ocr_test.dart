@@ -7,6 +7,30 @@ import 'package:koeshelf/features/speech/page_pixels.dart';
 import 'package:koeshelf/features/speech/voice_engine.dart';
 
 void main() {
+  test('короткие обрывки рисунка вне облачков не переводятся', () {
+    const l = [
+      OcrLine(10, 10, 200, 20, 'WHO IS THERE?', 95),
+      OcrLine(500, 900, 60, 30, 'TOO', 80, 1),
+      OcrLine(100, 1200, 60, 30, 'MY', 90, 1),
+      OcrLine(10, 1500, 300, 30, 'THREE YEARS LATER', 88, 1),
+    ];
+    expect([for (final b in groupLines(l)) b.text.toLowerCase()], ['who is there?', 'three years later']);
+  });
+
+  test('Android сообщает номер прохода вместе с уверенностью', () {
+    final l = parseOcr('1\t2\t3\t4\t87\tТест\n1\t2\t3\t4\t1087\tТест\n1\t2\t3\t4\t-1\tТест');
+    expect([for (final x in l) (x.sure, x.pass)], [(87, 0), (87, 1), (null, 0)]);
+  });
+
+  test('язык страницы виден по обычным словам', () {
+    final en = [Bubble(0, 0, 9, 9, 'Where are you going? The gate is closed.')];
+    final wrong = [Bubble(0, 0, 9, 9, 'МНЕВЕ АВЕ УОО СОМС? ТНЕ САТЕ')];
+    expect(looksLike(en, 'en'), greaterThan(looksLike(wrong, 'ru')));
+    final ru = [Bubble(0, 0, 9, 9, 'Куда ты идёшь? Это уже не та башня.')];
+    final bad = [Bubble(0, 0, 9, 9, 'Kyga Tb naewb 3TO yxe He Ta')];
+    expect(looksLike(ru, 'ru'), greaterThan(looksLike(bad, 'en')));
+  });
+
   test('крик с пропущенной строкой собирается, если между кусками нет рамки', () {
     const l = [OcrLine(655, 185, 107, 27, 'WHERE'), OcrLine(677, 244, 64, 27, 'YOU')];
     expect(groupLines(l, together: (_, _) => true).single.text, 'Where you');

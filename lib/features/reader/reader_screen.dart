@@ -107,14 +107,22 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
   ScreenTranslator? doc;
 
   Future<void> _translate(bool on) async {
+    if (on && chapter == null) {
+      await _guess();
+      if (!mounted) return;
+      if (guessed == null || guessed == ref.read(settingsProvider).contentLanguage) {
+        return toast(context, tr('Переводить нечего: текст страницы уже на вашем языке или не нашёлся.'));
+      }
+      setState(() => foreign = true);
+    }
     if (on && !await askTranslate(context, ref) || !mounted) return;
-    final from = chapter!.language, book = images!, rtl = _rtl;
+    final from = chapter?.language ?? guessed!, book = images!, rtl = _rtl;
     final old = doc;
     setState(
       () => doc = on
           ? createTranslator(
               ref,
-              key: chapter!.id,
+              key: chapter?.id ?? 'file-${widget.id}',
               to: ref.read(settingsProvider).contentLanguage,
               count: count,
               load: (i) async => readPart(ref, await book.page(i), from, rtl: rtl),
@@ -1023,6 +1031,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                   auto ? tr('Не листать само') : tr('Листать само'),
                   () => _setAuto(!auto),
                 ),
+              if (images != null && chapter == null && !foreign && ref.read(settingsProvider).canTranslate)
+                row(
+                  Icons.translate_rounded,
+                  tr('Перевести страницы'),
+                  () => guard(context, () => _translate(true)),
+                  sub: tr('Перевод появится прямо в облачках'),
+                ),
               if (images != null)
                 row(
                   Icons.document_scanner_outlined,
@@ -1173,8 +1188,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
 
   /// Вслух с текущего места. Текст книги читается сразу, картинки сначала распознаются.
   Future<void> _aloud() async {
-    final s = ref.read(speechProvider), lang = ref.read(settingsProvider).ttsLanguage;
-    if (!await ensureVoice(context, ref, (doc?.to ?? chapter?.language ?? lang) == 'en' ? 'en' : 'ru'))
+    final s = ref.read(speechProvider);
+    if (epub == null && chapter == null && doc == null) await _guess();
+    final lang = guessed ?? ref.read(settingsProvider).ttsLanguage;
+    if (!mounted ||
+        !await ensureVoice(context, ref, (doc?.to ?? chapter?.language ?? lang) == 'en' ? 'en' : 'ru'))
       return;
     if (epub case final EpubBook b) {
       return s.open(
@@ -1191,7 +1209,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
   /// Озвучивает страницу-картинку, затем сама переходит к следующей.
   Future<void> _listenPage(int from) async {
     // С переводом вслух читается перевод.
-    final by = doc, lang = by?.to ?? chapter?.language ?? ref.read(settingsProvider).ttsLanguage;
+    final by = doc, lang = by?.to ?? chapter?.language ?? guessed ?? ref.read(settingsProvider).ttsLanguage;
     for (var i = from; i < count; i++) {
       // Перевод выключили, пока ждали: дальше читать нечего.
       if (!mounted || doc != by) return;
@@ -1240,14 +1258,36 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
   }
 
   int? scanning;
+
+  /// Язык своего файла, определённый по странице.
+  String? guessed;
+
+  Future<void> _guess() async {
+    if (guessed != null) return;
+    setState(() => scanning = page);
+    try {
+      guessed = await ref
+          .read(pageTextProvider)
+          .languageOf(
+            await images!.page(page),
+            ref.read(settingsProvider).ttsLanguage == 'en' ? 'en' : 'ru',
+            rtl: _rtl,
+          );
+    } catch (_) {
+      // О причине скажет само чтение.
+    }
+    if (mounted) setState(() => scanning = null);
+  }
+
   int spokenPage = -1;
   List<Bubble> spoken = const [];
 
   Future<void> _text(BuildContext context) => showPageText(
     context,
     image: () => images!.page(page),
-    language: (chapter?.language ?? ref.read(settingsProvider).ttsLanguage) == 'en' ? 'en' : 'ru',
+    language: (chapter?.language ?? guessed ?? ref.read(settingsProvider).ttsLanguage) == 'en' ? 'en' : 'ru',
     rtl: _rtl,
+    guess: chapter == null,
     title: '$title · ${_place(page)}',
   );
 

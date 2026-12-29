@@ -57,8 +57,9 @@ List<OcrLine> parseOcr(String s) => [
         double.parse(w),
         double.parse(h),
         text.trim(),
-        int.parse(sure) < 0 ? null : int.parse(sure),
-        int.parse(sure) < 0 ? -1 - int.parse(sure) : 0,
+        // Android считает проходы тысячами: 1087 — второй проход, уверенность 87.
+        int.parse(sure) < 0 ? null : int.parse(sure) % 1000,
+        int.parse(sure) < 0 ? -1 - int.parse(sure) : int.parse(sure) ~/ 1000,
       ),
 ];
 
@@ -154,6 +155,47 @@ class _Windows implements VoiceEngine {
       );
     }
   }
+}
+
+const _common = {
+  'en':
+      'the and you not is are was were what who why how this that have has will can for with from but your his her him she they them there here all out get going know don do did it my me we be to of in on '
+      'no yes yeah oh ok hey huh hmm ah an as at by go he if or so up us am any big boy bye cry cut dad day die eat end far few god got guy had hot its job kid law let lie lot low mad man men mom new nor now off old one our own pay put red run sad saw say sea see set sir sit six sky son sun ten too top try two use war way wet win won yet',
+  'ru':
+      'и в не на я что он с а как это ты по но мы вы она они его её меня тебя мне тебе за то так же бы от у к из для все всё если уже только где кто есть был была было будет нет да ну чем нас вас '
+      'ах ох эй ой ого ага угу во до об со ли ни им их ей ему оно мой моя моё мои твой твоя наш ваш сам кот дом день год раз два три сто ещё там тут вот под над при про без или чей чья бог брат мир бой меч дай дал ешь иди жду жив зря лет мало мать мой сон суд так ум ход час',
+};
+final _short = {for (final l in _common.values) ...l.split(' ')};
+
+/// Слово, а не набор штрихов: короткое — из обычных, длинное — с гласными и без каши согласных.
+bool _word(String w) {
+  final x = w.toLowerCase();
+  if (x.length < 4) return _short.contains(x);
+  return RegExp('[aeiouyаеёиоуыэюя]').hasMatch(x) &&
+      RegExp('[^aeiouyаеёиоуыэюя]').hasMatch(x) &&
+      !RegExp(r'[^aeiouyаеёиоуыэюя]{5}|(.)\1\1').hasMatch(x);
+}
+
+List<String> _tokens(String s) => [
+  for (final m in RegExp(r"\p{L}+(?:['’]\p{L}+)*", unicode: true).allMatches(s))
+    m[0]!.split(RegExp("['’]")).first,
+];
+
+/// Насколько распознанное похоже на язык [lang]: частые слова важнее всего, их случайно не угадать.
+double looksLike(List<Bubble> l, String lang) {
+  final common = _common[lang]!.split(' ').toSet();
+  var n = 0.0;
+  for (final b in l) {
+    final sure = (b.sure ?? 60) / 100;
+    for (final w in RegExp(r'\p{L}+', unicode: true).allMatches(b.text.toLowerCase()).map((m) => m[0]!)) {
+      if (common.contains(w)) {
+        n += w.length > 1 ? 3 * sure : 0.5 * sure;
+      } else if (w.length > 3) {
+        n += 0.3 * sure;
+      }
+    }
+  }
+  return n;
 }
 
 /// Строка без высоких букв («зовать») измеряется ниже, и просвет над ней кажется большим:
@@ -322,8 +364,20 @@ bool _scribble(List<OcrLine> g) {
   final cry = RegExp(r'\p{L}{2,}.*([!?…]|\.\.)\s*$', unicode: true).hasMatch(t);
   if (RegExp(r'[\p{L}\d]', unicode: true).allMatches(t).length < 2)
     return !RegExp(r'\p{L}\s*([!?…]|\.\.)', unicode: true).hasMatch(t);
+  // Android ошибается увереннее, чем кажется: на настоящей манге штрихи дают «Ss. ip Go» с уверенностью 80.
+  var letters = 0, mean = 0.0;
+  for (final l in g) {
+    final n = _letters(l.text).length;
+    letters += n;
+    mean += n * (l.sure ?? 0);
+  }
+  mean /= max(1, letters);
+  final words = _tokens(t).where(_word).length;
+  if (words == 0 && !(cry && mean >= 60) || mean < 40 && words < 3 && !(cry && words > 0 && mean >= 30))
+    return true;
   if (best >= 70) return false;
-  return !(_words(t) > 1 || best >= 30 && (_words(t) > 0 || cry || _plain.hasMatch(t)));
+  return !(_words(t) > 1 ||
+      best >= 30 && (_words(t) > 0 && (best >= 55 || t.length > 4) || cry || _plain.hasMatch(t)));
 }
 
 /// Собирает строки в фразы и ставит их в порядке чтения. [rtl] — японский порядок, справа налево.
@@ -335,7 +389,25 @@ List<Bubble> groupLines(List<OcrLine> lines, {bool rtl = false, bool Function(Re
     ]),
   );
   if (together != null) groups = rejoin(groups, together);
+  // Штрихи, прилипшие к настоящей реплике отдельной строкой.
+  for (final g in groups) {
+    final real = [
+      for (final l in g)
+        if (l.sure == null || l.sure! >= 60 || _tokens(l.text).any(_word)) l,
+    ];
+    if (real.isNotEmpty && real.length < g.length) {
+      g
+        ..clear()
+        ..addAll(real);
+    }
+  }
   groups.removeWhere(_scribble);
+  // Второй проход Android видит только то, что вне облачков: короткий обрывок там — часть рисунка или звука.
+  groups.removeWhere(
+    (g) =>
+        g.every((l) => l.pass == 1 && l.sure != null) &&
+        _letters([for (final l in g) l.text].join()).length <= 4,
+  );
   // Нарисованные японские звуки читаются как «nui uuu» или «Nihil», а реплики в манге набраны заглавными.
   if (_caps([for (final l in lines) l.text].join()) > 0.6) {
     groups.removeWhere((g) {
