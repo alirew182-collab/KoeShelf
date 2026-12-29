@@ -104,8 +104,12 @@ class FakeEngine implements ExtensionEngine {
 
   /// Настройки сайта и причина, с которой он отвечает: код расширения и текст.
   List<ExtPref> prefList = const [];
+
   /// Главы платные: сайт отдаёт их без страниц.
   bool paid = false;
+
+  /// Файлы сайтов пропали: так бывает после переустановки.
+  bool lost = false;
   final trouble = <String, (String, String)>{};
 
   @override
@@ -128,6 +132,7 @@ class FakeEngine implements ExtensionEngine {
 
   void _check(String source, String what) {
     asked.add('$what $source');
+    if (lost && !installed.contains(source)) throw extError('missing', '');
     if (down.contains(source)) throw extError('net', '');
     if (trouble[what] case (final c, final m)) throw extError(extReason(c, m), m);
   }

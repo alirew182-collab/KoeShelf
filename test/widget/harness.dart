@@ -13,6 +13,7 @@ import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/core/network/safe_image.dart' show forgetTurns;
+import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/player/local_player.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -161,7 +162,7 @@ Future<TestApp> pumpApp(
   bool seeded = true,
   Map<String, String> settings = const {},
   FakeAdapter? net,
-  FakeEngine? engine,
+  ExtensionEngine? engine,
 }) async {
   forgetTurns();
   await t.runAsync(_loadFonts);

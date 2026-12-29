@@ -233,6 +233,10 @@ Future<List<ExtChapter>> noChapters(Future<List<ExtChapter>> Function() f) async
 /// Так расширения помечают главы, за которые на сайте платят.
 final paidMark = RegExp('🔒|🔐|💴|💰|💵|💲|🪙|💎', unicode: true);
 
+/// Сайты теряют переносы строк, и предложения слипаются: «мир.И это».
+String? spaced(String? s) =>
+    s?.replaceAllMapped(RegExp(r'([a-zа-яё»)][.!?…]+)([A-ZА-ЯЁ«])', unicode: true), (m) => '${m[1]} ${m[2]}');
+
 /// Первая строка настоящей причины: без служебных слов движка и следа вызовов.
 String extDetail(String message) => message
     .split(RegExp(r'[\r\n]'))
@@ -252,6 +256,8 @@ String extReason(String code, String message) {
   if (has('лицензир|правообладател|licensed|DMCA')) return 'licensed';
   // Расширение не нашло нужной детали в самом приложении: сайт тут ни при чём.
   if (has('present in default client') || message.contains('LinkageError')) return 'old';
+  // MangaLib отвечает так о платных главах издательств.
+  if (has("Field 'pages' is required")) return 'paid';
   if (has(r'\blocked\b|purchas|premium|kilitli|satın al|🔒|bloqueado|付费|購入')) return 'paid';
   if (has('CEF is disabled|waiting for WebView')) return 'webview';
   if (has(r'авториз|войдите|войти в|log ?in|sign ?in|not logged|unauthorized')) return 'login';

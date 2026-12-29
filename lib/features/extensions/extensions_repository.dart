@@ -101,8 +101,10 @@ class ExtensionsRepository extends ChangeNotifier {
 
   ExtSource? source(String id) => sources.where((s) => s.id == id).firstOrNull;
 
-  Future<void> _remember() async {
-    sources = await engine.sources();
+  Future<void> _remember() async => _keep(await engine.sources());
+
+  Future<void> _keep(List<ExtSource> l) async {
+    sources = l;
     _loaded = true;
     await db.setSyncValue('ext_sources', jsonEncode([for (final s in sources) s.toJson()]));
     notifyListeners();
@@ -315,9 +317,38 @@ class ExtensionsRepository extends ChangeNotifier {
 
   // ---------- Каталог источника ----------
 
+  final _revived = <String>{};
+  Future<void>? _revive;
+
+  /// Возвращает все сайты, которые человек подключал, а в движке их нет. Чего нет и в списке, остаётся на экране
+  /// как было: молча убирать чужой выбор нельзя.
+  Future<void> _reviveAll() async {
+    await engine.extensions(refresh: (await engine.repos()).isNotEmpty);
+    final here = {for (final s in await engine.sources()) s.pkg}, was = sources;
+    for (final pkg in {for (final s in was) s.pkg}) {
+      if (pkg.isEmpty || here.contains(pkg)) continue;
+      await engine.install(pkg).catchError((_) {});
+    }
+    final now = await engine.sources(), pkgs = {for (final s in now) s.pkg};
+    await _keep([
+      ...now,
+      for (final s in was)
+        if (!pkgs.contains(s.pkg)) s,
+    ]);
+  }
+
   Future<T> _watch<T>(String source, Future<T> Function() f, {bool whole = false}) async {
     try {
-      final r = await f();
+      final T r;
+      try {
+        r = await f();
+      } on AppError catch (e) {
+        // Сайт подключён, а его файла нет: так бывает после переустановки. Возвращаем сами, один раз.
+        final pkg = this.source(source)?.pkg ?? '';
+        if (e.code != 'missing' || pkg.isEmpty || !_revived.add(source)) rethrow;
+        await (_revive ??= _reviveAll().whenComplete(() => _revive = null));
+        return await _watch(source, f, whole: whole);
+      }
       if (problems.remove(source) != null) notifyListeners();
       return r;
     } catch (e) {
@@ -421,6 +452,7 @@ class ExtensionsRepository extends ChangeNotifier {
       return same;
     }
     final ru = hasCyrillic(title);
+    final about = spaced(d.about);
     return _works.upsert(
       RemoteWork(
         source: key,
@@ -433,8 +465,8 @@ class ExtensionsRepository extends ChangeNotifier {
         author: d.author,
         artist: d.artist,
         coverUrl: d.cover ?? m.cover,
-        description: d.about != null && hasCyrillic(d.about!) ? d.about : null,
-        descriptionEn: d.about != null && !hasCyrillic(d.about!) ? d.about : null,
+        description: about != null && hasCyrillic(about) ? about : null,
+        descriptionEn: about != null && !hasCyrillic(about) ? about : null,
         genres: [for (final g in d.genres.take(20)) (name: g, kind: 'tag', shikimoriId: null)],
       ),
     );

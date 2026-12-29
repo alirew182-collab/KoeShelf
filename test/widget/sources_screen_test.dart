@@ -60,6 +60,18 @@ void main() {
     );
   }
 
+  testWidgets('сайт отказал при включённом «Доступе»: причина названа, дорога к нему есть', (t) async {
+    final e = FakeEngine()..installed.add('11');
+    final a = await pumpApp(t, engine: e, route: '/', settings: {'access_on': '1'});
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    e.trouble['list'] = ('source', 'HTTP error 403');
+    GoRouter.of(t.element(find.byType(Scaffold).first)).go('/source/11');
+    await settle(t);
+    expect(find.text('Сайт не пускает через «Доступ»'), findsOneWidget);
+    expect(find.text('Открыть «Доступ»'), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('источник не отвечает: причина и «Повторить»', (t) async {
     final e = FakeEngine();
     e.installed.add('11');

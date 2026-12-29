@@ -184,6 +184,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         if (!before.contains(s.id) && (s.pkg.isEmpty || s.pkg == x.pkg)) s,
     ];
     final s = inLangs(fresh, want).firstOrNull;
+    // Сайт найден и подключён: поиск больше не нужен, иначе список под ним пуст.
+    if (fresh.isNotEmpty && mounted) setState(_find.clear);
     if (s == null || x.adult || !mounted) return;
     setState(() => probing.add(s.id));
     await repo.probe(s.id);

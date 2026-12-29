@@ -2510,5 +2510,9 @@
   "Этот сайт сейчас не отвечает. Если интернет есть, сайт может закрывать ваш провайдер: включите «Доступ» или попробуйте другой сайт.": "This site isn't responding right now. If your internet works, your provider may be blocking the site: turn on Access or try another site.",
   "Глава закрыта на сайте": "The chapter is locked on the site",
   "Включить «Доступ»": "Turn on Access",
-  "откроется, если включить «Доступ»": "opens if you turn on Access"
+  "откроется, если включить «Доступ»": "opens if you turn on Access",
+  "Сайт не подключён": "Site not connected",
+  "Сайт не пускает через «Доступ»": "The site won't let you in through Access",
+  "Так бывает с Tor и VPN. Отключите «Доступ» или выберите в нём другой способ.": "This happens with Tor and VPNs. Turn Access off or choose another method in it.",
+  "Открыть «Доступ»": "Open Access"
 }

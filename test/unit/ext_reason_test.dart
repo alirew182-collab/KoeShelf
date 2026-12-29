@@ -24,6 +24,10 @@ void main() {
       // Через шлюз приложения молчащий сайт выглядит так.
       ('${suwa}Unexpected response code for CONNECT: 502', 'net'),
       ('${suwa}Chapter locked', 'paid'),
+      (
+        "${suwa}Field 'pages' is required for type with serial name 'x.libgroup.Pages', but it was missing",
+        'paid',
+      ),
       ('${suwa}This chapter must be purchased on Kodansha to read', 'paid'),
       ('${suwa}Log in via WebView and purchase this chapter to read.', 'paid'),
       ('${suwa}Bu bölüm kilitli, açmak için sitede oturum açıp satın almanız gerekiyor', 'paid'),
@@ -44,6 +48,12 @@ void main() {
   test('пустой список глав — не ошибка, остальное остаётся ошибкой', () async {
     expect(await noChapters(() => throw extError('empty', '')), isEmpty);
     await expectLater(noChapters(() => throw extError('login', '')), throwsA(isA<AppError>()));
+  });
+
+  test('слипшиеся предложения описания разделяются, сокращения и числа — нет', () {
+    expect(spaced('Реальный мир.И это не всё.Пустив'), 'Реальный мир. И это не всё. Пустив');
+    expect(spaced('Глава 1.5, U.S.A., т.е. так… Да'), 'Глава 1.5, U.S.A., т.е. так… Да');
+    expect(spaced(null), isNull);
   });
 
   test('закрытая глава узнаётся по значку', () {

@@ -133,6 +133,25 @@ void main() {
     expect(left.single.id, one.id);
   });
 
+  test('файл подключённого сайта пропал — возвращается сам, один раз', () async {
+    start(
+      FakeEngine(
+        sources: const [ExtSource('11', 'Тест источник', 'ru'), ExtSource('12', 'Тест второй', 'ru')],
+      ),
+    );
+    final r = repo();
+    await r.addRepo('https://a.test/index.min.json');
+    await r.install('test.11');
+    await r.install('test.12');
+    engine
+      ..lost = true
+      ..installed.clear();
+    expect((await r.list('11', ExtList.popular)).items, isNotEmpty);
+    expect(engine.installed, {'11', '12'}, reason: 'второй пропавший сайт тоже на месте');
+    engine.installed.clear();
+    await expectLater(r.list('11', ExtList.popular), throwsA(isA<AppError>()));
+  });
+
   test('платная глава объясняется словами и не портит весь сайт', () async {
     final r = repo();
     await r.addRepo('https://a.test/index.min.json');

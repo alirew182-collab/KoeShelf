@@ -67,6 +67,20 @@ class SourceTrouble extends ConsumerWidget {
       if (context.mounted) onRetry();
     }
 
+    final on = ref.watch(settingsProvider).raw['access_on'] == '1';
+    // Адреса Tor и VPN многие сайты не пускают: дело не в сайте и не в расширении.
+    if (on && refused(e) && code != 'webview') {
+      return EmptyState(
+        compact: compact,
+        icon: Icons.shield_outlined,
+        title: tr('Сайт не пускает через «Доступ»'),
+        text: tr('Так бывает с Tor и VPN. Отключите «Доступ» или выберите в нём другой способ.'),
+        action: tr('Открыть «Доступ»'),
+        onAction: () => context.go('/access'),
+        second: tr('Повторить'),
+        onSecond: onRetry,
+      );
+    }
     final (title, icon, action, run) = switch (code) {
       'login' => (
         tr('Нужно войти на сайт'),
@@ -81,6 +95,12 @@ class SourceTrouble extends ConsumerWidget {
         () => _elsewhere(context),
       ),
       'licensed' => (tr('Здесь это не прочитать'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
+      'missing' => (
+        tr('Сайт не подключён'),
+        Icons.extension_off_outlined,
+        tr('Подключить сайт'),
+        () => context.push('/sources'),
+      ),
       'paid' => (tr('Глава закрыта на сайте'), Icons.lock_outline_rounded, tr('Повторить'), onRetry),
       'empty' => (tr('Глав пока нет'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
       'http404' ||
@@ -95,7 +115,7 @@ class SourceTrouble extends ConsumerWidget {
     // Сеть пропала, а на устройстве есть скачанное: предлагаем его, а не браузер, который тоже не откроется.
     final local = code == 'net' && (ref.watch(savedMangaProvider).value ?? const []).isNotEmpty;
     // Молчащий сайт чаще всего закрыт провайдером: «Доступ» это лечит.
-    final open = code == 'net' && !local && ref.watch(settingsProvider).raw['access_on'] != '1';
+    final open = code == 'net' && !local && !on;
     // Входить ради одной манги хочет не каждый: её же ищем там, где вход не нужен.
     final free = code == 'login' && manga != null;
     final own = action == tr('Повторить'), away = code != 'login' && !own;
