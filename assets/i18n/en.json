@@ -2528,7 +2528,7 @@
   "Сменить способ": "Change method",
   "Читать на «{0}»": "Read on {0}",
   "Сайты для взрослых": "Adult sites",
-  "На них есть материалы 18+. В общий поиск и в комнаты такие сайты не попадают.": "They contain 18+ material. Such sites never appear in the shared search or in rooms.",
+  "На них есть материалы 18+. В общий поиск и в комнаты такие сайты не попадают. Обложки начатого видны в «Моё чтение».": "They contain 18+ material. Such sites never appear in the shared search or in rooms. Covers of what you started are visible in “My reading”.",
   "Мне есть 18": "I am 18 or older",
   "Найти в списке": "Find in the list",
   "Ещё {0}: найдите по названию.": "{0} more: search by name.",
@@ -2554,5 +2554,6 @@
   "Дзёсэй": "Josei",
   "По алфавиту": "Alphabetical",
   "Недавно обновлённые": "Recently updated",
-  "Сайт пока не прислал жанры. Нажмите «Сбросить», чтобы спросить ещё раз.": "The site has not sent its genres yet. Tap “Reset” to ask again."
+  "Сайт пока не прислал жанры.": "The site has not sent its genres yet.",
+  "Спросить ещё раз": "Ask again"
 }

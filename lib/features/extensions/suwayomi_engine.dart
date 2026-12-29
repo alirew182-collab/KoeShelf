@@ -414,7 +414,11 @@ class SuwayomiEngine implements ExtensionEngine {
           up: (j['sort'] as Map?)?['ascending'] == true,
           values: values,
         ),
-        'GroupFilter' => ExtFilter('group', name, items: [for (final x in _maps(j['filters'] ?? const [])) of(x)]),
+        'GroupFilter' => ExtFilter(
+          'group',
+          name,
+          items: [for (final x in _maps(j['filters'] ?? const [])) of(x)],
+        ),
         'SeparatorFilter' => ExtFilter('line', name),
         _ => ExtFilter('header', name),
       };

@@ -58,6 +58,9 @@ object Access {
         // Только числовые адреса: имя здесь спрашивать нельзя.
         if (!Regex("[0-9.]+|[0-9a-f:.]*:[0-9a-f:.]*").matches(h)) return false
         val a = runCatching { InetAddress.getByName(h) }.getOrNull() ?: return false
+        val b = a.address
+        // 0.0.0.0/8 и 100.64.0.0/10 — тоже свои, как и в lib/core/network/gate.dart.
+        if (b.size == 4 && (b[0].toInt() == 0 || b[0].toInt() == 100 && (b[1].toInt() and 0xC0) == 64)) return true
         return a.isLoopbackAddress || a.isSiteLocalAddress || a.isLinkLocalAddress
     }
 

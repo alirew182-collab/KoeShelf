@@ -33,7 +33,18 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   List<ExtFilter>? filters, clean;
 
   bool get inside => widget.top.isNotEmpty;
-  int get used => filters == null || clean == null ? 0 : changedFilters(filters!, clean!);
+  int get used => filters == null ? 0 : changedFilters(filters!);
+
+  /// Слова, по которым показан список: набранное без «Найти» следующую страницу не меняет.
+  String asked = '';
+
+  /// Популярное и новое сайт отдаёт без фильтров и слов: не делаем вид, что они учтены.
+  void _plain(ExtList m) {
+    filters = null;
+    _text.clear();
+    _reset(m);
+  }
+
   var items = <ExtManga>[];
   int page = 0, epoch = 0;
   bool loading = false, end = false, opening = false, asking = false;
@@ -65,6 +76,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
 
   void _reset([ExtList? m]) {
     epoch++;
+    asked = _text.text.trim();
     setState(() {
       mode = m ?? mode;
       items = [];
@@ -89,7 +101,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
             widget.id,
             mode,
             page: page + 1,
-            query: _text.text.trim(),
+            query: asked,
             filters: mode == ExtList.search ? filters : null,
           );
       if (e != epoch || !mounted) return;
@@ -115,8 +127,8 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   final scroll = ScrollController();
 
   void _search() {
-    final asked = _text.text.trim().isNotEmpty || filters != null;
-    _reset(asked ? ExtList.search : ExtList.popular);
+    final any = _text.text.trim().isNotEmpty || filters != null;
+    _reset(any ? ExtList.search : ExtList.popular);
   }
 
   Future<void> _filter() async {
@@ -130,8 +142,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     if (base.isEmpty) return toast(context, tr('У этого сайта нет фильтров.'));
     final f = await showSourceFilters(
       context,
-      filters ?? base,
-      base,
+      filters == null ? base : carryFilters(filters!, base).list,
       reload: ({bool quiet = false}) async {
         Future<List<ExtFilter>> ask() => ref.read(extensionEngineProvider).filters(widget.id);
         final l = quiet
@@ -142,7 +153,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       },
     );
     if (f == null || !mounted) return;
-    filters = changedFilters(f, clean!) == 0 ? null : f;
+    filters = changedFilters(f) == 0 ? null : f;
     _search();
   }
 
@@ -271,13 +282,13 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                     ChoiceChip(
                       label: Text(tr('Популярное')),
                       selected: mode == ExtList.popular,
-                      onSelected: (_) => _reset(ExtList.popular),
+                      onSelected: (_) => _plain(ExtList.popular),
                     ),
                     if (s.latest)
                       ChoiceChip(
                         label: Text(tr('Новое')),
                         selected: mode == ExtList.latest,
-                        onSelected: (_) => _reset(ExtList.latest),
+                        onSelected: (_) => _plain(ExtList.latest),
                       ),
                     if (mode == ExtList.search)
                       ChoiceChip(label: Text(tr('Найденное')), selected: true, onSelected: (_) {}),

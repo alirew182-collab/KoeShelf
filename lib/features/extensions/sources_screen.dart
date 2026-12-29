@@ -76,7 +76,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         }
         if (refresh) await repo.refresh(force: true);
         repos = await engine.repos();
-        exts = refresh && repos.isNotEmpty ? await engine.extensions(refresh: true) : await repo.offers();
+        if (refresh && repos.isNotEmpty) await engine.extensions(refresh: true);
+        exts = await repo.offers();
       }
     } catch (e) {
       error = errorText(e);
@@ -173,7 +174,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     final ok = await confirm(
       context,
       tr('Сайты для взрослых'),
-      tr('На них есть материалы 18+. В общий поиск и в комнаты такие сайты не попадают.'),
+      tr(
+        'На них есть материалы 18+. В общий поиск и в комнаты такие сайты не попадают. Обложки начатого видны в «Моё чтение».',
+      ),
       action: tr('Мне есть 18'),
     );
     if (ok && mounted) await ref.read(settingsProvider.notifier).set('adult_ok', '1');

@@ -37,7 +37,7 @@ import '../speech/speech_bar.dart';
 import '../../core/device.dart';
 import '../access/access.dart';
 
-const appVersion = '1.3.1';
+const appVersion = '1.4.0';
 
 Future<int> _dirSize(Directory d) async {
   if (!d.existsSync()) return 0;
@@ -925,13 +925,18 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   if (room.inside) await room.leave();
   await hub.wipe();
   await speech.pause();
-  await app.read(accessProvider).wipe();
+  // Сначала останавливаем сайты: без «Доступа» незаконченный запрос ушёл бы напрямую.
   await engine.close();
   await device.close();
+  Object? stuck;
+  try {
+    await app.read(accessProvider).wipe();
+  } catch (e) {
+    stuck = e;
+  }
   // Копии — раньше базы: не удалились они — не снимется и замок.
   if (copies) await wipeFolders(root, only: const ['backups']);
   await db.wipe();
-  Object? stuck;
   for (final step in <Future<void> Function()>[
     // На Android расширения и пароли сайтов хранит система приложения, а не папка данных.
     engine.wipe,

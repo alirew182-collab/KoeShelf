@@ -95,6 +95,11 @@ String? _known(String s) => switch (s) {
   'сёдзё' || 'shoujo' || 'shojo' => tr('Сёдзё'),
   'сэйнэн' || 'seinen' => tr('Сэйнэн'),
   'дзёсэй' || 'josei' => tr('Дзёсэй'),
+  _ => null,
+};
+
+/// Пункты списков «Порядок»: поле «Title» или «Rating» они не называют.
+String? _order(String s) => switch (s) {
   'по популярности' ||
   'popular' ||
   'popularity' ||
@@ -103,10 +108,11 @@ String? _known(String s) => switch (s) {
   'views' ||
   'populer' => tr('По популярности'),
   'по алфавиту' || 'a-z' || 'alphabetical' || 'alphabet' || 'title' || 'az' => tr('По алфавиту'),
-  'сначала новые' || 'new' || 'newest' || 'latest' || 'added' || 'latest added' => tr('Сначала новые'),
+  'сначала новые' || 'new' || 'newest' || 'added' || 'latest added' => tr('Сначала новые'),
   'недавно обновлённые' ||
   'update' ||
   'updated' ||
+  'latest' ||
   'latest update' ||
   'latest updates' ||
   'recently updated' => tr('Недавно обновлённые'),
@@ -115,8 +121,18 @@ String? _known(String s) => switch (s) {
 };
 
 /// Надпись фильтра на языке программы. Число работ в скобках сохраняется: «Action (0)» → «Боевик (0)».
-String filterLabel(String s) {
-  final m = RegExp(r'^(.*?)(\s*[:：])?(\s*\(\d+\))?$', dotAll: true).firstMatch(s.trim());
-  final word = _known((m?[1] ?? s).trim().toLowerCase());
-  return word == null ? s : '$word${m?[3] ?? ''}';
+String filterLabel(String s, {bool option = false}) {
+  if (s.length > 60) return s;
+  final m = RegExp(r'^([^(:：]*)[:：]?\s*(\(\d+\))?$').firstMatch(s);
+  final w = (m?[1] ?? s).trim().toLowerCase(), word = (option ? _order(w) : null) ?? _known(w);
+  return word == null ? s : [word, ?m?[2]].join(' ');
+}
+
+/// Надписи одного списка. Если перевод у двух пунктов совпал, у них остаются слова сайта.
+List<String> filterLabels(List<String> l, {bool options = false}) {
+  final names = [for (final s in l) filterLabel(s, option: options)], n = <String, int>{};
+  for (final s in names) {
+    n[s] = (n[s] ?? 0) + 1;
+  }
+  return [for (final (i, s) in names.indexed) n[s]! > 1 ? l[i] : s];
 }

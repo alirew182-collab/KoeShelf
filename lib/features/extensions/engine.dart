@@ -117,7 +117,13 @@ class ExtFilter {
     this.values = const [],
     this.items = const [],
     this.up = false,
-  });
+  }) : base = value,
+       baseUp = up;
+
+  /// Что стояло на сайте до выбора человека.
+  final Object? base;
+  final bool baseUp;
+  bool get changed => type == 'group' ? items.any((x) => x.changed) : value != base || up != baseUp;
 
   /// header, line, select, text, check, tri, group, sort.
   final String type, name;

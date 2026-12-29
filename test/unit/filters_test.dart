@@ -1,0 +1,86 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koeshelf/core/network/gate.dart';
+import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/filter_names.dart';
+import 'package:koeshelf/features/extensions/proven.dart';
+import 'package:koeshelf/features/extensions/source_filters.dart';
+
+ExtFilter kind({List<String> values = const ['Все', 'Манга', 'Манхва']}) =>
+    ExtFilter('select', 'Тест тип', value: 0, values: values);
+
+void main() {
+  test('пропавший выпадающий список с выбором считается потерей, нетронутый — нет', () {
+    final a = kind()..value = 2;
+    expect(carryFilters([a], []).lost, 1);
+    expect(carryFilters([kind()], []).lost, 0);
+    expect(
+      carryFilters(
+        [kind()],
+        [
+          kind(values: ['Любой', 'Манга']),
+        ],
+      ).lost,
+      0,
+      reason: 'сайт переименовал пункт, который не выбирали',
+    );
+    expect(
+      carryFilters(
+        [a],
+        [
+          kind(values: ['Все', 'Манхва']),
+        ],
+      ).list.single.value,
+      1,
+    );
+    expect(carryFilters([ExtFilter('text', 'Автор', value: '')..value = 'Тест'], []).lost, 1);
+  });
+
+  test('копия помнит исходное: «Сбросить» и счёт выбранного', () {
+    final g = ExtFilter(
+      'group',
+      'Тест',
+      items: [ExtFilter('tri', 'а', value: 0)..value = 2, ExtFilter('check', 'б', value: true)],
+    );
+    expect(changedFilters([copyFilter(g)]), 1);
+    expect(changedFilters([copyFilter(g, clean: true)]), 0);
+    expect(copyFilter(g).items.first.value, 2);
+  });
+
+  test('одинаковые названия не путаются, тысячи меток переносятся быстро', () {
+    final from = [for (var i = 0; i < 20000; i++) ExtFilter('tri', 'Метка ${i ~/ 2}', value: 0)];
+    from[7].value = 1;
+    final w = Stopwatch()..start();
+    final r = carryFilters(from, [for (final f in from) copyFilter(f, clean: true)]);
+    expect(w.elapsedMilliseconds, lessThan(1000));
+    expect(r.list.indexWhere((f) => f.value == 1), 7);
+  });
+
+  test('перевод: разные пункты не сливаются, число работ сохраняется, поле не похоже на порядок', () {
+    expect(filterLabel('Action (0)'), 'Боевик (0)');
+    expect(filterLabel('Order By:'), 'Порядок');
+    expect(filterLabel('Title'), 'Title');
+    expect(filterLabel('Незнакомое'), 'Незнакомое');
+    expect(filterLabels(['Popular', 'Most Views', 'A-Z'], options: true), [
+      'Popular',
+      'Most Views',
+      'По алфавиту',
+    ]);
+    expect(filterLabels(['Thriller', 'Suspense']), ['Thriller', 'Suspense']);
+  });
+
+  test('запретные метки скрыты, обычные нет', () {
+    for (final s in ['Lolicon', 'shotacon', 'Лоликон', 'Сётакон']) {
+      expect(neverTag(s), isTrue, reason: s);
+    }
+    for (final s in ['Монополия', 'One Shot', 'Школа', 'Сёнэн']) {
+      expect(neverTag(s), isFalse, reason: s);
+    }
+  });
+
+  test('домашними считаются и служебные адреса', () {
+    for (final h in ['0.0.0.1', '100.64.0.1', '100.127.1.1', '192.168.0.1']) {
+      expect(isHome(h), isTrue, reason: h);
+    }
+    expect(isHome('100.128.0.1'), isFalse);
+  });
+}

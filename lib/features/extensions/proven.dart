@@ -21,7 +21,7 @@ bool neverOffered(String pkg, String name, [String home = '']) =>
 
 /// Такие метки в фильтрах не показываем ни на одном сайте.
 bool neverTag(String name) =>
-    RegExp(r'\bloli|\bshota|лоли|сётакон|шотакон|ロリ|ショタ', caseSensitive: false).hasMatch(name);
+    RegExp(r'\bloli|\bshota|лоли|сёта|шота|ロリ|ショタ', caseSensitive: false).hasMatch(name);
 
 String _short(String pkg) => pkg.replaceFirst('eu.kanade.tachiyomi.extension.', '');
 

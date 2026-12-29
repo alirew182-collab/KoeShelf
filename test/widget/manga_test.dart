@@ -176,6 +176,29 @@ void main() {
     await close(t);
   });
 
+  testWidgets('запрещённый сборник не появляется и после «Обновить», поставить его нельзя', (t) async {
+    final e = FakeEngine(sources: const [ru, ExtSource('19', 'Тест lolicon', 'ru', adult: true)]);
+    final a = await pumpApp(t, engine: e, route: '/sources', settings: {'adult_ok': '1'});
+    await settle(t);
+    final r = a.container.read(extensionsProvider);
+    expect((await live(t, r.offers)).map((x) => x.pkg), ['test.11']);
+    await t.tap(find.byTooltip('Обновить'));
+    await settle(t);
+    expect(find.textContaining('lolicon'), findsNothing);
+    expect(find.textContaining('Показать сайты 18+'), findsNothing);
+    Object? error;
+    await live(t, () async {
+      try {
+        await r.install('test.19');
+      } catch (x) {
+        error = x;
+      }
+    });
+    expect(error, isNotNull);
+    expect(e.installed, isEmpty);
+    await close(t);
+  });
+
   test('сборники про несовершеннолетних не предлагаются', () {
     expect(neverOffered('eu.kanade.tachiyomi.extension.en.lolitest', 'Тест'), isTrue);
     expect(neverOffered('eu.kanade.tachiyomi.extension.en.mangadex', 'MangaDex'), isFalse);

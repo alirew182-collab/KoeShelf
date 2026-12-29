@@ -49,6 +49,8 @@ bool isHome(String host) {
     return v4 && isHome(b.skip(12).join('.'));
   }
   return b[0] == 127 ||
+      b[0] == 0 ||
+      b[0] == 100 && b[1] >= 64 && b[1] < 128 ||
       b[0] == 10 ||
       b[0] == 192 && b[1] == 168 ||
       b[0] == 172 && b[1] >= 16 && b[1] < 32 ||
@@ -347,7 +349,8 @@ class GateServer {
           final r = await q.close(), text = await utf8.decodeStream(r);
           final l = [
             for (final x in (jsonDecode(text) as Map)['Answer'] as List? ?? const [])
-              if ((x as Map)['type'] == 1) x,
+              // Имя чужого сайта не должно вести в домашнюю сеть.
+              if ((x as Map)['type'] == 1 && !isHome('${x['data']}')) x,
           ];
           return (
             [for (final x in l) '${x['data']}'],

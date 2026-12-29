@@ -131,6 +131,7 @@ class ExtensionsRepository extends ChangeNotifier {
   Future<void> _install(Ext x, {bool chosen = false}) async {
     final from = await _origins(), was = from[x.pkg];
     if (!chosen && was != null && was != x.repo) throw extError('signature', x.repo);
+    if (neverOffered(x.pkg, x.name, sites[x.pkg]?.home ?? '')) throw extError('gone', x.pkg);
     await engine.install(x.pkg);
     if (was == x.repo || x.repo.isEmpty) return;
     await db.setSyncValue('ext_origins', jsonEncode({...await _origins(), x.pkg: x.repo}));
@@ -186,9 +187,10 @@ class ExtensionsRepository extends ChangeNotifier {
     };
     if ((await engine.repos()).isNotEmpty) return;
     await ensureDefault(again: true);
+    final all = {for (final x in await engine.extensions()) x.pkg: x};
     for (final pkg in had) {
       try {
-        await engine.install(pkg);
+        if (all[pkg] case final x?) await _install(x);
       } catch (_) {
         // Сайта в списке больше нет: остальные важнее.
       }
