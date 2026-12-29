@@ -154,7 +154,7 @@ void main() {
     });
     GoRouter.of(t.element(find.byType(Scaffold).first)).go('/source/11');
     await settle(t);
-    expect(find.text('Этот сайт просит проверку'), findsOneWidget);
+    expect(find.text('Этот сайт не пускает приложение'), findsOneWidget);
     await shot(t, a, 'asks_check');
     await t.tap(find.text('Выбрать другой сайт'));
     await settle(t);
@@ -164,7 +164,7 @@ void main() {
 
   test('сайт с проверкой не бывает «открывался у нас»', () {
     const p = 'eu.kanade.tachiyomi.extension.';
-    for (final x in ['ru.comx', 'ru.webofcomics', 'en.manganelo', 'all.mangafire']) {
+    for (final x in ['ru.comx', 'ru.webofcomics', 'en.manganelo']) {
       expect((asksCheck('$p$x'), proven('$p$x')), (true, false));
     }
     expect(asksCheck('${p}ru.desu'), isFalse);

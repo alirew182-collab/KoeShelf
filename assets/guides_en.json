@@ -157,7 +157,7 @@
   "intro": "The most common cases.",
   "steps": [
    "A chapter or video does not open: check the internet and try again. Still no? Go back to “Read” and find the manga on another site.",
-   "The site asks you to sign in: tap “Sign in to your account” and enter your login and password for that site. It asks whether you are a robot: tap “Open this site”.",
+   "The site asks you to sign in: tap “Sign in to your account” and enter your login and password for that site. It doesn’t let apps in: tap “Find on another site”.",
    "You no longer need a site: the gear next to it → “Disconnect the site”.",
    "A friend cannot join: open your app and send a new link, the old one may have expired.",
    "The room is gone: the host closed the app or lost connection. When they return, the room opens again.",

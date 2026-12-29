@@ -329,6 +329,8 @@ class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveC
   Widget build(BuildContext context) {
     super.build(context);
     final p = pagePadding(context), l = items;
+    // Сайт не пускает приложение: место в общей ленте не занимает. Причина видна у самого сайта и в списке подключённых.
+    if (refused(error) && ref.read(extensionsProvider).sources.length > 1) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 /// Сайты, которые мы открыли сами: список, главы и страница пришли. Проверка — `test/live/russian_sites_test.dart`.
 /// Последняя проверка — 29.12.2026. Сайты меняются, поэтому это подсказка, с чего начать, а не обещание.
 const _proven = {
@@ -51,8 +53,12 @@ const _proven = {
 
 bool proven(String pkg) => _proven.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));
 
-/// Сайты, которые при проверке просили подтвердить, что читает человек. Приложение за человека не отвечает,
-/// поэтому в списке они отдельно: обычный путь ведёт туда, где вопросов не задают.
-const _asks = {'all.mangafire', 'all.mangamulti', 'all.niadd', 'en.manganelo', 'ru.comx', 'ru.webofcomics'};
+/// Сайты, которые при нашей проверке не пустили приложение. Приложение за человека не отвечает,
+/// поэтому в списке их нет: он ведёт туда, где вопросов не задают.
+const _refuse = {'all.mangamulti', 'all.niadd', 'en.manganelo', 'ru.comx', 'ru.webofcomics'};
 
-bool asksCheck(String pkg) => _asks.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));
+bool asksCheck(String pkg) {
+  final p = pkg.replaceFirst('eu.kanade.tachiyomi.extension.', '');
+  // MangaFire читается через страницу браузера: на компьютере её у расширения нет.
+  return _refuse.contains(p) || Platform.isWindows && p == 'all.mangafire';
+}

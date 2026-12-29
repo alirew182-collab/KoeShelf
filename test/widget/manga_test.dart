@@ -172,7 +172,7 @@ void main() {
     await settle(t, 2);
     await t.tap(find.text('Подключить').first);
     await settle(t);
-    expect(find.textContaining('не робот'), findsOneWidget);
+    expect(find.textContaining('только в браузере'), findsOneWidget);
     await shot(t, a, 'site_checked');
     expect(t.takeException(), isNull);
     await close(t);

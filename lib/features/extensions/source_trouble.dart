@@ -26,6 +26,9 @@ Future<void> visitSite(BuildContext context, ExtSource s) {
 
 String sourceSettingsRoute(ExtSource s) => '/source/${s.id}/settings';
 
+/// Сайт отказал приложению целиком: повторять незачем, нужен другой сайт.
+bool refused(Object? e) => e is AppError && const {'check', 'webview', 'http403', 'http503'}.contains(e.code);
+
 /// Почему сайт не открылся и что с этим сделать: войти, пройти проверку или повторить.
 class SourceTrouble extends StatelessWidget {
   const SourceTrouble(
@@ -44,7 +47,7 @@ class SourceTrouble extends StatelessWidget {
   /// Что человек хотел прочитать: это же можно поискать на другом сайте.
   final String? manga;
 
-  /// Проверку «вы не робот» задаёт сам сайт. Быстрее открыть то же там, где её нет.
+  /// Отказал сам сайт, повторять незачем: то же открываем там, где приложение пускают.
   void _elsewhere(BuildContext context) {
     final all = ProviderScope.containerOf(context, listen: false).read(extensionsProvider).sources;
     final other = all.any((s) => s.id != source.id && !s.adult && !asksCheck(s.pkg));
@@ -68,8 +71,8 @@ class SourceTrouble extends StatelessWidget {
         tr('Войти в аккаунт'),
         () => then(() => context.push('${sourceSettingsRoute(source)}?login=1')),
       ),
-      'check' || 'webview' || 'http403' || 'http503' when web => (
-        tr('Этот сайт просит проверку'),
+      _ when refused(e) && web => (
+        tr('Этот сайт не пускает приложение'),
         Icons.public_rounded,
         manga == null ? tr('Выбрать другой сайт') : tr('Найти на другом сайте'),
         () => _elsewhere(context),

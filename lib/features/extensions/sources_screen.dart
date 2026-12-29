@@ -34,7 +34,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   var repos = <ExtRepo>[];
   var exts = <Ext>[];
   final busy = <String>{}, probing = <String>{};
-  bool ready = false, loading = true, adult = false, asking = false;
+  bool ready = false, loading = true, adult = false;
   double? part;
   String? error;
 
@@ -225,13 +225,10 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
             if (!x.installed &&
                 (adult || !x.adult) &&
                 mine(x) &&
-                // Кто ищет сайт по имени, находит его и среди тех, что просят проверку.
-                (q.isEmpty ? asking || !asksCheck(x.pkg) : normalize(x.name).contains(q)))
+                // Сайты, которые не пускают приложение, не предлагаем. Кто ищет такой по имени, увидит его с пометкой.
+                (q.isEmpty ? !asksCheck(x.pkg) : normalize(x.name).contains(q)))
               x,
         ];
-        final checks = asking || q.isNotEmpty
-            ? 0
-            : exts.where((x) => !x.installed && (adult || !x.adult) && mine(x) && asksCheck(x.pkg)).length;
         // Сначала сайты только на выбранных языках, потом многоязычные.
         // Проверенные нами — выше остальных, а с разделами 18+ — ниже: в их популярном бывает откровенное.
         int rank(Ext x) =>
@@ -395,17 +392,6 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                     padding: EdgeInsets.symmetric(horizontal: p, vertical: 8),
                     child: Text(tr('На выбранных языках ничего не нашлось. Отметьте ещё один язык.')),
                   ),
-                if (checks > 0)
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: p - 8),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton(
-                        onPressed: () => setState(() => asking = true),
-                        child: Text(tr('Показать сайты с проверкой «вы не робот»: {0}', [checks])),
-                      ),
-                    ),
-                  ),
                 if (grown > 0)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p - 8),
@@ -498,7 +484,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
       if (_tested(x)) tr('открывался у нас'),
-      if (asksCheck(x.pkg)) tr('просит проверку «вы не робот»'),
+      if (asksCheck(x.pkg)) tr('не пускает приложение'),
       if (x.repo.isNotEmpty && !_main(x))
         tr('список: {0}', [repos.where((r) => r.url == x.repo).firstOrNull?.name ?? x.repo]),
       if (x.adult) '18+',
