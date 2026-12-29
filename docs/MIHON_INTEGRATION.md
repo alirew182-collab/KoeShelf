@@ -63,3 +63,12 @@
 | Windows: настоящий список Keiyoushi (1838 расширений, на русском читается 71) и сайт AComics: фильтры, популярное, главы, страница | PASS, `test/live/keiyoushi_test.dart`, 29.12.2026 |
 | Подпись настоящего расширения совпадает с ключом списка | PASS, один файл, `apksigner` |
 | Остальные сайты из списка | NOT_TESTED |
+
+## Русские сайты списка, 29.12.2026
+
+Проверено 69 из 71, на Windows. Подключаются все. Сайты 18+ только подключались.
+- Открылись до страницы главы — 35, они перечислены в `lib/features/extensions/proven.dart`.
+- Нужен вход: MintManga целиком; у ReadManga, SeiManga, SelfManga и Usagi — отдельные тайтлы.
+- Не читаются на Windows: MangaLib, SlashLib. Им нужна страница браузера, а в Suwayomi она падает. Android не проверен.
+- Просят проверку «вы не робот»: Com-X, WebOfComics.
+- Не ответили или ответили ошибкой: Manga Multi, Niadd, Manga Ball, NovelCool, MangaChan, Comico.moe, CloudInsect. У Swarm нет глав.
