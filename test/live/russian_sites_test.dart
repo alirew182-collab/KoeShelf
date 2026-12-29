@@ -37,7 +37,7 @@ void main() {
         await Future<void>.delayed(const Duration(seconds: 1));
         await dir.delete(recursive: true).catchError((_) => dir);
       });
-      final out = File(e['OUT'] ?? '${Directory.systemTemp.path}/koeshelf_ru.txt').openWrite();
+      final out = File(e['OUT'] ?? '${Directory.systemTemp.path}/koeshelf_ru.txt')..writeAsStringSync('');
       await engine.addRepo(defaultRepo);
       final info = readStoreIndex(
         (await Dio().get<List<int>>(defaultRepo, options: Options(responseType: ResponseType.bytes))).data!,
@@ -106,13 +106,12 @@ void main() {
             r['why'] = e is Error ? '${e.stackTrace}'.split('\n').first : null;
           }
           r['ms'] = w.elapsedMilliseconds;
-          out.writeln(jsonEncode(r));
-          await out.flush();
+          // Сразу и целиком: сайты проверяются одновременно, общий поток записи этого не терпит.
+          out.writeAsStringSync('${jsonEncode(r)}\n', mode: FileMode.append);
         }
       }
 
       await Future.wait([for (var i = 0; i < 5; i++) worker()]);
-      await out.close();
     },
     skip: on ? false : 'нужен настоящий Suwayomi',
     timeout: const Timeout(Duration(minutes: 40)),

@@ -82,7 +82,7 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
           spacing: 10,
           runSpacing: 10,
           children: [
-            if (s != null) _read(w, s),
+            if (s != null) ?_read(w, s),
             OutlinedButton.icon(
               onPressed: () => _shelf(entry, lib),
               icon: Icon(entry == null ? Icons.add_rounded : Icons.check_rounded),
@@ -173,13 +173,13 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
   }
 
   /// Начать или продолжить с этого сайта.
-  Widget _read(Work w, ExtSource s) {
+  Widget? _read(Work w, ExtSource s) {
     final all = [for (final c in ref.watch(siteChaptersProvider((w.id, s.id))).value ?? const <Chapter>[]) c];
     final read = ref.watch(chapterProgressProvider(w.id)).value ?? const <String, ChapterProgressData>{};
     final next = nextChapter(all, read), searching = ref.watch(chaptersSearching(w.id));
     final begun = all.any((c) => read[c.id] != null);
     // Почему глав нет и что нажать, написано ниже, в самом списке.
-    if (next == null && ref.watch(chaptersFailed(w.id))) return const SizedBox.shrink();
+    if (next == null && ref.watch(chaptersFailed(w.id))) return null;
     return FilledButton.icon(
       style: FilledButton.styleFrom(minimumSize: const Size(150, 52)),
       onPressed: next == null ? null : () => openChapter(context, ref, next, plain: true),
