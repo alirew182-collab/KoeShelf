@@ -1,4 +1,4 @@
-﻿# Собирает Windows-версию и складывает переносимый архив в dist/.
+﻿# Собирает Windows-версию и складывает переносимый архив в dist/<версия>/.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 $keys = @(if (Test-Path keys.json) { '--dart-define-from-file=keys.json' })
@@ -16,7 +16,7 @@ Copy-Item "$($crt.FullName)\msvcp140*.dll", "$($crt.FullName)\vcruntime140*.dll"
 Copy-Item THIRD_PARTY_NOTICES.md $rel
 
 $version = ((Get-Content pubspec.yaml | Select-String '^version:\s*([\d.]+)').Matches[0].Groups[1].Value)
-New-Item -ItemType Directory -Force dist | Out-Null
-$zip = "dist\KoeShelf-$version-windows-x64.zip"
+New-Item -ItemType Directory -Force "dist\$version" | Out-Null
+$zip = "dist\$version\KoeShelf-$version-windows-x64.zip"
 Compress-Archive -Path "$rel\*" -DestinationPath $zip -Force
 Write-Output $zip
