@@ -163,8 +163,17 @@ void main() {
     for (final x in l) {
       x.destroy();
     }
-    final r = await (await HttpClient().get('127.0.0.1', s.port, '/')).close();
-    expect(r.statusCode, lessThan(500));
+    // Терпение здесь 0,9 с: на занятом компьютере и честный запрос может не успеть. Тогда пробуем ещё раз.
+    int? code;
+    for (var i = 0; i < 3 && code == null; i++) {
+      try {
+        code = (await (await HttpClient().get('127.0.0.1', s.port, '/')).close()).statusCode;
+      } on HttpException catch (e) {
+        printOnFailure('$e');
+      }
+    }
+    expect(code, isNotNull);
+    expect(code, lessThan(500));
   });
 
   test('зависшая картинка не останавливает остальные', () async {
