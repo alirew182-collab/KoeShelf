@@ -557,7 +557,14 @@ class RoomClient extends ChangeNotifier {
   }
 
   static bool same(Map<String, Object?>? a, Map<String, Object?>? b) =>
-      a != null && b != null && a['type'] == b['type'] && a['id'] == b['id'];
+      a != null && b != null && a['type'] == b['type'] && _bare(a['id']) == _bare(b['id']);
+
+  /// Глава сайта — это сайт и её адрес. Название манги и язык у участников бывают свои.
+  static Object? _bare(Object? id) {
+    if (id is! String || !id.startsWith('ext:')) return id;
+    final u = Uri.tryParse(id), chapter = u?.queryParameters['c'];
+    return chapter == null ? id : '${u!.host} $chapter';
+  }
 
   /// Ведущий показывает комнате то, что у него открыто.
   void share() {

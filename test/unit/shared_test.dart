@@ -89,6 +89,16 @@ void main() {
     );
   });
 
+  test('та же глава узнаётся, даже если манга названа у друга иначе', () {
+    Map<String, Object?> at(String site, String c, String t) => {
+      'type': 'chapter',
+      'id': Uri(scheme: 'ext', host: site, path: '/chapter', queryParameters: {'c': c, 't': t}).toString(),
+    };
+    expect(RoomClient.same(at('11', '/1', 'Тест'), at('11', '/1', 'Test')), isTrue);
+    expect(RoomClient.same(at('11', '/1', 'Тест'), at('11', '/2', 'Тест')), isFalse);
+    expect(RoomClient.same(at('11', '/1', 'Тест'), at('12', '/1', 'Тест')), isFalse);
+  });
+
   test('нет такого источника — сказано, какого; поддельный адрес не запрашивается', () async {
     final e = FakeEngine(), c = _device(e);
     final link = Uri(
