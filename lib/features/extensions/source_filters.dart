@@ -331,7 +331,7 @@ class _SheetState extends State<_Sheet> {
         Expanded(
           child: ListView(
             controller: scroll,
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             children: [
               for (final (key, f) in _keyed())
                 if (!asksReset(f) && !neverTag(f.name)) KeyedSubtree(key: ValueKey(key), child: _one(f)),
