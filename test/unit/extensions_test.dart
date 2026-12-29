@@ -341,4 +341,24 @@ void main() {
       expect(File('${root.path}/java.zip').existsSync(), isFalse);
     },
   );
+
+  test('программа новая, а данные старые: список и подключённые сайты возвращаются', () async {
+    final r = c.read(extensionsProvider);
+    await r.ensureDefault();
+    await r.install('test.11');
+    engine
+      ..repoList.clear()
+      ..installed.clear()
+      ..prepared = false;
+    await r.prepare((_) {});
+    expect(engine.repoList.map((x) => x.url), [defaultRepo]);
+    expect(engine.installed, {'11'});
+    expect(r.source('11'), isNotNull);
+    // Список, который человек убрал сам, без просьбы не возвращается.
+    await r.removeRepo(defaultRepo);
+    await r.ensureDefault();
+    expect(engine.repoList, isEmpty);
+    await r.ensureDefault(again: true);
+    expect(engine.repoList, hasLength(1));
+  });
 }

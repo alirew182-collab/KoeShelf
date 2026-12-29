@@ -141,8 +141,29 @@ class ExtensionsRepository extends ChangeNotifier {
   }
 
   /// Подключает готовый список один раз. Убрали его — сам он не вернётся.
-  Future<void> ensureDefault() async {
-    if (await db.syncValue('ext_default') != null) return;
+  /// Ставит программу для чтения. Она бывает новой при старых данных: после переноса копии или удаления её папки.
+  /// Тогда возвращаем и список, и сайты, которые человек уже подключал.
+  Future<void> prepare(void Function(double part) progress) async {
+    await engine.prepare(progress);
+    final had = {
+      for (final s in await load())
+        if (s.pkg.isNotEmpty) s.pkg,
+    };
+    if ((await engine.repos()).isNotEmpty) return;
+    await ensureDefault(again: true);
+    for (final pkg in had) {
+      try {
+        await engine.install(pkg);
+      } catch (_) {
+        // Сайта в списке больше нет: остальные важнее.
+      }
+    }
+    if (had.isNotEmpty) await _remember();
+  }
+
+  /// Убранный человеком список сам не возвращается; [again] — он попросил об этом.
+  Future<void> ensureDefault({bool again = false}) async {
+    if (!again && await db.syncValue('ext_default') != null) return;
     final ExtRepo r;
     try {
       r = await addRepo(defaultRepo);

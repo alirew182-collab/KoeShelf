@@ -96,7 +96,7 @@ Future<void> _offer(BuildContext context, WidgetRef ref, bool again) async {
   nav.push(wait);
   String? wrong;
   try {
-    if (!ready) await engine.prepare((v) => now.value = tr('Готовим программу: {0}%', [(v * 100).round()]));
+    if (!ready) await repo.prepare((v) => now.value = tr('Готовим программу: {0}%', [(v * 100).round()]));
     now.value = tr('Готовим список сайтов…');
     await repo.ensureDefault();
     // Имя расширения пришло от другого человека: ставим только то, что есть в основном списке, и не 18+.

@@ -67,7 +67,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       if (ready) {
         // Своя ссылка важнее: без готового списка экран всё равно работает.
         try {
-          await repo.ensureDefault();
+          await repo.ensureDefault(again: refresh && (await engine.repos()).isEmpty);
         } catch (e) {
           error = errorText(e);
         }
@@ -99,7 +99,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     setState(() => part = 0);
     try {
       var shown = DateTime.now();
-      await engine.prepare((v) {
+      await repo.prepare((v) {
         if (!mounted || DateTime.now().difference(shown).inMilliseconds < 200) return;
         shown = DateTime.now();
         setState(() => part = v);
