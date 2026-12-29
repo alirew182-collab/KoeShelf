@@ -43,6 +43,8 @@ void main() {
       ('${suwa}Remote host terminated the handshake', 'net'),
       ('${suwa}Trust anchor for certification path not found', 'net'),
       ('${suwa}Socket closed', 'net'),
+      ('${suwa}No such host is known (site.test)', 'net'),
+      ('${suwa}(internal_error) Received fatal alert: internal_error', 'net'),
       ('${suwa}HTTP error 401', 'login'),
       ('${suwa}null\r\n\r\njava.lang.ExceptionInInitializerError\r\n\tat login.webview(X)', 'source'),
     ]) {

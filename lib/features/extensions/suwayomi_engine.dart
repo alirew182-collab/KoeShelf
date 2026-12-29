@@ -414,13 +414,13 @@ class SuwayomiEngine implements ExtensionEngine {
           up: (j['sort'] as Map?)?['ascending'] == true,
           values: values,
         ),
-        'GroupFilter' => ExtFilter('group', name, items: [for (final x in _maps(j['filters'])) of(x)]),
+        'GroupFilter' => ExtFilter('group', name, items: [for (final x in _maps(j['filters'] ?? const [])) of(x)]),
         'SeparatorFilter' => ExtFilter('line', name),
         _ => ExtFilter('header', name),
       };
     }
 
-    return [for (final j in _maps((d['source'] as Map)['filters'])) of(j)];
+    return [for (final j in _maps((d['source'] as Map)['filters'] ?? const [])) of(j)];
   }
 
   static const _prefFields =

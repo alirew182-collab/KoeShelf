@@ -52,7 +52,11 @@ Future<void> main() async {
     final only = f.existsSync() ? f.readAsLinesSync().toSet() : null;
     final all = [
       for (final x in await engine.extensions(refresh: true))
-        if ((lang == '*' ? !x.adult && info[x.pkg] != null : info[x.pkg]?.langs.contains(lang) ?? false) &&
+        if ((lang == '*'
+                ? x.adult == grown &&
+                      !neverOffered(x.pkg, x.name, info[x.pkg]?.home ?? '') &&
+                      info[x.pkg] != null
+                : info[x.pkg]?.langs.contains(lang) ?? false) &&
             (!onlyProven || proven(x.pkg)) &&
             (only?.contains(x.pkg) ?? true))
           x,
@@ -74,6 +78,9 @@ Future<void> main() async {
   }
 }
 
+/// --dart-define=ADULT=1: сайты 18+. В отчёт идут только числа.
+const grown = bool.fromEnvironment('ADULT') || String.fromEnvironment('ADULT') == '1';
+
 int _rank(ExtSource s) => switch (baseLang(s.lang)) {
   'ru' => 0,
   'en' => 1,
@@ -86,11 +93,14 @@ Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) 
   var step = 'install';
   try {
     await engine.install(x.pkg);
-    if (!x.adult) {
+    if (!x.adult || grown) {
       step = 'source';
       final s = (await engine.sources())
           .where(
-            (s) => s.pkg == x.pkg && !s.adult && (lang == '*' || {lang, 'all'}.contains(baseLang(s.lang))),
+            (s) =>
+                s.pkg == x.pkg &&
+                (grown || !s.adult) &&
+                (lang == '*' || {lang, 'all'}.contains(baseLang(s.lang))),
           )
           .reduce((a, b) => _rank(b) < _rank(a) ? b : a);
       step = 'list';

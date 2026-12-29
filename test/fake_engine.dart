@@ -96,17 +96,23 @@ class FakeEngine implements ExtensionEngine {
     for (final s in _all)
       if (installed.contains(s.id)) ExtSource.of({...s.toJson(), 'pkg': 'test.${s.id}'}),
   ];
+
+  /// Свои фильтры теста и то, что в итоге ушло на сайт.
+  List<ExtFilter> Function()? filterList;
+  List<ExtFilter>? sent;
   @override
-  Future<List<ExtFilter>> filters(String source) async => [
-    ExtFilter('check', 'Тест завершено', value: false),
-    ExtFilter('tri', 'Тест жанр', value: 0),
-    ExtFilter('select', 'Тест порядок', value: 0, values: ['первый', 'второй']),
-    ExtFilter(
-      'group',
-      'Тест жанры',
-      items: [for (var i = 1; i < 9; i++) ExtFilter('tri', 'Тест жанр $i', value: 0)],
-    ),
-  ];
+  Future<List<ExtFilter>> filters(String source) async =>
+      filterList?.call() ??
+      [
+        ExtFilter('check', 'Тест завершено', value: false),
+        ExtFilter('tri', 'Тест жанр', value: 0),
+        ExtFilter('select', 'Тест порядок', value: 0, values: ['первый', 'второй']),
+        ExtFilter(
+          'group',
+          'Тест жанры',
+          items: [for (var i = 1; i < 9; i++) ExtFilter('tri', 'Тест жанр $i', value: 0)],
+        ),
+      ];
 
   /// Настройки сайта и причина, с которой он отвечает: код расширения и текст.
   List<ExtPref> prefList = const [];
@@ -156,6 +162,7 @@ class FakeEngine implements ExtensionEngine {
     List<ExtFilter>? filters,
   }) async {
     _check(source, 'list');
+    sent = filters;
     return (
       items: [
         for (final m in catalog)

@@ -15,6 +15,14 @@ final _refuse = (Platform.isAndroid ? androidRefuse : windowsRefuse).trim().spli
 /// Молчат напрямую, но открылись через «Доступ»: их закрывает провайдер.
 final _access = (Platform.isAndroid ? androidAccess : windowsAccess).trim().split(' ').toSet();
 
+/// Сайты, которые сами называют себя сборниками про несовершеннолетних. Не предлагаем и не подключаем.
+bool neverOffered(String pkg, String name, [String home = '']) =>
+    RegExp(r'loli|shota|\bkodomo|ロリ|ショタ', caseSensitive: false).hasMatch('$pkg $name $home');
+
+/// Такие метки в фильтрах не показываем ни на одном сайте.
+bool neverTag(String name) =>
+    RegExp(r'\bloli|\bshota|лоли|сётакон|шотакон|ロリ|ショタ', caseSensitive: false).hasMatch(name);
+
 String _short(String pkg) => pkg.replaceFirst('eu.kanade.tachiyomi.extension.', '');
 
 /// Тестовые сайты, которых в настоящем списке нет.

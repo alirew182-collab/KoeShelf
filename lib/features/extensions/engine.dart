@@ -277,7 +277,7 @@ String extReason(String code, String message) {
   if (RegExp(
     'UnknownHost|Unable to resolve|SocketTimeout|ConnectException|SocketException|SSLHandshake|SSLException|InterruptedIO|'
     'timed? ?out|failed to connect|response code for CONNECT|connection (reset|closed|refused)|unexpected end of stream|'
-    'stream was reset|No address associated|CertPath|trust anchor|handshake|socket closed|broken pipe|no route to host|unreachable',
+    'stream was reset|No such host|fatal alert|No address associated|CertPath|trust anchor|handshake|socket closed|broken pipe|no route to host|unreachable',
     caseSensitive: false,
   ).hasMatch(line)) {
     return 'net';
@@ -306,6 +306,7 @@ AppError extError(String code, String message) => AppError(
     'nopages' => tr(
       'Сайт не отдал страницы этой главы. Она может быть платной, или сайт изменился. Попробуйте другую главу или другой сайт.',
     ),
+    'filters' => tr('Жанры на сайте изменились. Откройте «Фильтры», нажмите «Сбросить» и выберите заново.'),
     'blank' => tr('Сайт открылся, но список пуст. Попробуйте поиск или другой сайт.'),
     'slow' => tr('Сайт отвечает слишком долго. Попробуйте позже или подключите другой.'),
     'empty' => tr('На этом сайте глав пока нет.'),

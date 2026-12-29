@@ -1,6 +1,6 @@
 // Живой обзор: какие сайты с русским языком подключаются, показывают тайтлы, главы и страницу.
 // SITES_LANG=en — другой язык, SITES_LANG=* — все сайты списка на любом языке. Нужны KOESHELF_LIVE=1, SUWA_JAR и JAVA_EXE. С каждого сайта одна страница списка, одна глава, одна картинка.
-// Сайты 18+ только устанавливаются: содержимое не запрашивается.
+// FILTERS=1 — вместо глав проверить жанры и тип. Сайты 18+ проверяет ADULT=1: в отчёт идут только числа, картинки не открываются и не сохраняются.
 import 'dart:convert';
 import 'dart:io';
 
@@ -10,13 +10,16 @@ import 'package:koeshelf/core/errors.dart';
 import 'package:koeshelf/core/network/gate.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
+import 'package:koeshelf/features/extensions/proven.dart';
 import 'package:koeshelf/features/extensions/store_index.dart';
 import 'package:koeshelf/features/extensions/suwayomi_engine.dart';
+
+import '../../scripts/dev/filter_probe.dart';
 
 void main() {
   final e = Platform.environment;
   final on = e['KOESHELF_LIVE'] == '1' && e['SUWA_JAR'] != null && e['JAVA_EXE'] != null;
-  final lang = e['SITES_LANG'] ?? 'ru';
+  final lang = e['SITES_LANG'] ?? 'ru', grown = e['ADULT'] == '1';
   test(
     'обзор сайтов на одном языке',
     () async {
@@ -56,8 +59,10 @@ void main() {
       final only = e['ONLY_FILE'] == null ? null : File(e['ONLY_FILE']!).readAsLinesSync().toSet();
       final all = [
         for (final x in await engine.extensions(refresh: true))
-          if (lang == '*'
-              ? !x.adult && info[x.pkg] != null
+          if (grown && neverOffered(x.pkg, x.name, info[x.pkg]?.home ?? ''))
+            ...[]
+          else if (lang == '*'
+              ? x.adult == grown && info[x.pkg] != null
               : (info[x.pkg]?.langs.contains(lang) ?? false) && (lang == 'ru' || !x.adult))
             if (e['ONLY']?.split(',').contains(x.name) ?? true)
               if (only?.contains(x.pkg) ?? true) x,
@@ -71,12 +76,12 @@ void main() {
           try {
             await engine.install(x.pkg);
             r['install'] = w.elapsedMilliseconds;
-            if (!x.adult) {
+            if (!x.adult || grown) {
               step = 'source';
               final home = info[x.pkg]!.home;
               final mine = [
                 for (final s in await engine.sources())
-                  if (s.pkg == x.pkg && !s.adult) s,
+                  if (s.pkg == x.pkg && (grown || !s.adult)) s,
               ];
               int rank(ExtSource s) => switch (baseLang(s.lang)) {
                 'ru' => 0,
@@ -91,6 +96,11 @@ void main() {
               r['langs'] = info[x.pkg]!.langs;
               r['host'] = home;
               r['home'] = s.home;
+              if (e['FILTERS'] == '1') {
+                step = 'filters';
+                r.addAll(await probeFilters(engine, s.id));
+                continue;
+              }
               step = 'list';
               final l = await engine.list(s.id, ExtList.popular);
               r['list'] = l.items.length;
@@ -164,11 +174,12 @@ void main() {
             r['step'] = step;
             r['error'] = e is AppError ? '${e.code}: ${e.detail}' : '$e';
             r['why'] = e is Error ? '${e.stackTrace}'.split('\n').first : null;
+          } finally {
+            if (lang == '*' && r['install'] != null) await engine.remove(x.pkg).catchError((_) {});
+            r['ms'] = w.elapsedMilliseconds;
+            // Сразу и целиком: сайты проверяются одновременно, общий поток записи этого не терпит.
+            out.writeAsStringSync('${jsonEncode(r)}\n', mode: FileMode.append);
           }
-          if (lang == '*' && r['install'] != null) await engine.remove(x.pkg).catchError((_) {});
-          r['ms'] = w.elapsedMilliseconds;
-          // Сразу и целиком: сайты проверяются одновременно, общий поток записи этого не терпит.
-          out.writeAsStringSync('${jsonEncode(r)}\n', mode: FileMode.append);
         }
       }
 

@@ -167,16 +167,21 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     await _load();
   }
 
+  /// Возраст спрашиваем один раз. Ответ не переносится в копии и стирается вместе с данными.
+  Future<bool> _grown() async {
+    if (ref.read(settingsProvider).raw['adult_ok'] == '1') return true;
+    final ok = await confirm(
+      context,
+      tr('Сайты для взрослых'),
+      tr('На них есть материалы 18+. В общий поиск и в комнаты такие сайты не попадают.'),
+      action: tr('Мне есть 18'),
+    );
+    if (ok && mounted) await ref.read(settingsProvider.notifier).set('adult_ok', '1');
+    return ok && mounted;
+  }
+
   Future<void> _install(Ext x) async {
-    if (x.adult &&
-        !await confirm(
-          context,
-          tr('Сайт для взрослых'),
-          tr('«{0}» помечен как сайт с материалами 18+. Он не попадёт в общий поиск.', [x.name]),
-          action: tr('Мне есть 18, подключить'),
-        )) {
-      return;
-    }
+    if (x.adult && !await _grown()) return;
     // Без всплывающей надписи: она закрывала бы кнопку «Читать», которая появляется в этот момент.
     final before = {for (final s in repo.sources) s.id};
     if (mounted) await _do(x, repo.install);
@@ -195,7 +200,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         added = s ?? fresh.first;
       });
     }
-    if (s == null || x.adult) return;
+    if (s == null) return;
     setState(() => probing.add(s.id));
     await repo.probe(s.id);
     if (!mounted) return;
@@ -220,7 +225,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         final q = normalize(_find.text), want = ref.watch(settingsProvider).mangaLangs;
         bool mine(Ext x) => fitsLangs(r.langsOf(x), want);
         // На виду только сайты, которые у нас открылись без входа. Остальные — под кнопкой или по названию.
-        bool shown(Ext x) => _tested(x) || !_main(x) || x.adult;
+        bool shown(Ext x) => _tested(x) || !_main(x);
         final counts = <String, int>{};
         for (final x in exts) {
           if (!adult && x.adult || !more && !shown(x)) continue;
@@ -255,9 +260,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         });
         final rest = more || q.isNotEmpty
             ? 0
-            : exts.where((x) => !x.installed && !x.adult && mine(x) && !shown(x)).length;
-        final last = r.sources.where((s) => s.id == added?.id && !s.adult).firstOrNull;
-        final grown = adult ? 0 : exts.where((x) => !x.installed && x.adult && mine(x)).length;
+            : exts.where((x) => !x.installed && (adult || !x.adult) && mine(x) && !shown(x)).length;
+        final last = r.sources.where((s) => s.id == added?.id).firstOrNull;
+        final grown = adult
+            ? 0
+            : exts.where((x) => !x.installed && x.adult && mine(x) && (more || shown(x))).length;
         return Scaffold(
           appBar: AppBar(
             title: Text(tr('Подключить сайт')),
@@ -438,7 +445,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                     child: Align(
                       alignment: Alignment.centerLeft,
                       child: TextButton(
-                        onPressed: () => setState(() => adult = true),
+                        onPressed: () async {
+                          if (await _grown()) setState(() => adult = true);
+                        },
                         child: Text(tr('Показать сайты 18+: {0}', [grown])),
                       ),
                     ),
@@ -523,7 +532,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         tr('языков: {0}', [langs.length]),
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
-      if (_main(x) && !x.adult && !_tested(x)) tr('у нас не открылся'),
+      if (_main(x) && !_tested(x)) tr('у нас не открылся'),
       if (_main(x) && needsAccess(x.pkg) && ref.read(settingsProvider).raw['access_on'] != '1')
         tr('откроется, если включить «Доступ»'),
       if (x.repo.isNotEmpty && !_main(x))

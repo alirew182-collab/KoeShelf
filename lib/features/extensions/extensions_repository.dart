@@ -14,6 +14,8 @@ import '../catalog/remote_work.dart';
 import '../catalog/works_repository.dart';
 import 'android_engine.dart';
 import 'engine.dart';
+import 'proven.dart';
+import 'source_filters.dart';
 import 'store_index.dart';
 
 /// Список сайтов, подключённый сразу: сообщество Keiyoushi. Так решил владелец приложения.
@@ -257,7 +259,12 @@ class ExtensionsRepository extends ChangeNotifier {
   Future<void> _listed() => db.setSyncValue('ext_listed', '${DateTime.now().millisecondsSinceEpoch}');
 
   /// Все предложенные и установленные расширения. Старше суток — список спрашиваем заново.
-  Future<List<Ext>> offers() async {
+  Future<List<Ext>> offers() async => [
+    for (final x in await _offers())
+      if (x.installed || !neverOffered(x.pkg, x.name, sites[x.pkg]?.home ?? '')) x,
+  ];
+
+  Future<List<Ext>> _offers() async {
     final at = int.tryParse(await db.syncValue('ext_listed') ?? '') ?? 0;
     final old = DateTime.now().millisecondsSinceEpoch - at > const Duration(hours: 24).inMilliseconds;
     await _sites(fresh: old);
@@ -447,11 +454,20 @@ class ExtensionsRepository extends ChangeNotifier {
     int page = 1,
     String query = '',
     List<ExtFilter>? filters,
-  }) => _watch(
-    source,
-    () => engine.list(source, mode, page: page, query: query, filters: filters),
-    whole: true,
-  );
+  }) async {
+    final f = filters == null ? null : await _fresh(source, filters);
+    return _watch(source, () => engine.list(source, mode, page: page, query: query, filters: f), whole: true);
+  }
+
+  /// Выбор уходит на сайт по номерам пунктов, поэтому сначала сверяем его с тем, что есть на сайте сейчас.
+  Future<List<ExtFilter>> _fresh(String source, List<ExtFilter> chosen) async {
+    for (var i = 0; ; i++) {
+      final r = carryFilters(chosen, await engine.filters(source));
+      if (r.lost == 0) return r.list;
+      if (i == 3) throw extError('filters', '');
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+    }
+  }
 
   /// Ищет во всех подключённых источниках. Результаты приходят по мере ответа, медленный сайт не держит остальные.
   /// Вместе с пустым списком приходит причина, если сайт не ответил.

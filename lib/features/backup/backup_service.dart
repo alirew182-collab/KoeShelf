@@ -57,6 +57,7 @@ class BackupService {
     'download_dir',
     'onboarded',
     // Согласие даёт человек, а не чужой файл.
+    'adult_ok',
     'ai_on',
     'ai_text_ok',
     'reader_translate',

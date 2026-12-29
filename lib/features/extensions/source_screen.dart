@@ -132,8 +132,11 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       context,
       filters ?? base,
       base,
-      reload: () async {
-        final l = await guard(context, () => ref.read(extensionEngineProvider).filters(widget.id));
+      reload: ({bool quiet = false}) async {
+        Future<List<ExtFilter>> ask() => ref.read(extensionEngineProvider).filters(widget.id);
+        final l = quiet
+            ? await ask().then<List<ExtFilter>?>((l) => l, onError: (_) => null)
+            : await guard(context, ask);
         if (l != null) clean = l;
         return l;
       },

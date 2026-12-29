@@ -89,6 +89,98 @@ void main() {
     await close(t);
   });
 
+  testWidgets('сайты 18+: возраст спрашивают один раз, потом подключение в одно нажатие', (t) async {
+    final e = FakeEngine(sources: const [ru, grown, ExtSource('14', 'Тест второй 18', 'ru', adult: true)]);
+    final a = await pumpApp(t, engine: e, route: '/sources');
+    await settle(t);
+    await t.tap(find.text('Показать сайты 18+: 2'));
+    await settle(t);
+    await t.tap(find.text('Отмена'));
+    await settle(t);
+    expect(find.text('Тест взрослый'), findsNothing, reason: 'без ответа ничего не показано');
+    await t.tap(find.text('Показать сайты 18+: 2'));
+    await settle(t);
+    await t.tap(find.text('Мне есть 18'));
+    await settle(t);
+    final row = find.widgetWithText(ListTile, 'Тест взрослый');
+    await t.ensureVisible(row);
+    await t.tap(find.descendant(of: row, matching: find.text('Подключить')));
+    await settle(t);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(e.installed, {'13'});
+    expect(find.textContaining('Работает'), findsOneWidget);
+    expect(a.container.read(settingsProvider).raw['adult_ok'], '1');
+    await close(t);
+  });
+
+  testWidgets('жанры, которых сразу нет, приходят сами; выбор не сбивается; в длинном списке есть поиск', (
+    t,
+  ) async {
+    ExtFilter kind() => ExtFilter('select', 'Тест тип', value: 0, values: ['Все', 'Манга', 'Манхва']);
+    var late = false, moved = false;
+    final e = FakeEngine(sources: const [ru])
+      ..filterList = () => [
+        if (moved) ExtFilter('check', 'Тест новое', value: false),
+        kind(),
+        if (late)
+          ExtFilter(
+            'group',
+            'Тест жанры',
+            items: [
+              for (var i = 1; i <= 300; i++) ExtFilter('tri', 'Метка $i', value: 0),
+              ExtFilter('tri', 'lolicon', value: 0),
+            ],
+          )
+        else
+          ExtFilter('header', 'Нажмите «Сбросить», чтобы загрузить жанры'),
+      ];
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    await t.tap(find.text('Фильтры'));
+    await settle(t);
+    expect(find.text('Жанры загружаются с сайта…'), findsOneWidget);
+    expect(find.textContaining('Нажмите «Сбросить»'), findsNothing);
+    await t.tap(find.text('Все'));
+    await settle(t);
+    await t.tap(find.text('Манхва').last);
+    await settle(t);
+    late = true;
+    for (var i = 0; i < 6 && find.text('Тест жанры').evaluate().isEmpty; i++) {
+      await t.pump(const Duration(seconds: 1));
+    }
+    await settle(t);
+    expect(find.text('Манхва'), findsOneWidget, reason: 'выбранное до прихода жанров на месте');
+    await t.tap(find.text('Тест жанры'));
+    await settle(t);
+    expect(find.text('Метка 250'), findsNothing);
+    expect(find.text('Ещё 240: найдите по названию.'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Найти в списке'), 'loli');
+    await settle(t);
+    expect(find.text('lolicon'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'loli'), 'метка 250');
+    await settle(t);
+    await t.tap(find.text('Метка 250'));
+    await settle(t);
+    // Сайт успел вставить ещё один пункт сверху: номера сдвинулись.
+    moved = true;
+    await t.tap(find.text('Показать'));
+    await settle(t);
+    final sent = e.sent!;
+    expect(sent.map((f) => f.name), ['Тест новое', 'Тест тип', 'Тест жанры']);
+    expect(sent[0].value, isFalse);
+    expect(sent[1].value, 2);
+    expect(sent[2].items.where((x) => x.value == 1).single.name, 'Метка 250');
+    expect(find.text('Фильтры: 2'), findsOneWidget);
+    await close(t);
+  });
+
+  test('сборники про несовершеннолетних не предлагаются', () {
+    expect(neverOffered('eu.kanade.tachiyomi.extension.en.lolitest', 'Тест'), isTrue);
+    expect(neverOffered('eu.kanade.tachiyomi.extension.en.mangadex', 'MangaDex'), isFalse);
+  });
+
   testWidgets('«Назад» с любой вкладки ведёт на Главную, программа не закрывается', (t) async {
     final a = await pumpApp(t, engine: FakeEngine());
     go(t, '/manga');
