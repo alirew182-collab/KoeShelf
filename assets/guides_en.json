@@ -152,6 +152,24 @@
   "links": []
  },
  {
+  "id": "access",
+  "title": "If sites do not open",
+  "intro": "The Access tab helps get past provider interference. It works only inside KoeShelf.",
+  "steps": [
+   "Open Access and press Connect. Auto finds the fastest option that works.",
+   "Only one site does not open? Press “Which site does not open?” and type its address: the app will pick an option for that site.",
+   "ByeDPI is fast, but sites still see your address. Tor hides your address but is slower. If Tor does not connect, choose a bridge.",
+   "Your own VPN: download a WireGuard file from your Proton VPN account (there is a free plan) and open it in VPN mode.",
+   "If the connection drops, the app stops all requests and shows a red bar. It sends nothing directly unless you decide so.",
+   "Voice in rooms goes directly between devices, not through Access. The app tells you before you join a call."
+  ],
+  "tools": "",
+  "example": "",
+  "mistakes": [],
+  "checklist": [],
+  "links": []
+ },
+ {
   "id": "fix",
   "title": "If something does not work",
   "intro": "The most common cases.",

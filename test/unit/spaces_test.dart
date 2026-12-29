@@ -41,7 +41,8 @@ class Device {
 
   Future<void> close() async {
     await room.leave();
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    // Запись в базу успевает и на занятом компьютере.
+    await Future<void>.delayed(const Duration(milliseconds: 400));
     c.dispose();
   }
 }

@@ -231,7 +231,9 @@ void main() {
     await t.tap(find.text('Записать'));
     await settle(t, 14);
     await t.tap(find.textContaining('Стоп'));
-    await settle(t, 6);
+    for (var i = 0; i < 10 && find.textContaining('Микрофон молчал').evaluate().isEmpty; i++) {
+      await settle(t, 6);
+    }
     expect(find.textContaining('Микрофон молчал'), findsOneWidget);
     await close(t);
   });

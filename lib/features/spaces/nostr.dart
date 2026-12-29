@@ -11,6 +11,8 @@ import 'package:cryptography/cryptography.dart' show Mac, SecretBox, SecretKey, 
 import 'package:pointycastle/ecc/api.dart' show ECPoint;
 import 'package:pointycastle/ecc/curves/secp256k1.dart';
 
+import '../../core/network/route.dart';
+
 /// Доставка через открытые ретрансляторы (протокол Nostr, NIP-01). Ретранслятору не верим:
 /// подпись каждого события проверяется здесь, а содержимое всегда зашифровано.
 
@@ -227,8 +229,18 @@ class RelayPool {
   void start() {
     if (_started) return;
     _started = true;
+    NetRoute.opened.addListener(_hurry);
     for (final u in urls.where(allowed)) {
       unawaited(_dial(u, 0));
+    }
+  }
+
+  /// «Доступ» подключился или выключен: ждать следующей попытки до минуты незачем.
+  void _hurry() {
+    for (final MapEntry(key: url, value: t) in _timers.entries.toList()) {
+      if (!t.isActive || _live.containsKey(url)) continue;
+      t.cancel();
+      unawaited(_dial(url, 0));
     }
   }
 
@@ -364,6 +376,7 @@ class RelayPool {
 
   Future<void> close() async {
     _closed = true;
+    NetRoute.opened.removeListener(_hurry);
     for (final t in _timers.values) {
       t.cancel();
     }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koeshelf/core/network/route.dart';
 import 'package:koeshelf/features/spaces/nostr.dart';
 import 'package:koeshelf/features/spaces/space.dart';
 import 'package:koeshelf/features/spaces/space_room.dart';
@@ -262,5 +263,24 @@ void main() {
     old.forEach(r.inject);
     await pause(1200);
     expect(s2.doc!.member(sb.me)!.role, Role.member);
+  });
+
+  test('«Доступ» открыл сеть: комнаты подключаются сразу, а не через минуту', () async {
+    final r = await FakeRelay.start();
+    final url = r.url, port = Uri.parse(url).port;
+    await r.stop();
+    final pool = RelayPool([url], onChange: () {})..start();
+    // Две неудачные попытки: следующая сама была бы через 4 секунды.
+    await Future<void>.delayed(const Duration(milliseconds: 5500));
+    final again = await FakeRelay.start(port);
+    NetRoute.closed = true;
+    NetRoute.closed = false;
+    final sw = Stopwatch()..start();
+    while (pool.connected == 0 && sw.elapsedMilliseconds < 1500) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(pool.connected, 1, reason: '${sw.elapsedMilliseconds} мс');
+    await pool.close();
+    await again.stop();
   });
 }

@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
+
 import 'gate.dart';
 
 /// Как сейчас ходят в сеть запросы приложения. Меняет только «Доступ».
@@ -8,7 +10,16 @@ abstract final class NetRoute {
   static int? port;
 
   /// Режим включён, но сейчас не работает: наружу не уходит ничего.
-  static bool closed = false;
+  static bool get closed => _closed;
+  static bool _closed = false;
+  static set closed(bool v) {
+    final was = _closed;
+    _closed = v;
+    if (was && !v) opened.value++;
+  }
+
+  /// Меняется, когда сеть снова открыта: кто ждал своей очереди, пробует сразу.
+  static final opened = ValueNotifier(0);
 
   /// Порт шлюза для встроенного браузера Windows: он известен и при выключенном «Доступе».
   static int? browser;

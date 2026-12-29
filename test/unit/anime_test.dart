@@ -28,6 +28,7 @@ Map<String, Object?> anime(
 }) => {
   'id': id,
   'name': 'Test $id',
+  'english': '',
   'russian': 'Тест: Аниме $id',
   'kind': kind,
   'status': status,

@@ -21,7 +21,7 @@ class ShikimoriApi {
       'personRoles{rolesRu person{name russian}} externalLinks{kind url} description '
       'related{relationKind anime{$_animeFields}}';
   static const _animeFields =
-      'id name russian kind status episodes episodesAired nextEpisodeAt score rating airedOn{year} poster{mainUrl originalUrl}';
+      'id name english russian kind status episodes episodesAired nextEpisodeAt score rating airedOn{year} poster{mainUrl originalUrl}';
 
   /// GraphQL сообщает об ошибке с кодом 200. Пустой список вместо неё значил бы «произведения нет».
   static Map<dynamic, dynamic>? _data(Map<String, dynamic>? r) {
@@ -164,11 +164,12 @@ class ShikimoriApi {
   static RemoteAnime? parseAnime(Map<String, dynamic> m) {
     if (!animeKindLabels.containsKey(m['kind'])) return null;
     int? n(String k) => m[k] == 0 ? null : m[k] as int?;
-    final ru = (m['russian'] as String?)?.trim();
+    final ru = (m['russian'] as String?)?.trim(), en = (m['english'] as String?)?.trim();
     return (
       id: m['id'].toString(),
       title: ru == null || ru.isEmpty ? m['name'] as String : ru,
-      name: m['name'] as String?,
+      // «Attack on Titan», а не «Shingeki no Kyojin»: так его знает англоязычный зритель.
+      name: en == null || en.isEmpty ? m['name'] as String? : en,
       kind: m['kind'] as String?,
       age: _ages[m['rating']],
       status: m['status'] as String?,
