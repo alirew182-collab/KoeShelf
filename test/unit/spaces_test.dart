@@ -393,6 +393,29 @@ void main() {
       expect(so.doc!.rev, rev);
     });
 
+    test('сервер или комнату удалили: из открытой комнаты выходят все', () async {
+      final (o, so) = await owner();
+      final (a, sa) = await guest('Аня', await o.hub.invite(so));
+      await until(() => sa.active);
+      await o.hub.act(so, {'t': 'room', 'title': 'Тест вторая', 'kind': 'talk'});
+      await until(() => sa.doc!.rooms.length == 2);
+      final two = sa.doc!.rooms.last, one = sa.doc!.rooms.first;
+      await o.room.enter(so, so.doc!.rooms.last);
+      await until(() => sa.liveIn(two.id) != null);
+      await a.room.enter(sa, two);
+      await until(() => o.room.members.length == 2);
+      await o.hub.act(so, {'t': 'roomdel', 'id': two.id});
+      await until(() => !o.room.inside && !a.room.inside);
+
+      await o.room.enter(so, so.doc!.rooms.first);
+      await until(() => sa.liveIn(one.id) != null);
+      await a.room.enter(sa, one);
+      await until(() => o.room.members.length == 2);
+      await o.hub.act(so, {'t': 'delete'});
+      await until(() => !o.room.inside && !a.room.inside);
+      expect(a.room.space, isNull);
+    });
+
     test('комната сервера: место, чат, исключение, обрыв, уход хозяина комнаты', () async {
       final (o, so) = await owner();
       final l = await o.hub.invite(so);

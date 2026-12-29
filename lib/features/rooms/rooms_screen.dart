@@ -321,11 +321,27 @@ class RoomPanel extends ConsumerStatefulWidget {
   ConsumerState<RoomPanel> createState() => _RoomPanelState();
 }
 
+/// Панели комнаты, которые сейчас видны: пока есть хоть одна, плавающая кнопка не нужна и закрывала бы «Отправить».
+final _shown = ValueNotifier<Set<Object>>(const {});
+
 class _RoomPanelState extends ConsumerState<RoomPanel> {
   final text = TextEditingController();
 
+  /// Экран под другим экраном или на другой вкладке остаётся жив, но тикеры в нём выключены.
+  void _mark(bool on) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (_shown.value.contains(this) == on) return;
+    _shown.value = on ? {..._shown.value, this} : _shown.value.difference({this});
+  });
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _mark(TickerMode.valuesOf(context).enabled);
+  }
+
   @override
   void dispose() {
+    _mark(false);
     text.dispose();
     super.dispose();
   }
@@ -756,70 +772,75 @@ class _RoomOverlayState extends ConsumerState<RoomOverlay> {
   @override
   Widget build(BuildContext context) {
     final r = ref.watch(roomProvider), c = Theme.of(context).colorScheme, left = r.left;
-    return Stack(
-      children: [
-        widget.child,
-        if (r.inside || note != null)
-          Positioned(
-            right: 14,
-            bottom: 92,
-            child: SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  if (note != null)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      constraints: const BoxConstraints(maxWidth: 300),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: c.inverseSurface,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Text(
-                        note!,
-                        style: TextStyle(
-                          color: c.onInverseSurface,
-                          fontSize: 14,
-                          decoration: TextDecoration.none,
+    return ValueListenableBuilder(
+      valueListenable: _shown,
+      child: widget.child,
+      builder: (context, shown, child) => Stack(
+        children: [
+          child!,
+          if (r.inside && shown.isEmpty || note != null)
+            Positioned(
+              right: 14,
+              top: shown.isEmpty ? null : 14,
+              bottom: shown.isEmpty ? 92 : null,
+              child: SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    if (note != null)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        constraints: const BoxConstraints(maxWidth: 300),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: c.inverseSurface,
+                          borderRadius: BorderRadius.circular(14),
                         ),
-                      ),
-                    ),
-                  if (r.inside)
-                    Material(
-                      color: r.online ? c.primaryContainer : c.errorContainer,
-                      elevation: 3,
-                      borderRadius: BorderRadius.circular(24),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(24),
-                        onTap: _panel,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                r.online ? Icons.groups_rounded : Icons.cloud_off_rounded,
-                                size: 20,
-                                semanticLabel: tr('Комната'),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                left != null
-                                    ? '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}'
-                                    : '${r.members.where((m) => m.online).length}',
-                                style: const TextStyle(fontWeight: FontWeight.w700),
-                              ),
-                            ],
+                        child: Text(
+                          note!,
+                          style: TextStyle(
+                            color: c.onInverseSurface,
+                            fontSize: 14,
+                            decoration: TextDecoration.none,
                           ),
                         ),
                       ),
-                    ),
-                ],
+                    if (r.inside && shown.isEmpty)
+                      Material(
+                        color: r.online ? c.primaryContainer : c.errorContainer,
+                        elevation: 3,
+                        borderRadius: BorderRadius.circular(24),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(24),
+                          onTap: _panel,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  r.online ? Icons.groups_rounded : Icons.cloud_off_rounded,
+                                  size: 20,
+                                  semanticLabel: tr('Комната'),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  left != null
+                                      ? '${left.inMinutes}:${(left.inSeconds % 60).toString().padLeft(2, '0')}'
+                                      : '${r.members.where((m) => m.online).length}',
+                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

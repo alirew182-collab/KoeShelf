@@ -2374,5 +2374,17 @@
  "Он показывает страницы только в браузере. То же самое можно найти на другом сайте.": "It shows pages only in a browser. You can find the same thing on another site.",
  "Сайт отказал в доступе: он может быть закрыт для вашей страны или временно перегружен. Попробуйте другой сайт.": "The site refused access: it may be closed to your country or briefly overloaded. Try another site.",
  "не пускает приложение": "doesn’t let apps in",
- "Этот сайт не пускает приложение": "This site doesn’t let apps in"
+ "Этот сайт не пускает приложение": "This site doesn’t let apps in",
+  "Идёт разговор": "Voice chat is on",
+  "Микрофон включён, вас слышат": "Your microphone is on, others can hear you",
+  "Разговор в комнате": "Room voice chat",
+  "Можно свернуть приложение: разговор продолжится, пока вы из него не выйдете.": "You can leave the app: the voice chat goes on until you leave it.",
+  "Динамик у уха": "Earpiece",
+  "Наушники с проводом": "Wired headset",
+  "Микрофон устройства": "Device microphone",
+  "Открыть настройки": "Open settings",
+  "Приложение свернули, поэтому запись остановлена. Сказанное сохранено.": "Recording stopped because the app went to the background. What you said is saved.",
+  "пока без фраз": "no lines yet",
+  "Микрофон молчал: в записи тишина. Проверьте, не выключен ли он, и запишите ещё раз.": "The microphone was silent: the recording is empty. Check that it is not muted and record again.",
+  "В эту папку сохранить не получилось. Попробуйте ещё раз и выберите другую.": "Could not save to this folder. Try again and choose another one."
 }

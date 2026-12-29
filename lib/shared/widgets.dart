@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui show ImmutableBuffer;
 
@@ -11,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/errors.dart';
+import '../core/links.dart';
 import '../core/network/http.dart';
 import '../core/network/safe_image.dart' show checkSize, rawSize;
 import '../features/catalog/remote_work.dart';
@@ -381,19 +383,118 @@ class Loading extends StatelessWidget {
       const Center(child: SizedBox.square(dimension: 28, child: CircularProgressIndicator(strokeWidth: 3)));
 }
 
-void toast(BuildContext context, String text, {VoidCallback? undo, String? label, VoidCallback? onLabel}) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(text),
-          duration: Duration(seconds: undo == null && onLabel == null ? 4 : 9),
-          persist: false,
-          action: (undo ?? onLabel) == null
-              ? null
-              : SnackBarAction(label: label ?? tr('Вернуть как было'), onPressed: (undo ?? onLabel)!),
+void toast(BuildContext context, String text, {VoidCallback? undo, String? label, VoidCallback? onLabel}) {
+  final act = undo ?? onLabel, name = label ?? tr('Вернуть как было');
+  final time = Duration(seconds: act == null ? 4 : 9);
+  _above?.remove();
+  _above = null;
+  // Обычное сообщение живёт на странице, и открытый снизу лист закрыл бы его собой.
+  if (ModalRoute.of(context) case PopupRoute(isActive: true)) {
+    late final OverlayEntry e;
+    void close() {
+      if (_above != e) return;
+      _above = null;
+      e.remove();
+    }
+
+    _above = e = OverlayEntry(
+      builder: (_) => _Above(text: text, time: time, label: name, act: act, close: close),
+    );
+    return Overlay.of(context, rootOverlay: true).insert(e);
+  }
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(text),
+        duration: time,
+        persist: false,
+        action: act == null ? null : SnackBarAction(label: name, onPressed: act),
+      ),
+    );
+}
+
+OverlayEntry? _above;
+
+/// Сообщение поверх открытого листа или окна: сверху, чтобы не закрыть его кнопки.
+class _Above extends StatefulWidget {
+  const _Above({
+    required this.text,
+    required this.time,
+    required this.label,
+    required this.act,
+    required this.close,
+  });
+  final String text, label;
+  final Duration time;
+  final VoidCallback? act;
+  final VoidCallback close;
+  @override
+  State<_Above> createState() => _AboveState();
+}
+
+class _AboveState extends State<_Above> {
+  late final _t = Timer(widget.time, widget.close);
+
+  @override
+  void initState() {
+    super.initState();
+    _t;
+  }
+
+  @override
+  void dispose() {
+    _t.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Theme.of(context).colorScheme;
+    return Align(
+      alignment: Alignment.topCenter,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Semantics(
+              liveRegion: true,
+              container: true,
+              child: Material(
+                color: c.inverseSurface,
+                elevation: 6,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(widget.text, style: TextStyle(color: c.onInverseSurface)),
+                      if (widget.act != null)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            style: TextButton.styleFrom(foregroundColor: c.inversePrimary),
+                            onPressed: () {
+                              widget.close();
+                              widget.act!();
+                            },
+                            child: Text(widget.label),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
-      );
+      ),
+    );
+  }
+}
 
 /// Выполняет действие, показывая ошибку понятным текстом.
 Future<T?> guard<T>(BuildContext context, Future<T> Function() f, {String? done}) async {
@@ -403,7 +504,15 @@ Future<T?> guard<T>(BuildContext context, Future<T> Function() f, {String? done}
     return r;
   } catch (e, st) {
     if (kDebugMode && e is! AppError) debugPrint('$e\n$st');
-    if (context.mounted) toast(context, errorText(e));
+    if (context.mounted) {
+      final mic = e is AppError && e.code == 'mic' && Platform.isAndroid;
+      toast(
+        context,
+        errorText(e),
+        label: mic ? tr('Открыть настройки') : null,
+        onLabel: mic ? () => unawaited(openAppSettings()) : null,
+      );
+    }
     return null;
   }
 }

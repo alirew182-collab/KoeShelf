@@ -309,10 +309,33 @@ List<List<OcrLine>> _groups(List<OcrLine> lines) {
   return groups;
 }
 
+/// Сколько в тексте слов хотя бы из трёх букв.
+int _words(String s) =>
+    RegExp(r'(?<![\p{L}\d])(\p{L}\p{Ll}{2,}|\p{Lu}{3,})(?![\p{L}\d])', unicode: true).allMatches(s).length;
+
+/// Штрихи рисунка, принятые за буквы: одиночные знаки и обрывки без единого слова.
+/// Судим только там, где распознавание сообщает уверенность (Android).
+bool _scribble(List<OcrLine> g) {
+  final sure = g.map((l) => l.sure).nonNulls;
+  if (sure.isEmpty) return false;
+  final t = [for (final l in g) l.text].join(' '), best = sure.reduce(max);
+  final cry = RegExp(r'\p{L}{2,}.*([!?…]|\.\.)\s*$', unicode: true).hasMatch(t);
+  if (RegExp(r'[\p{L}\d]', unicode: true).allMatches(t).length < 2)
+    return !RegExp(r'\p{L}\s*([!?…]|\.\.)', unicode: true).hasMatch(t);
+  if (best >= 70) return false;
+  return !(_words(t) > 1 || best >= 30 && (_words(t) > 0 || cry || _plain.hasMatch(t)));
+}
+
 /// Собирает строки в фразы и ставит их в порядке чтения. [rtl] — японский порядок, справа налево.
 List<Bubble> groupLines(List<OcrLine> lines, {bool rtl = false, bool Function(Rect a, Rect b)? together}) {
-  var groups = _groups(mergeOcr(lines));
+  var groups = _groups(
+    mergeOcr([
+      for (final l in lines)
+        if ((l.sure ?? 100) >= 30 || _words(l.text) > 0) l,
+    ]),
+  );
   if (together != null) groups = rejoin(groups, together);
+  groups.removeWhere(_scribble);
   // Нарисованные японские звуки читаются как «nui uuu» или «Nihil», а реплики в манге набраны заглавными.
   if (_caps([for (final l in lines) l.text].join()) > 0.6) {
     groups.removeWhere((g) {

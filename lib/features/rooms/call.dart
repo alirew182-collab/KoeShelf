@@ -1,12 +1,15 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException, PlatformException;
 import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 
 import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
+import '../../core/links.dart';
 import 'room_client.dart';
 
 /// Разговор в комнате: звук идёт напрямую между устройствами, комната только знакомит их.
@@ -62,6 +65,7 @@ class RoomCall extends ChangeNotifier {
     _refused = room.refused.stream.listen((_) {
       if (inside && room.mine?.mic == null) unawaited(leave(tell: false));
     });
+    _ends = callEnds.stream.listen((_) => unawaited(leave()));
     _signals = room.signals.stream.listen((m) {
       if (_flood(m)) return;
       _queue(() => _signal(m));
@@ -71,13 +75,14 @@ class RoomCall extends ChangeNotifier {
   final Map<String, dynamic>? Function()? turn;
   late final StreamSubscription<Map<String, dynamic>> _signals;
   late final StreamSubscription<String> _refused;
+  late final StreamSubscription<void> _ends;
   final peers = <String, CallPeer>{};
 
   /// Громкость помним по участнику: после обрыва она та же.
   final _volumes = <String, double>{};
   MediaStream? _mic;
   Timer? _stats;
-  bool inside = false, speaking = false, joining = false, loud = true;
+  bool inside = false, speaking = false, joining = false;
   String? input, output;
 
   /// Свой экран, который сейчас виден комнате.
@@ -157,10 +162,34 @@ class RoomCall extends ChangeNotifier {
       if (room.me != me) return;
       inside = true;
       room.send({'t': 'mic', 'v': speak});
+      unawaited(_hold());
       _stats = Timer.periodic(const Duration(milliseconds: 700), (_) => unawaited(_measure()));
     } finally {
       joining = false;
       notifyListeners();
+    }
+  }
+
+  /// Пока идёт разговор, Android держит приложение живым и показывает уведомление. Свёрнутое приложение без него глохнет.
+  Future<void> _hold() async {
+    if (!Platform.isAndroid) return;
+    try {
+      await appChannel.invokeMethod<void>(
+        'call',
+        inside
+            ? {
+                'mic': talking,
+                'title': tr('Идёт разговор'),
+                'text': talking ? tr('Микрофон включён, вас слышат') : tr('Микрофон выключен'),
+                'leave': tr('Выйти из разговора'),
+                'channel': tr('Разговор в комнате'),
+              }
+            : null,
+      );
+    } on PlatformException catch (e) {
+      debugPrint('разговор: $e');
+    } on MissingPluginException catch (e) {
+      debugPrint('разговор: $e');
     }
   }
 
@@ -183,6 +212,7 @@ class RoomCall extends ChangeNotifier {
         tr(
           'Нет доступа к микрофону. Разрешите его для KoeShelf в настройках устройства и проверьте, что микрофон подключён.',
         ),
+        code: 'mic',
       );
     }
     if (turn != _micTurn || !still()) {
@@ -221,6 +251,7 @@ class RoomCall extends ChangeNotifier {
     if (!inside) return;
     speaking = false;
     room.send({'t': 'mic', 'v': on});
+    unawaited(_hold());
     notifyListeners();
   }
 
@@ -305,7 +336,10 @@ class RoomCall extends ChangeNotifier {
       await _open(() => inside);
     } finally {
       // Новый микрофон не открылся: остальные не должны видеть его включённым.
-      if (inside) room.send({'t': 'mic', 'v': talking});
+      if (inside) {
+        room.send({'t': 'mic', 'v': talking});
+        unawaited(_hold());
+      }
       notifyListeners();
     }
   }
@@ -565,6 +599,7 @@ class RoomCall extends ChangeNotifier {
     if (!inside) return;
     inside = false;
     _stats?.cancel();
+    unawaited(_hold());
     if (tell) room.send({'t': 'mic', 'v': null});
     // Запись останавливается сразу и не ждёт очереди соединений.
     await Future.wait([stopShare(tell: false), _close()]);
@@ -584,6 +619,7 @@ class RoomCall extends ChangeNotifier {
     room.removeListener(_sync);
     unawaited(_signals.cancel());
     unawaited(_refused.cancel());
+    unawaited(_ends.cancel());
     unawaited(leave());
     super.dispose();
   }

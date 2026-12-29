@@ -6,10 +6,13 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.DocumentsContract
+import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.WindowManager
@@ -37,6 +40,7 @@ class MainActivity : AudioServiceActivity() {
         link = linkOf(intent)
         app = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/app").also {
             it.setMethodCallHandler(::onApp)
+            channel = it
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/extensions")
             .setMethodCallHandler { call, result -> ExtensionHost.of(application).handle(call, result) }
@@ -79,6 +83,16 @@ class MainActivity : AudioServiceActivity() {
                 }
                 result.success(null)
             }
+            // Разговор: служба с уведомлением, пока человек в нём.
+            "call" -> {
+                runCatching {
+                    (call.arguments as? Map<*, *>)?.let { CallService.start(this, it) } ?: CallService.stop(this)
+                }.fold({ result.success(null) }, { result.error("call", it.message, null) })
+            }
+            "settings" -> {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                result.success(null)
+            }
             "free" -> result.success(filesDir.usableSpace)
             "memory" -> {
                 val m = ActivityManager.MemoryInfo()
@@ -110,6 +124,8 @@ class MainActivity : AudioServiceActivity() {
             val r = runCatching {
                 contentResolver.openOutputStream(uri, "wt")!!.use { o -> file.inputStream().use { it.copyTo(o) } }
             }
+            // Папка не приняла запись: пустой файл с готовым именем только запутал бы.
+            if (r.isFailure) runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
             runOnUiThread { r.fold({ result.success(true) }, { result.error("save", it.message, null) }) }
         }
     }
@@ -117,6 +133,12 @@ class MainActivity : AudioServiceActivity() {
     override fun onDestroy() {
         voice?.close()
         super.onDestroy()
+    }
+
+    companion object {
+        /** Живёт столько же, сколько движок: им пользуется и служба разговора. */
+        var channel: MethodChannel? = null
+            private set
     }
 }
 

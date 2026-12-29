@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koeshelf/core/app_dir.dart';
 import 'package:koeshelf/core/network/http.dart';
 import 'package:koeshelf/features/rooms/room_client.dart';
+import 'package:koeshelf/features/speech/speech.dart';
 import 'package:koeshelf/features/speech/voice_engine.dart';
 import 'package:koeshelf/features/studio/project.dart';
 import 'package:koeshelf/features/studio/project_screen.dart' show castVoices;
@@ -78,6 +80,19 @@ void main() {
     expect((again.ready, again.pace), (true, 3.5), reason: 'после перезапуска набор на месте');
     await again.remove();
     expect((again.state, Directory('${dir.path}/voices/supertonic3').existsSync()), (PackState.none, false));
+  });
+
+  test('первое «Слушать» после запуска: голоса находятся, пока набор ещё загружается', () async {
+    await pack().install();
+    final c = ProviderContainer(
+      overrides: [
+        voicePackProvider.overrideWith((ref) => pack()..loaded.ignore()),
+        voiceEngineProvider.overrideWith((ref) => AllVoices(ref.read(voicePackProvider), _SlowSystem())),
+      ],
+    );
+    addTearDown(c.dispose);
+    final v = await c.read(voicesProvider.future).timeout(const Duration(seconds: 3));
+    expect(v.where((x) => x.lang == 'ru'), isNotEmpty);
   });
 
   test('остановка: продолжаем с того же места, а не сначала', () async {
@@ -158,4 +173,12 @@ void main() {
     writeSpeech(f, Float32List.fromList([for (var i = 0; i < 24000; i++) i.isEven ? 0.5 : -2]), 24000);
     expect(WavInfo.read(f).ms, 1000);
   });
+}
+
+/// Система отвечает не сразу: к этому времени набор уже загрузился.
+class _SlowSystem implements VoiceEngine {
+  @override
+  Future<List<Voice>> voices() => Future.delayed(const Duration(milliseconds: 300), () => const []);
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }

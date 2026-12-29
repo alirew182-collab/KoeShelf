@@ -53,7 +53,8 @@ class _Mic extends RecordPlatform {
   @override
   Future<bool> isPaused(String id) async => false;
   @override
-  Future<Amplitude> getAmplitude(String id) async => Amplitude(current: -10, max: -5);
+  Future<Amplitude> getAmplitude(String id) async => Amplitude(current: loud, max: loud);
+  double loud = -10;
   @override
   Future<void> dispose(String id) async {}
   @override
@@ -207,6 +208,31 @@ void main() {
       'W4: ${m.log}; файл цел: ${f.existsSync()}; диалогов: ${find.byType(AlertDialog).evaluate().length}',
     );
     expect(f.existsSync(), isTrue);
+    await close(t);
+  });
+
+  testWidgets('W4 запись при выключенном микрофоне: сказано про тишину', (t) async {
+    RecordPlatform.instance = _Mic()..loud = -160;
+    final a = await pumpApp(t, seeded: false, settings: {'studio_count': '0'}, size: const Size(400, 860));
+    final s = a.container.read(studioProvider);
+    final id = await live(
+      t,
+      () => s.create('Тест', dub: Dub()..lines.add(Line(id: 1, text: 'Тест: реплика'))),
+    );
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: a.container,
+        child: MaterialApp(home: ProjectScreen(id)),
+      ),
+    );
+    await settle(t, 20);
+    await t.tap(find.widgetWithText(ListTile, 'Тест: реплика'));
+    await settle(t, 8);
+    await t.tap(find.text('Записать'));
+    await settle(t, 14);
+    await t.tap(find.textContaining('Стоп'));
+    await settle(t, 6);
+    expect(find.textContaining('Микрофон молчал'), findsOneWidget);
     await close(t);
   });
 

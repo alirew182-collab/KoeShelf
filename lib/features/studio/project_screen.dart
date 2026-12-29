@@ -32,7 +32,12 @@ Future<void> saveCopy(BuildContext context, File f, String name) async {
   // В Windows копируем файл целиком на диске: часовая дорожка не должна проходить через память.
   // На Android файл переписывает сама система, кусками.
   if (Platform.isAndroid) {
-    final ok = await appChannel.invokeMethod<bool>('save', {'path': f.path, 'name': name});
+    final bool? ok;
+    try {
+      ok = await appChannel.invokeMethod<bool>('save', {'path': f.path, 'name': name});
+    } on PlatformException {
+      throw AppError(tr('В эту папку сохранить не получилось. Попробуйте ещё раз и выберите другую.'));
+    }
     if (ok == true && context.mounted) toast(context, tr('Файл сохранён.'));
     return;
   }

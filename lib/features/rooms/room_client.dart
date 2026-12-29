@@ -279,6 +279,7 @@ class RoomClient extends ChangeNotifier {
     space = s;
     spaceRoom = room;
     _aim = null;
+    (_hub = hub).addListener(_still);
     if (live != null && live.host != s.me) {
       _dialer = () async {
         final now = _aim = s.liveIn(room.id) ?? live;
@@ -289,6 +290,8 @@ class RoomClient extends ChangeNotifier {
     }
     if (!canStart(s.role, s.doc!)) {
       space = spaceRoom = null;
+      _hub?.removeListener(_still);
+      _hub = null;
       throw AppError(tr('Комната ещё не открыта. Её может открыть модератор.'));
     }
     // Сервер только что создан или приложение только что открыто: связь появляется через секунду-другую.
@@ -303,6 +306,8 @@ class RoomClient extends ChangeNotifier {
     }
     if (!s.online) {
       space = spaceRoom = null;
+      _hub?.removeListener(_still);
+      _hub = null;
       throw AppError(tr('Нет связи с интернетом. Комната откроется, когда связь появится.'));
     }
     final h = _host = SpaceRoomHost(hub, s, room);
@@ -631,7 +636,22 @@ class RoomClient extends ChangeNotifier {
     }
   }
 
+  SpacesHub? _hub;
+
+  /// Сервер или саму комнату удалили: оставаться в ней не с кем и незачем.
+  void _still() {
+    final s = space, room = spaceRoom;
+    if (s == null || room == null) return;
+    final gone = s.doc?.gone ?? false;
+    if (s.active && s.doc!.rooms.any((x) => x.id == room.id)) return;
+    // Об удалении всего сервера участнику уже сказано.
+    if (!gone || s.mine) notes.add(tr('Комната закрыта.'));
+    unawaited(leave());
+  }
+
   Future<void> leave() async {
+    _hub?.removeListener(_still);
+    _hub = null;
     _wanted = false;
     _again?.cancel();
     _tick?.cancel();
@@ -666,6 +686,7 @@ class RoomClient extends ChangeNotifier {
 
   @override
   void dispose() {
+    _hub?.removeListener(_still);
     _wanted = false;
     _again?.cancel();
     _tick?.cancel();

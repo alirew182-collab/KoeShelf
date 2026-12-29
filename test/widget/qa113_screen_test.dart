@@ -80,7 +80,7 @@ Future<void> chapter(
         .asUint8List();
     File('${d.path}/000${i + 1}.png').writeAsBytesSync(b);
     for (final l in ['ru', 'en']) {
-      File('${ocr.path}/${sha1.convert(b)}_${l}_5.json').writeAsStringSync(
+      File('${ocr.path}/${sha1.convert(b)}_${l}_6.json').writeAsStringSync(
         jsonEncode([
           if (text.isNotEmpty)
             {'x': 60, 'y': 100, 'w': 150, 'h': 60, 't': '$text $lang$n p$i', 'text': '$text $lang$n p$i'},

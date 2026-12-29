@@ -26,12 +26,15 @@ final voicePackProvider = ChangeNotifierProvider<VoicePack>(
     ref.read(dioProvider),
     test: (dir) =>
         _packSpeaker.speak(dir, 'Привет! Я буду читать вам вслух.', 0, 'ru', 1, p.join(dir, 'test.wav')),
-  )..load().ignore(),
+  )..loaded.ignore(),
 );
 final voiceEngineProvider = Provider<VoiceEngine>(
   (ref) => AllVoices(ref.read(voicePackProvider), VoiceEngine.system(), _packSpeaker),
 );
-final voicesProvider = FutureProvider<List<Voice>>((ref) {
+final voicesProvider = FutureProvider<List<Voice>>((ref) async {
+  // Сначала узнаём, скачан ли набор. Иначе список начнёт собираться заново на полпути,
+  // а тот, кто его уже ждёт, не дождётся: первое «Слушать» после запуска ничего не делало.
+  await ref.read(voicePackProvider).loaded.catchError((_) {});
   // Набор установили или удалили — список собирается заново.
   ref.watch(voicePackProvider.select((x) => x.ready));
   return ref.watch(voiceEngineProvider).voices();
@@ -391,11 +394,11 @@ class PageText {
     final d = await Directory(p.join((await appDataDir()).path, 'ocr')).create(recursive: true);
     final name = '${sha1.convert(image)}_$language';
     // До 1.1.4 облачка распадались на куски, терялись и двоились: такие страницы распознаём заново, правки человека бережём.
-    for (final old in ['${name}_3.json', '${name}_2.json', '$name.json']) {
+    for (final old in ['${name}_5.json', '${name}_3.json', '${name}_2.json', '$name.json']) {
       final f = File(p.join(d.path, old));
       if (f.existsSync() && (await f.readAsString().catchError((_) => '')).contains('"e":true')) return f;
     }
-    return File(p.join(d.path, '${name}_5.json'));
+    return File(p.join(d.path, '${name}_6.json'));
   }
 
   Future<List<Bubble>> read(Uint8List image, String language, {bool rtl = false, bool again = false}) async {

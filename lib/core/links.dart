@@ -10,6 +10,9 @@ const appChannel = MethodChannel('koeshelf/app');
 final appLinks = StreamController<String>.broadcast();
 String? _first;
 
+/// Из уведомления Android нажали «Выйти из разговора» или приложение смахнули.
+final callEnds = StreamController<void>.broadcast();
+
 /// Ссылка, пришедшая раньше, чем появился экран.
 String? takeFirstLink() {
   final l = _first;
@@ -23,10 +26,14 @@ Future<void> listenLinks() async {
   if (!Platform.isAndroid) return;
   appChannel.setMethodCallHandler((c) async {
     if (c.method == 'link') gotLink('${c.arguments}');
+    if (c.method == 'callLeave') callEnds.add(null);
   });
   final l = await appChannel.invokeMethod<String>('firstLink');
   if (l != null) gotLink(l);
 }
+
+/// Страница KoeShelf в настройках Android: там возвращают запрещённый доступ.
+Future<void> openAppSettings() => appChannel.invokeMethod<void>('settings');
 
 /// true — открылось системное окно «Поделиться», false — текст скопирован.
 Future<bool> shareText(String text) async {

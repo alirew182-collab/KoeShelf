@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' show Helper;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -16,8 +15,8 @@ class CallBar extends ConsumerWidget {
   const CallBar({super.key});
 
   static Future<void> _join(BuildContext context, WidgetRef ref, bool speak) async {
-    final s = ref.read(settingsProvider);
-    if (s.raw['call_ok'] != '1') {
+    final s = ref.read(settingsProvider), first = s.raw['call_ok'] != '1';
+    if (first) {
       final ok = await confirm(
         context,
         tr('Поговорить голосом?'),
@@ -25,14 +24,20 @@ class CallBar extends ConsumerWidget {
           tr(
             'KoeShelf разговор не записывает. Звук идёт между устройствами, поэтому участники, а также Cloudflare и Google, которые помогают соединиться, увидят ваш сетевой адрес (IP). Говорите с теми, кого знаете.',
           ),
-          if (Platform.isAndroid) tr('Не сворачивайте приложение: вас могут перестать слышать.'),
+          if (Platform.isAndroid)
+            tr('Можно свернуть приложение: разговор продолжится, пока вы из него не выйдете.'),
         ].join('\n\n'),
         action: tr('Понятно, войти'),
       );
       if (!ok || !context.mounted) return;
       await ref.read(settingsProvider.notifier).set('call_ok', 1);
     }
-    if (context.mounted) await guard(context, () => ref.read(callProvider).join(speak: speak));
+    if (!context.mounted) return;
+    await guard(context, () => ref.read(callProvider).join(speak: speak));
+    // Уведомление с кнопкой «Выйти» показывает, что разговор идёт и в свёрнутом приложении.
+    if (first && Platform.isAndroid && context.mounted && ref.read(callProvider).inside) {
+      await ref.read(notifierProvider).requestPermission();
+    }
   }
 
   @override
@@ -176,6 +181,16 @@ String callQuality(CallPeer? p) => switch (p?.state) {
         : tr('Связь хорошая'),
 };
 
+/// Android называет свои устройства по-английски. Наушники и колонки с собственным именем не трогаем.
+String deviceName(String id, String name) => switch ((id, name)) {
+  ('speaker', _) => tr('Громкая связь'),
+  ('earpiece', _) => tr('Динамик у уха'),
+  ('wired-headset', _) => tr('Наушники с проводом'),
+  (_, '') => tr('Устройство без названия'),
+  _ when name.startsWith('Built-in Microphone') => tr('Микрофон устройства'),
+  _ => name,
+};
+
 class _Devices extends ConsumerStatefulWidget {
   const _Devices();
   @override
@@ -219,7 +234,7 @@ class _DevicesState extends ConsumerState<_Devices> {
           leading: Icon(
             id == (now ?? l.first.$1) ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
           ),
-          title: Text(name.isEmpty ? tr('Устройство без названия') : name),
+          title: Text(deviceName(id, name)),
           onTap: () => f(id),
         ),
     ],
@@ -234,15 +249,6 @@ class _DevicesState extends ConsumerState<_Devices> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (Platform.isAndroid)
-              SwitchListTile(
-                title: Text(tr('Громкая связь')),
-                value: c.loud,
-                onChanged: (v) {
-                  setState(() => c.loud = v);
-                  unawaited(Helper.setSpeakerphoneOn(v));
-                },
-              ),
             _pick(tr('Микрофон'), ins, c.input, (id) => guard(context, () => c.useInput(id))),
             _pick(tr('Динамики или наушники'), outs, c.output, (id) => guard(context, () => c.useOutput(id))),
           ],

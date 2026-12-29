@@ -36,15 +36,25 @@ class _LineSheetState extends ConsumerState<LineSheet> {
   final recorder = AudioRecorder();
   StreamSubscription<Amplitude>? _level;
   int count = 0, seconds = 0;
-  double level = 0;
+  double level = 0, _loudest = -160;
   bool recording = false, busy = false, starting = false;
   Timer? _clock;
   String? _path;
+  AppLifecycleListener? _life;
 
   @override
   void initState() {
     super.initState();
     e.addListener(_sync);
+    // Свёрнутому приложению Android отдаёт тишину: сохраняем сказанное и говорим об этом, а не пишем пустоту.
+    if (Platform.isAndroid) _life = AppLifecycleListener(onHide: _hidden);
+  }
+
+  Future<void> _hidden() async {
+    if (count > 0) setState(() => count = 0);
+    if (!recording) return;
+    await _stop();
+    if (mounted) toast(context, tr('Приложение свернули, поэтому запись остановлена. Сказанное сохранено.'));
   }
 
   /// Отмена и другие правки меняют фразу снаружи.
@@ -58,6 +68,7 @@ class _LineSheetState extends ConsumerState<LineSheet> {
   @override
   void dispose() {
     e.removeListener(_sync);
+    _life?.dispose();
     _clock?.cancel();
     unawaited(_level?.cancel());
     // Окно закрыли посреди записи: микрофон замолкает, а сказанное остаётся в проекте.
@@ -105,6 +116,7 @@ class _LineSheetState extends ConsumerState<LineSheet> {
               : tr(
                   'Нет доступа к микрофону. Откройте настройки телефона → Приложения → KoeShelf → Разрешения → Микрофон.',
                 ),
+          code: 'mic',
         );
       }
       await e.player.pause();
@@ -134,9 +146,11 @@ class _LineSheetState extends ConsumerState<LineSheet> {
       }
       widget.onRecord?.call(line?.start ?? 0, true);
       _level = recorder.onAmplitudeChanged(const Duration(milliseconds: 80)).listen((a) {
+        _loudest = max(_loudest, a.current);
         if (mounted) setState(() => level = ((a.current + 50) / 50).clamp(0, 1).toDouble());
       });
       seconds = 0;
+      _loudest = -160;
       _clock = Timer.periodic(const Duration(seconds: 1), (_) => setState(() => seconds++));
       setState(() => recording = true);
     });
@@ -163,6 +177,13 @@ class _LineSheetState extends ConsumerState<LineSheet> {
     if (path == null || l == null) return;
     final done = path;
     await guard(context, () => e.attach(l, done, 'voice', trim: true));
+    // Ровная тишина бывает, когда микрофон выключен кнопкой или в настройках: иначе человек узнал бы об этом в конце.
+    if (mounted && seconds > 0 && _loudest < -60) {
+      toast(
+        context,
+        tr('Микрофон молчал: в записи тишина. Проверьте, не выключен ли он, и запишите ещё раз.'),
+      );
+    }
   }
 
   Future<void> _speak() => _busy(() async {

@@ -181,8 +181,12 @@ class _StudioScreenState extends ConsumerState<StudioScreen> {
       title: Text(x.title),
       subtitle: Text(
         [
-          tr('со звуком {0} из {1}', [done, d.lines.length]),
-          formatDuration(d.end ~/ 1000),
+          if (d.lines.isEmpty)
+            tr('пока без фраз')
+          else ...[
+            tr('со звуком {0} из {1}', [done, d.lines.length]),
+            formatDuration(d.end ~/ 1000),
+          ],
           x.language.toUpperCase(),
         ].join(' · '),
       ),

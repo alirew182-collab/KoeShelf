@@ -74,7 +74,12 @@ class _MangaCardScreenState extends ConsumerState<MangaCardScreen> {
         Text(w.name, style: t.textTheme.headlineSmall),
         const SizedBox(height: 6),
         Text(
-          [kindLabels[w.kind] ?? w.kind, ?workStatusLabels[w.status], ?w.author, ?s?.name].join(' · '),
+          [
+            kindLabels[w.kind] ?? w.kind,
+            ?workStatusLabels[w.status],
+            ?w.author,
+            ?s?.name,
+          ].where((x) => x.isNotEmpty).join(' · '),
           style: TextStyle(color: t.colorScheme.onSurfaceVariant),
         ),
         const SizedBox(height: 14),

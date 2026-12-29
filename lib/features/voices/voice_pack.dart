@@ -91,6 +91,9 @@ class VoicePack extends ChangeNotifier {
       Directory(p.join((await appDataDir()).path, 'voices', 'supertonic3')).create(recursive: true);
   Future<File> _mark() async => File(p.join((await dir()).path, 'ready'));
 
+  /// Первая проверка, скачан ли набор.
+  late final Future<void> loaded = load();
+
   Future<void> load() async {
     final d = await dir(), m = await _mark();
     if (m.existsSync() &&
