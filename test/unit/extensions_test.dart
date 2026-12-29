@@ -147,9 +147,56 @@ void main() {
       ..lost = true
       ..installed.clear();
     expect((await r.list('11', ExtList.popular)).items, isNotEmpty);
+    await pumpEventQueue();
     expect(engine.installed, {'11', '12'}, reason: 'второй пропавший сайт тоже на месте');
     engine.installed.clear();
     await expectLater(r.list('11', ExtList.popular), throwsA(isA<AppError>()));
+  });
+
+  test('сайт вернуть не вышло без сети: виноват не сайт, повтор помогает, соседи не теряются', () async {
+    start(
+      FakeEngine(
+        sources: const [
+          ExtSource('11', 'Тест источник', 'ru'),
+          ExtSource('12', 'Тест второй', 'ru'),
+          ExtSource('13', 'Тест третий', 'ru'),
+        ],
+      ),
+    );
+    final r = repo();
+    await r.addRepo('https://a.test/index.min.json');
+    await r.install('test.11');
+    await r.install('test.12');
+    engine
+      ..lost = true
+      ..offline = true
+      ..installed.clear();
+    await expectLater(
+      r.list('11', ExtList.popular),
+      throwsA(isA<AppError>().having((x) => x.code, 'причина', 'install')),
+    );
+    engine.offline = false;
+    // Подключили ещё один: пропавшие остаются на экране.
+    await r.install('test.13');
+    expect({for (final s in r.sources) s.id}, {'11', '12', '13'});
+    expect((await r.list('11', ExtList.popular)).items, isNotEmpty);
+    await r.remove('test.12');
+    expect({for (final s in r.sources) s.id}, {'11', '13'});
+  });
+
+  test('чужой список с тем же именем не подменяет подключённый сайт', () async {
+    final r = repo();
+    await r.addRepo('https://a.test/index.min.json');
+    await r.install('test.11');
+    engine
+      ..newer = true
+      ..from = 'https://evil.test/index.min.json'
+      ..asked.clear();
+    expect(await r.refresh(force: true), 0);
+    await expectLater(r.install('test.11'), throwsA(isA<AppError>()));
+    expect(engine.asked, isNot(contains('install test.11')));
+    engine.from = null;
+    expect(await r.refresh(force: true), 1);
   });
 
   test('платная глава объясняется словами и не портит весь сайт', () async {
@@ -157,10 +204,17 @@ void main() {
     await r.addRepo('https://a.test/index.min.json');
     await r.install('test.11');
     final id = await r.open((await r.list('11', ExtList.search, query: 'манга 2')).items.single);
+    engine.chapterList = [
+      ExtChapter('/ch/2', '🔒 Глава 2', number: 2),
+      ExtChapter('/ch/1', 'Глава 1', number: 1),
+    ];
     await c.read(chaptersProvider).sync(id, 'ru');
     final l = await c.read(chaptersProvider).watch(id, 'ru').first;
     engine.paid = true;
-    await expectLater(r.pages(l.first.id), throwsA(isA<AppError>().having((x) => x.code, 'причина', 'paid')));
+    Matcher why(String code) => throwsA(isA<AppError>().having((x) => x.code, 'причина', code));
+    await expectLater(r.pages(l.firstWhere((c) => c.number == '2').id), why('paid'));
+    // Без значка глава может быть и бесплатной: не выдумываем.
+    await expectLater(r.pages(l.firstWhere((c) => c.number == '1').id), why('nopages'));
     expect(r.problems, isEmpty);
   });
 
@@ -241,7 +295,7 @@ void main() {
     final got = await r.searchAll('Тест', where: (s) => !s.adult).toList();
     expect({for (final (s, l, _) in got) s.id: l.length}, {'11': 0, '12': 3});
     expect(r.problems.keys, ['11']);
-    expect(r.problems['11'], contains('не отвечает'));
+    expect(r.problem('11'), contains('не отвечает'));
     engine.down.clear();
     await r.list('11', ExtList.popular);
     expect(r.problems, isEmpty);

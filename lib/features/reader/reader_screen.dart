@@ -32,6 +32,8 @@ import 'translate.dart';
 import '../voices/voices_screen.dart' show ensureVoice;
 import 'zoom.dart';
 import '../../core/i18n.dart';
+import '../extensions/extensions_repository.dart' show parseExtChapter;
+import '../extensions/source_trouble.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen(this.id, {super.key, this.at}) : chapter = null, plain = false;
@@ -152,7 +154,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
   late final ChaptersRepository chapters;
   ImageBook? images;
   EpubBook? epub;
-  String? error;
+  Object? error;
   int page = 0, count = 0, start = 0;
 
   /// Число переходов ползунком и по оглавлению.
@@ -285,7 +287,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
       }
       if (images != null && count == 1) unawaited(_store());
     } catch (e) {
-      if (mounted) setState(() => error = errorText(e));
+      if (mounted) setState(() => error = e);
     }
   }
 
@@ -518,18 +520,28 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
 
   @override
   Widget build(BuildContext context) {
-    if (error != null) {
+    if (error case final e?) {
+      void again() {
+        setState(() => error = null);
+        _open();
+      }
+
+      final from = parseExtChapter(widget.chapter ?? '')?.source;
+      final site = from == null ? null : ref.watch(extensionsProvider).source(from);
+      if (site != null && e is AppError && e.code.isNotEmpty) {
+        return Scaffold(
+          appBar: AppBar(),
+          body: SourceTrouble(e, site, onRetry: again, onList: () => Navigator.maybePop(context)),
+        );
+      }
       return Scaffold(
         appBar: AppBar(),
         body: EmptyState(
           icon: Icons.broken_image_outlined,
           title: tr('Не открывается'),
-          text: error,
+          text: errorText(e),
           action: tr('Повторить'),
-          onAction: () {
-            setState(() => error = null);
-            _open();
-          },
+          onAction: again,
         ),
       );
     }

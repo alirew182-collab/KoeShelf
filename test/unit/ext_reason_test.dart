@@ -26,12 +26,23 @@ void main() {
       ('${suwa}Chapter locked', 'paid'),
       (
         "${suwa}Field 'pages' is required for type with serial name 'x.libgroup.Pages', but it was missing",
-        'paid',
+        'nopages',
       ),
       ('${suwa}This chapter must be purchased on Kodansha to read', 'paid'),
       ('${suwa}Log in via WebView and purchase this chapter to read.', 'paid'),
       ('${suwa}Bu bölüm kilitli, açmak için sitede oturum açıp satın almanız gerekiyor', 'paid'),
       ('${suwa}You are blocked', 'source'),
+      // Слова об оплате и входе в адресе сайта ни о чём не говорят.
+      ('${suwa}Unable to resolve host "premiumscans.com": No address', 'net'),
+      ('${suwa}Unable to resolve host "login.site.test"', 'net'),
+      ('${suwa}Failed to connect to webviewscans.test/1.2.3.4:443', 'net'),
+      ('${suwa}The database file is locked', 'source'),
+      ('${suwa}Seu IP foi bloqueado', 'source'),
+      ('${suwa}Este capítulo está bloqueado', 'paid'),
+      ('${suwa}Could not find catalog in response', 'source'),
+      ('${suwa}Remote host terminated the handshake', 'net'),
+      ('${suwa}Trust anchor for certification path not found', 'net'),
+      ('${suwa}Socket closed', 'net'),
       ('${suwa}HTTP error 401', 'login'),
       ('${suwa}null\r\n\r\njava.lang.ExceptionInInitializerError\r\n\tat login.webview(X)', 'source'),
     ]) {
@@ -41,6 +52,7 @@ void main() {
         expect(extReason('net', extDetail(text)), code, reason: text);
     }
     expect(extReason('net', ''), 'net');
+    expect(extReason('source', 'java.net.UnknownHostException: a.test'), 'net');
     expect(extReason('signature', 'login'), 'signature');
     expect(extDetail('${suwa}Нет\r\n\tat a'), 'Нет');
   });

@@ -143,22 +143,31 @@ class Access extends ChangeNotifier {
   }
 
   Future<void> _shut() async {
-    if (NetRoute.port == null) await beforeShut?.call().catchError((Object _) {});
+    final first = NetRoute.port == null;
+    if (first) await beforeShut?.call().catchError((Object _) {});
     NetRoute.closed = true;
     NetRoute.port = _gate.port;
     await _gate.use(Hop.closed);
     NetRoute.cut();
     await _system(_gate.port);
+    if (first) NetRoute.shut.value++;
   }
 
   /// Встроенный браузер и расширения Android. В Windows они ходят через шлюз всегда.
   static Future<void> _system(int? port) async {
     if (!Platform.isAndroid) return;
-    if (await appChannel.invokeMethod<bool>('route', port) != true) {
-      throw AppError(
-        tr('Встроенный браузер Android слишком старый: обновите «Android System WebView» в Google Play.'),
-      );
-    }
+    NetRoute.webOk =
+        await appChannel.invokeMethod<bool>('route', port).catchError((Object _) => false) == true ||
+        port == null;
+  }
+
+  /// Стирает ключи и настройки режимов вместе с остальными данными.
+  Future<void> wipe() async {
+    if (wanted || status != AccessStatus.off) await disconnect();
+    secrets = const AccessSecrets();
+    log.clear();
+    await _vault.clear();
+    notifyListeners();
   }
 
   Future<void> saveSecrets(AccessSecrets s) async {
@@ -210,6 +219,7 @@ class Access extends ChangeNotifier {
       _engine = engine;
       await _gate.use(engine.hop);
       if (turn != _turn) return;
+      NetRoute.sameAddress = way.id.startsWith('bye:');
       NetRoute.closed = false;
       last = result;
       working = way.name;
@@ -237,6 +247,7 @@ class Access extends ChangeNotifier {
     if (mode == AccessMode.vpn && secrets.vpns.isEmpty) return;
     if (mode == AccessMode.proxy && secrets.proxies.isEmpty) return;
     const waits = [3, 10, 30, 60, 120];
+    _again?.cancel();
     _again = Timer(Duration(seconds: waits[attempt.clamp(0, waits.length - 1)]), () {
       if (turn == _turn) unawaited(_connect(turn, attempt + 1));
     });
@@ -274,6 +285,7 @@ class Access extends ChangeNotifier {
   }
 
   void _broken(int turn) {
+    if (status == AccessStatus.lost) return;
     _watch?.cancel();
     NetRoute.closed = true;
     unawaited(_gate.use(Hop.closed));
@@ -461,8 +473,8 @@ class Access extends ChangeNotifier {
         final r = await _try(same, halt);
         if (r.$3.full) return r;
         await r.$1.stop();
-      } on AppError {
-        // Ищем заново.
+      } catch (_) {
+        // Не запустился или не отвечает: ищем заново.
       }
     }
     // Tor подключается дольше остальных, поэтому начинает вместе с ними.

@@ -73,12 +73,18 @@ class FakeEngine implements ExtensionEngine {
           version: '1.4.1',
           adult: s.adult,
           mixed: s.mixed,
-          repo: repoList.firstOrNull?.url ?? '',
+          repo: from ?? repoList.firstOrNull?.url ?? '',
           installed: installed.contains(s.id),
+          update: newer,
         ),
   ];
   @override
-  Future<void> install(String pkg) async => installed.add(pkg.split('.').last);
+  Future<void> install(String pkg) async {
+    asked.add('install $pkg');
+    if (offline) throw extError('net', '');
+    installed.add(pkg.split('.').last);
+  }
+
   @override
   Future<void> remove(String pkg) async => installed.remove(pkg.split('.').last);
   @override
@@ -107,6 +113,10 @@ class FakeEngine implements ExtensionEngine {
 
   /// Главы платные: сайт отдаёт их без страниц.
   bool paid = false;
+
+  /// Есть новая версия, и предлагает её другой список.
+  bool newer = false;
+  String? from;
 
   /// Файлы сайтов пропали: так бывает после переустановки.
   bool lost = false;

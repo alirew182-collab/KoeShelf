@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
+import '../../core/network/route.dart';
 
 /// Репозиторий: список расширений, который добавил сам человек.
 class ExtRepo {
@@ -249,7 +250,7 @@ String extDetail(String message) => message
 /// поэтому смотрим на текст, а не только на её вид.
 String extReason(String code, String message) {
   if (code != 'net' && code != 'source') return code;
-  final m = extDetail(message);
+  final m = extDetail(message), line = message.split(RegExp(r'[\r\n]')).first;
   bool has(String re) => RegExp(re, caseSensitive: false).hasMatch(m);
   if (RegExp(r'HTTP error (\d{3})').firstMatch(m)?[1] case final c?) return c == '401' ? 'login' : 'http$c';
   if (has('no chapters found|главы? не найден')) return 'empty';
@@ -257,18 +258,23 @@ String extReason(String code, String message) {
   // Расширение не нашло нужной детали в самом приложении: сайт тут ни при чём.
   if (has('present in default client') || message.contains('LinkageError')) return 'old';
   // MangaLib отвечает так о платных главах издательств.
-  if (has("Field 'pages' is required")) return 'paid';
-  if (has(r'\blocked\b|purchas|premium|kilitli|satın al|🔒|bloqueado|付费|購入')) return 'paid';
+  if (has("Field 'pages' is required")) return 'nopages';
   if (has('CEF is disabled|waiting for WebView')) return 'webview';
-  if (has(r'авториз|войдите|войти в|log ?in|sign ?in|not logged|unauthorized')) return 'login';
-  if (has('webview|cloudflare|captcha|капч|проверку сайта|not a robot|ddos')) return 'check';
-  if (has(
-    'UnknownHost|Unable to resolve|SocketTimeout|ConnectException|SocketException|SSLHandshake|InterruptedIO|'
-    'timed? ?out|failed to connect|response code for CONNECT|connection (reset|closed|refused)|unexpected end of stream|stream was reset|'
-    'No address associated|CertPath|network',
-  )) {
+  // Связь — раньше слов о входе и оплате: они бывают и в самом адресе сайта. Вид ошибки стоит перед её текстом.
+  if (RegExp(
+    'UnknownHost|Unable to resolve|SocketTimeout|ConnectException|SocketException|SSLHandshake|SSLException|InterruptedIO|'
+    'timed? ?out|failed to connect|response code for CONNECT|connection (reset|closed|refused)|unexpected end of stream|'
+    'stream was reset|No address associated|CertPath|trust anchor|handshake|socket closed|broken pipe|no route to host|unreachable',
+    caseSensitive: false,
+  ).hasMatch(line)) {
     return 'net';
   }
+  const chapter = '(?:chapter|episode|cap[ií]tulo|bölüm|глав)',
+      shut = r'(?:\blocked\b|premium|bloquead|kilitli|закрыт|платн)';
+  if (has('$chapter.{0,40}$shut|$shut.{0,40}$chapter|purchas|satın al|🔒|付费|購入')) return 'paid';
+  if (has(r'авториз|войдите|войти в|\blog ?in\b|\bsign ?in\b|not logged|unauthorized')) return 'login';
+  if (has('webview|cloudflare|captcha|капч|проверку сайта|not a robot|ddos')) return 'check';
+  if (has('network')) return 'net';
   if (has('NoSuchMethod|NoClassDefFound|AbstractMethod|ExceptionInInitializer|lib version')) return 'old';
   // Ошибка связи без объяснений остаётся ошибкой связи; с объяснением сайта — его ответ.
   return code == 'net' && (m.isEmpty || m == 'null') ? 'net' : 'source';
@@ -284,6 +290,11 @@ AppError extError(String code, String message) => AppError(
     'paid' => tr(
       'Эта глава на сайте платная или пока закрыта. Откройте другую: у закрытых в названии обычно есть замок или значок денег.',
     ),
+    'nopages' => tr(
+      'Сайт не отдал страницы этой главы. Она может быть платной, или сайт изменился. Попробуйте другую главу или другой сайт.',
+    ),
+    'blank' => tr('Сайт открылся, но список пуст. Попробуйте поиск или другой сайт.'),
+    'slow' => tr('Сайт отвечает слишком долго. Попробуйте позже или подключите другой.'),
     'empty' => tr('На этом сайте глав пока нет.'),
     'webview' => tr(
       'Этот сайт не читается внутри приложения на компьютере. Откройте его в браузере приложения или подключите другой сайт.',
@@ -293,11 +304,14 @@ AppError extError(String code, String message) => AppError(
       'Не удалось скачать файл сайта: он лежит на GitHub, а тот не отвечает. Проверьте интернет или VPN и попробуйте ещё раз.',
     ),
     'http403' || 'http503' => tr(
-      'Сайт отказал в доступе: он может быть закрыт для вашей страны или временно перегружен. Попробуйте другой сайт.',
+      'Сайт отказал в доступе: он может быть закрыт для вашей страны или временно перегружен. Попробуйте другой сайт или другой способ во вкладке «Доступ».',
     ),
     'http404' => tr('На сайте этого больше нет.'),
     'http429' => tr('Сайт просит подождать: слишком много запросов. Попробуйте через минуту.'),
     _ when code.startsWith('http') => tr('Сайт ответил ошибкой {0}. Попробуйте позже.', [code.substring(4)]),
+    'net' when NetRoute.port != null => tr(
+      'Этот сайт не отвечает и через «Доступ». Попробуйте в нём другой способ или другой сайт.',
+    ),
     'net' => tr(
       'Этот сайт сейчас не отвечает. Если интернет есть, сайт может закрывать ваш провайдер: включите «Доступ» или попробуйте другой сайт.',
     ),

@@ -2514,5 +2514,16 @@
   "Сайт не подключён": "Site not connected",
   "Сайт не пускает через «Доступ»": "The site won't let you in through Access",
   "Так бывает с Tor и VPN. Отключите «Доступ» или выберите в нём другой способ.": "This happens with Tor and VPNs. Turn Access off or choose another method in it.",
-  "Открыть «Доступ»": "Open Access"
+  "Открыть «Доступ»": "Open Access",
+  "Открыть в обычном браузере?": "Open in your regular browser?",
+  "Он откроет страницу напрямую, мимо «Доступа»: провайдер и сайт увидят ваш адрес.": "It opens the page directly, bypassing Access: your provider and the site will see your address.",
+  "Встроенный браузер Android слишком старый для «Доступа». Обновите «Android System WebView» в Google Play или отключите «Доступ».": "The built-in Android browser is too old for Access. Update Android System WebView in Google Play or turn Access off.",
+  "Сайт не отдал страницы этой главы. Она может быть платной, или сайт изменился. Попробуйте другую главу или другой сайт.": "The site returned no pages for this chapter. It may be paid, or the site has changed. Try another chapter or another site.",
+  "Сайт отказал в доступе: он может быть закрыт для вашей страны или временно перегружен. Попробуйте другой сайт или другой способ во вкладке «Доступ».": "The site refused access: it may be closed for your country or temporarily overloaded. Try another site or another method in the Access tab.",
+  "Этот сайт не отвечает и через «Доступ». Попробуйте в нём другой способ или другой сайт.": "This site does not respond through Access either. Try another method there or another site.",
+  "Так бывает с Tor и VPN. Выберите в «Доступе» другой способ, например ByeDPI.": "This happens with Tor and VPNs. Choose another method in Access, for example ByeDPI.",
+  "Выберите, откуда читать, и нажмите «Подключить». Сначала показаны те, что открылись у нас без входа. Ведут их другие люди, за содержимое мы не отвечаем.": "Choose where to read and tap Connect. Sites that opened for us without signing in come first. They are run by other people, and we are not responsible for their content.",
+  "Такого сайта нет. Проверьте название или отметьте ещё один язык.": "No such site. Check the name or tick one more language.",
+  "Страниц нет": "No pages",
+  "Сменить способ": "Change method"
 }

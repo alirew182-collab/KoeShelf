@@ -88,6 +88,26 @@ void main() {
     await close(t);
   });
 
+  testWidgets('платная глава: причина в читалке и дорога к списку глав', (t) async {
+    final e = FakeEngine(sources: const [ru])
+      ..chapterList = [const ExtChapter('/ch/1', '🔒 Глава 1', number: 1)]
+      ..paid = true;
+    final a = await pumpApp(t, engine: e);
+    final r = a.container.read(extensionsProvider);
+    await live(t, () => r.install('test.11'));
+    final id = await live(t, () async => r.open((await e.list('11', ExtList.popular)).items.first));
+    go(t, '/manga/$id?source=11');
+    await settle(t, 14);
+    await t.tap(find.widgetWithText(FilledButton, 'Читать'));
+    await settle(t, 14);
+    expect(find.text('Глава закрыта на сайте'), findsOneWidget);
+    await t.tap(find.text('К списку глав'));
+    await settle(t);
+    expect(find.byType(ReaderScreen), findsNothing);
+    expect(find.byType(MangaCardScreen), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('скачанное читается без интернета: кнопка, раздел «Скачано», выход из ошибки', (t) async {
     final a = await pumpApp(t, engine: FakeEngine(sources: const [ru]));
     await live(t, () => a.container.read(extensionsProvider).install('test.11'));

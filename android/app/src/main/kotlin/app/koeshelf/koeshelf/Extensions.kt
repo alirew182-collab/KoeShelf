@@ -550,6 +550,8 @@ class ExtensionHost private constructor(private val app: Application) {
     }
 
     private fun home(host: String): Boolean {
+        // С «Доступом» имя узнаёт шлюз: вопрос к системе выдал бы провайдеру, что здесь читают.
+        if (Access.on) return Access.isHome(host) || !host.contains('.') && !host.contains(':')
         val all = runCatching { java.net.InetAddress.getAllByName(host).toList() }.getOrDefault(emptyList())
         return all.any {
             it.isLoopbackAddress || it.isSiteLocalAddress || it.isLinkLocalAddress || it.isAnyLocalAddress ||

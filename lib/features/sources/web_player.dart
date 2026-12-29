@@ -33,6 +33,7 @@ import '../../core/i18n.dart';
 import '../extensions/source_trouble.dart' show extensionAgent, visitedFor;
 import 'browser_tabs.dart';
 import 'web_reader.dart';
+import '../../core/network/route.dart';
 
 /// Сайт с видео внутри приложения: свой плеер сайта, полный экран, смена источника.
 class WebPlayerScreen extends ConsumerStatefulWidget {
@@ -608,8 +609,26 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
             'script': '$noDirectScript$placeScript',
           })
           .catchError((Object _) => false)
-          .whenComplete(() => c.loadRequest(Uri.parse(address))),
+          .then((ok) {
+            _safe = ok == true;
+            _openAndroid();
+          }),
     );
+    NetRoute.shut.addListener(_openAndroid);
+  }
+
+  /// Запрет прямых соединений поставлен до страницы.
+  bool _safe = true;
+
+  /// И заново, когда включили «Доступ»: прежняя страница держала бы старые соединения.
+  void _openAndroid() {
+    if (!mounted) return;
+    if (NetRoute.port == null || NetRoute.webOk && _safe) {
+      unawaited(_android!.loadRequest(Uri.parse(address)));
+    } else {
+      unawaited(_android!.loadRequest(Uri.parse('about:blank')));
+      setState(() => error = oldWebView);
+    }
   }
 
   void _enter(Widget view, void Function() hide) {
@@ -727,7 +746,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
       loading = true;
     });
     _windows?.loadUrl(url);
-    _android?.loadRequest(Uri.parse(url));
+    if (_android != null) _openAndroid();
     _show();
   }
 
@@ -884,6 +903,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   @override
   void dispose() {
+    NetRoute.shut.removeListener(_openAndroid);
     room.removeListener(_ended);
     room.detach(this);
     _scroll?.cancel();

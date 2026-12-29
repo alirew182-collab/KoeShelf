@@ -20,6 +20,7 @@ import '../features/catalog/works_repository.dart';
 import 'format.dart';
 import '../core/i18n.dart';
 import '../core/database/database.dart';
+import '../core/network/route.dart';
 
 /// Обложки хранятся до 30 дней; предел объёма задаётся в настройках.
 final coverCache = CacheManager(
@@ -531,6 +532,16 @@ Future<void> openUrl(BuildContext context, String url) => guard(context, () asyn
   // Ссылка со стороны не должна запускать программы: только обычные страницы.
   if (u == null || !(u.isScheme('https') || u.isScheme('http'))) {
     throw AppError(tr('Эта ссылка ведёт не на сайт, поэтому не открыта.'));
+  }
+  // Обычный браузер о «Доступе» не знает: человек решает сам.
+  if (NetRoute.port != null &&
+      !await confirm(
+        context,
+        tr('Открыть в обычном браузере?'),
+        tr('Он откроет страницу напрямую, мимо «Доступа»: провайдер и сайт увидят ваш адрес.'),
+        action: tr('Открыть'),
+      )) {
+    return;
   }
   final ok = await launchUrl(u, mode: LaunchMode.externalApplication);
   if (!ok) throw AppError(tr('Не удалось открыть ссылку.'));

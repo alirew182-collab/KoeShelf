@@ -13,6 +13,7 @@ import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../notifications/notification_service.dart';
 import '../../core/i18n.dart';
+import '../../core/device.dart';
 
 const videoExt = {'mp4', 'mkv', 'webm', 'avi', 'mov', 'm4v'};
 const audioExt = {'mp3', 'm4a', 'm4b', 'ogg', 'opus', 'flac', 'wav', 'aac'};
@@ -418,23 +419,6 @@ class DownloadManager {
     final free = await freeSpace(d.path);
     if (free != null && free < need + 50 * 1024 * 1024) {
       throw AppError(tr('На диске недостаточно места.'));
-    }
-  }
-
-  static Future<int?> freeSpace(String path) async {
-    try {
-      if (Platform.isWindows) {
-        final r = await Process.run('fsutil', ['volume', 'diskfree', p.rootPrefix(path)]);
-        // Первая строка — свободные байты; разделители зависят от языка системы.
-        final line = '${r.stdout}'.split('\n').first.split(':').last.split('(').first;
-        return int.tryParse(line.replaceAll(RegExp(r'\D'), ''));
-      }
-      final r = await Process.run('df', ['-k', path]);
-      final cols = '${r.stdout}'.trim().split('\n').last.split(RegExp(r'\s+'));
-      final kb = int.tryParse(cols[3]);
-      return kb == null ? null : kb * 1024;
-    } catch (_) {
-      return null;
     }
   }
 

@@ -178,6 +178,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     final before = {for (final s in repo.sources) s.id};
     if (mounted) await _do(x, repo.install);
     // Сразу смотрим, читается ли сайт: иначе человек узнал бы об этом только в «Читать».
+    if (!mounted) return;
     final want = ref.read(settingsProvider).mangaLangs;
     final fresh = [
       for (final s in repo.sources)
@@ -185,8 +186,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     ];
     final s = inLangs(fresh, want).firstOrNull;
     // Сайт найден и подключён: поиск больше не нужен, иначе список под ним пуст.
-    if (fresh.isNotEmpty && mounted) setState(_find.clear);
-    if (s == null || x.adult || !mounted) return;
+    if (fresh.isNotEmpty) setState(_find.clear);
+    if (s == null || x.adult) return;
     setState(() => probing.add(s.id));
     await repo.probe(s.id);
     if (!mounted) return;
@@ -232,10 +233,14 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                 (q.isEmpty ? more || shown(x) : normalize(x.name).contains(q)))
               x,
         ];
+        final on = ref.watch(settingsProvider).raw['access_on'] == '1';
         // Сначала сайты только на выбранных языках, потом многоязычные.
         // Проверенные нами — выше остальных, а с разделами 18+ — ниже: в их популярном бывает откровенное.
         int rank(Ext x) =>
-            (_tested(x) ? 0 : 4) + (x.mixed || x.adult ? 2 : 0) + (r.langsOf(x).every(want.contains) ? 0 : 1);
+            (_tested(x) ? 0 : 8) +
+            (needsAccess(x.pkg) && !on ? 4 : 0) +
+            (x.mixed || x.adult ? 2 : 0) +
+            (r.langsOf(x).every(want.contains) ? 0 : 1);
         offered.sort((a, b) {
           final x = rank(a), y = rank(b);
           return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -317,7 +322,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 16, p, 0),
                   child: Text(
                     tr(
-                      'Выберите, откуда читать, и нажмите «Подключить». Все сайты в списке мы открывали сами, без входа. Ведут их другие люди, за содержимое мы не отвечаем.',
+                      'Выберите, откуда читать, и нажмите «Подключить». Сначала показаны те, что открылись у нас без входа. Ведут их другие люди, за содержимое мы не отвечаем.',
                     ),
                     style: t.textTheme.bodyMedium,
                   ),
@@ -332,7 +337,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   ),
                   title: Text(s.name),
                   subtitle: Text(
-                    r.problems[s.id] ??
+                    r.problem(s.id) ??
                         [
                           if (probing.contains(s.id))
                             tr('Проверяем…')
@@ -404,7 +409,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                 if (offered.isEmpty && !loading)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p, vertical: 8),
-                    child: Text(tr('На выбранных языках ничего не нашлось. Отметьте ещё один язык.')),
+                    child: Text(
+                      q.isEmpty
+                          ? tr('На выбранных языках ничего не нашлось. Отметьте ещё один язык.')
+                          : tr('Такого сайта нет. Проверьте название или отметьте ещё один язык.'),
+                    ),
                   ),
                 if (grown > 0)
                   Padding(

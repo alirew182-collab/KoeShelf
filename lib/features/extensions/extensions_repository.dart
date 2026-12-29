@@ -63,7 +63,14 @@ class ExtensionsRepository extends ChangeNotifier {
   List<ExtSource> sources = const [];
 
   /// Почему источник не ответил в последний раз.
-  final problems = <String, String>{};
+  final problems = <String, Object>{};
+
+  /// То же словами: на нынешнем языке и с учётом «Доступа».
+  String? problem(String source) => switch (problems[source]) {
+    null => null,
+    final AppError e when e.code.isNotEmpty => extError(e.code, e.detail).message,
+    final e => errorText(e),
+  };
 
   /// Источники, которые в этом запуске уже показали свой список.
   final working = <String>{};
@@ -75,10 +82,10 @@ class ExtensionsRepository extends ChangeNotifier {
       if (r.items.isNotEmpty) {
         working.add(source);
       } else {
-        problems[source] = tr('Сайт открылся, но список пуст. Попробуйте поиск или другой сайт.');
+        problems[source] = extError('blank', '');
       }
     } on TimeoutException {
-      problems[source] = tr('Сайт отвечает слишком долго. Попробуйте позже или подключите другой.');
+      problems[source] = extError('slow', '');
     } catch (_) {
       // Причина уже в [problems].
     }
@@ -101,7 +108,31 @@ class ExtensionsRepository extends ChangeNotifier {
 
   ExtSource? source(String id) => sources.where((s) => s.id == id).firstOrNull;
 
-  Future<void> _remember() async => _keep(await engine.sources());
+  /// Отключённые в этом запуске: возврат пропавших сайтов мог идти в тот же миг.
+  final _dropped = <String>{};
+
+  /// Подключённые сайты, которых сейчас нет в движке, остаются на экране: молча убирать чужой выбор нельзя.
+  Future<void> _remember() async {
+    final now = await engine.sources(), pkgs = {for (final s in now) s.pkg};
+    await _keep([
+      for (final s in now)
+        if (!_dropped.contains(s.pkg)) s,
+      for (final s in sources)
+        if (s.pkg.isNotEmpty && !_dropped.contains(s.pkg) && !pkgs.contains(s.pkg)) s,
+    ]);
+  }
+
+  /// Из какого списка поставлен сайт. Другой список с тем же именем не должен подменить его при обновлении.
+  Future<Map<String, String>> _origins() async =>
+      ((jsonDecode(await db.syncValue('ext_origins') ?? '{}')) as Map).cast();
+
+  Future<void> _install(Ext x, {bool chosen = false}) async {
+    final from = await _origins(), was = from[x.pkg];
+    if (!chosen && was != null && was != x.repo) throw extError('signature', x.repo);
+    await engine.install(x.pkg);
+    if (was == x.repo || x.repo.isEmpty) return;
+    await db.setSyncValue('ext_origins', jsonEncode({...await _origins(), x.pkg: x.repo}));
+  }
 
   Future<void> _keep(List<ExtSource> l) async {
     sources = l;
@@ -248,15 +279,17 @@ class ExtensionsRepository extends ChangeNotifier {
   }
 
   Future<void> install(String pkg) async {
+    _dropped.remove(pkg);
     final again = sources.any((s) => s.pkg == pkg);
+    final x = (await engine.extensions()).where((x) => x.pkg == pkg).firstOrNull ?? Ext(pkg, pkg);
     try {
-      await engine.install(pkg);
+      await _install(x, chosen: !again);
     } on AppError catch (e) {
       if (e.code != 'net' && !e.code.startsWith('http')) rethrow;
       // GitHub часто обрывает первую попытку.
       await Future<void>.delayed(retryAfter);
       try {
-        await engine.install(pkg);
+        await _install(x, chosen: !again);
       } on AppError catch (e) {
         throw e.code == 'net' || e.code.startsWith('http') ? extError('install', e.detail) : e;
       }
@@ -290,7 +323,12 @@ class ExtensionsRepository extends ChangeNotifier {
   static Duration retryAfter = const Duration(seconds: 2);
 
   Future<void> remove(String pkg) async {
+    _dropped.add(pkg);
     await engine.remove(pkg);
+    sources = [
+      for (final s in sources)
+        if (s.pkg != pkg) s,
+    ];
     await _remember();
   }
 
@@ -304,7 +342,7 @@ class ExtensionsRepository extends ChangeNotifier {
     for (final x in await engine.extensions(refresh: true)) {
       if (!x.installed || !x.update) continue;
       try {
-        await engine.install(x.pkg);
+        await _install(x);
         n++;
       } catch (_) {
         // Старая версия осталась на месте: попробуем в следующий раз.
@@ -320,22 +358,37 @@ class ExtensionsRepository extends ChangeNotifier {
   final _revived = <String>{};
   Future<void>? _revive;
 
-  /// Возвращает все сайты, которые человек подключал, а в движке их нет. Чего нет и в списке, остаётся на экране
-  /// как было: молча убирать чужой выбор нельзя.
-  Future<void> _reviveAll() async {
-    await engine.extensions(refresh: (await engine.repos()).isNotEmpty);
-    final here = {for (final s in await engine.sources()) s.pkg}, was = sources;
-    for (final pkg in {for (final s in was) s.pkg}) {
-      if (pkg.isEmpty || here.contains(pkg)) continue;
-      await engine.install(pkg).catchError((_) {});
+  /// Возвращает сайты, которые человек подключал, а в движке их нет: сначала нужный, остальные — следом.
+  Future<void> _reviveAll(String first) async {
+    final here = {for (final s in await engine.sources()) s.pkg};
+    final all = {
+      for (final x in await engine.extensions(refresh: (await engine.repos()).isNotEmpty)) x.pkg: x,
+    };
+    Future<void> back(String pkg) async {
+      // Пока ставили другие, человек мог этот отключить.
+      if (!sources.any((s) => s.pkg == pkg)) return;
+      final x = all[pkg];
+      if (x == null) throw extError('gone', pkg);
+      await _install(x);
+      if (_dropped.contains(pkg)) await engine.remove(pkg);
     }
-    final now = await engine.sources(), pkgs = {for (final s in now) s.pkg};
-    await _keep([
-      ...now,
-      for (final s in was)
-        if (!pkgs.contains(s.pkg)) s,
-    ]);
+
+    if (!here.contains(first)) await back(first);
+    await _remember();
+    unawaited(
+      () async {
+        for (final pkg in {for (final s in sources) s.pkg}) {
+          if (pkg.isEmpty || pkg == first || here.contains(pkg)) continue;
+          await back(pkg).catchError((Object _) {});
+        }
+        await _remember();
+      }().catchError((Object _) {}),
+    );
   }
+
+  /// Файла сайта нет на месте. Android говорит об этом сам, в Windows сверяемся со списком движка.
+  Future<bool> _gone(AppError e, String source) async =>
+      e.code == 'missing' || e.code == 'source' && !(await engine.sources()).any((s) => s.id == source);
 
   Future<T> _watch<T>(String source, Future<T> Function() f, {bool whole = false}) async {
     try {
@@ -345,22 +398,32 @@ class ExtensionsRepository extends ChangeNotifier {
       } on AppError catch (e) {
         // Сайт подключён, а его файла нет: так бывает после переустановки. Возвращаем сами, один раз.
         final pkg = this.source(source)?.pkg ?? '';
-        if (e.code != 'missing' || pkg.isEmpty || !_revived.add(source)) rethrow;
-        await (_revive ??= _reviveAll().whenComplete(() => _revive = null));
+        if (pkg.isEmpty ||
+            _revived.contains(source) ||
+            !await _gone(e, source).catchError((Object _) => false)) {
+          rethrow;
+        }
+        _revived.add(source);
+        try {
+          await (_revive ??= _reviveAll(pkg).whenComplete(() => _revive = null));
+        } on AppError catch (e) {
+          // Не ответил GitHub, а не сайт. Попробуем и в следующий раз.
+          if (e.code != 'net' && !e.code.startsWith('http')) rethrow;
+          _revived.remove(source);
+          throw extError('install', e.detail);
+        }
         return await _watch(source, f, whole: whole);
       }
       if (problems.remove(source) != null) notifyListeners();
       return r;
     } catch (e) {
-      final text = errorText(e);
       // Закрытая или пустая манга — ещё не беда всего сайта.
-      const single = {'login', 'paid', 'licensed', 'empty', 'http404', 'source'};
+      const single = {'login', 'paid', 'nopages', 'licensed', 'empty', 'http404', 'source'};
       if (!whole && e is AppError && single.contains(e.code)) rethrow;
       working.remove(source);
-      if (problems[source] != text) {
-        problems[source] = text;
-        notifyListeners();
-      }
+      final was = problem(source);
+      problems[source] = e;
+      if (was != problem(source)) notifyListeners();
       rethrow;
     }
   }
@@ -679,16 +742,19 @@ class ExtensionsRepository extends ChangeNotifier {
     final e = await (db.select(
       db.workExternalIds,
     )..where((t) => t.workId.equals(w.id) & t.source.equals('ext:${c.source}'))).getSingleOrNull();
+    // О платной главе говорит значок в названии. MangaLib и соседи отдают такие без страниц.
+    final name = row.title ?? row.number ?? '', pkg = source(c.source)?.pkg ?? '';
+    final paid = paidMark.hasMatch(name) || RegExp(r'\.ru\.(manga|yaoi|hentai)lib$').hasMatch(pkg);
     return _watch(c.source, () async {
       final l = await engine.pages(c.source, (
         url: c.url,
-        name: row.title ?? row.number ?? '',
+        name: name,
         work: e?.externalId ?? '',
         title: w.title,
       ));
-      // Платную главу сайты отдают без единой страницы: пустая читалка ничего не объяснит.
-      return l.isEmpty ? throw extError('paid', '') : l;
-    });
+      // Пустая читалка ничего не объяснит.
+      return l.isEmpty ? throw extError('nopages', '') : l;
+    }).onError<AppError>((e, _) => throw paid && e.code == 'nopages' ? extError('paid', e.detail) : e);
   }
 
   /// Картинка источника: страница или обложка.

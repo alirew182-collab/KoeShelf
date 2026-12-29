@@ -120,7 +120,7 @@ class WgConfig {
     });
   }
 
-  /// Настройки для koewg: локальный SOCKS5 на [port] с паролем [pass].
+  /// Настройки для koewg: локальный SOCKS5 на [port].
   String script(String endpoint, int port) {
     String some(List<String> keys) => [
       for (final k in keys)

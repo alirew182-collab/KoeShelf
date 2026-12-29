@@ -49,7 +49,10 @@ object Access {
         }
     }
 
-    private fun isHome(host: String?): Boolean {
+    /** Включён ли «Доступ»: тогда имена сайтов у системы не спрашиваем. */
+    val on get() = port != null
+
+    fun isHome(host: String?): Boolean {
         val h = host?.trim('[', ']')?.lowercase() ?: return false
         if (h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local")) return true
         // Только числовые адреса: имя здесь спрашивать нельзя.

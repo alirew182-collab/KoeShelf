@@ -5,6 +5,12 @@ import 'package:ffi/ffi.dart';
 
 import 'links.dart';
 
+/// Программа самой Windows. Полный путь обязателен: иначе запустится одноимённый файл из папки, где лежит чужая книга.
+String systemExe(String name) {
+  final root = Platform.environment['SystemRoot'] ?? r'C:\Windows';
+  return name == 'explorer' ? '$root\\explorer.exe' : '$root\\System32\\$name.exe';
+}
+
 /// Свободное место там, где лежит [path], в байтах. null — система не ответила.
 Future<int?> freeSpace(String path) async {
   try {

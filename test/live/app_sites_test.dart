@@ -93,6 +93,11 @@ void main() {
         await until('картинка страницы', drawn);
         await settle(t, 12);
         await shot(t, a, '${site}_5');
+        // Файл сайта пропал: он возвращается сам.
+        await live(t, () async {
+          await engine.remove(s.pkg);
+          expect((await a.container.read(extensionsProvider).list(s.id, ExtList.popular)).items, isNotEmpty);
+        });
         await t.runAsync(engine.close);
         await close(t);
         await t.runAsync(() => Future<void>.delayed(const Duration(seconds: 1)));

@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart' as wf;
 import 'package:webview_flutter_android/webview_flutter_android.dart';
 import 'package:webview_windows/webview_windows.dart' as ww;
@@ -13,6 +12,8 @@ import 'package:window_manager/window_manager.dart';
 import 'webview_env.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
+import '../../core/network/route.dart';
+import '../../core/errors.dart';
 
 /// Адрес приложения, который YouTube требует от встроенного плеера.
 const _origin = 'https://app.koeshelf';
@@ -138,7 +139,7 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
             if (!r.isMainFrame || r.url.startsWith(_origin)) return wf.NavigationDecision.navigate;
             final u = Uri.tryParse(r.url);
             if (u != null && (u.isScheme('https') || u.isScheme('http'))) {
-              unawaited(launchUrl(u, mode: LaunchMode.externalApplication));
+              if (mounted) unawaited(openUrl(context, r.url));
             }
             return wf.NavigationDecision.prevent;
           },
@@ -147,9 +148,20 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
     final a = c.platform as AndroidWebViewController;
     a.setMediaPlaybackRequiresUserGesture(false);
     a.setCustomWidgetCallbacks(onShowCustomWidget: _enter, onHideCustomWidget: _leave);
-    c.loadHtmlString(playerHtml(widget.id, widget.start), baseUrl: _origin);
     _control(c.runJavaScript);
     _android = c;
+    _openAndroid();
+    NetRoute.shut.addListener(_openAndroid);
+  }
+
+  /// И заново, когда включили «Доступ»: прежняя страница держала бы старые соединения.
+  void _openAndroid() {
+    if (NetRoute.port == null || NetRoute.webOk) {
+      unawaited(_android!.loadHtmlString(playerHtml(widget.id, widget.start), baseUrl: _origin));
+    } else {
+      unawaited(_android!.loadRequest(Uri.parse('about:blank')));
+      scheduleMicrotask(() => mounted ? widget.onError(oldWebView) : null);
+    }
   }
 
   bool _full = false;
@@ -248,6 +260,7 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
     }
     if (_full) _restoreUi();
     if (_windows case final c?) unawaited(releaseWebView(c));
+    NetRoute.shut.removeListener(_openAndroid);
     _android?.loadRequest(Uri.parse('about:blank'));
     _server?.close(force: true);
     super.dispose();

@@ -254,10 +254,15 @@ class SuwayomiEngine implements ExtensionEngine {
   // ---------- Запросы ----------
 
   static Future<Map<String, dynamic>> _query(Dio http, String q, [Map<String, Object?>? v]) async {
-    final r = await http.post<Map<String, dynamic>>(
-      '/api/graphql',
-      data: {'query': q, 'variables': v ?? const <String, Object?>{}},
-    );
+    final Response<Map<String, dynamic>> r;
+    try {
+      r = await http.post('/api/graphql', data: {'query': q, 'variables': v ?? const <String, Object?>{}});
+    } on DioException catch (e) {
+      // Программа ждёт сайт дольше, чем мы её. Остальное — беда самой программы, а не интернета.
+      if (e.type == DioExceptionType.receiveTimeout) throw extError('net', '');
+      if (e.response != null) rethrow;
+      throw AppError(tr('Не удалось запустить расширения. Перезапустите приложение и попробуйте ещё раз.'));
+    }
     final errors = r.data?['errors'] as List?;
     if (errors != null && errors.isNotEmpty) throw _reason('${(errors.first as Map)['message']}');
     return (r.data!['data'] as Map).cast();
@@ -377,9 +382,6 @@ class SuwayomiEngine implements ExtensionEngine {
             pkg: '${(j['extension'] as Map?)?['pkgName'] ?? ''}',
           ),
     ];
-    for (final s in all) {
-      if (_askLogin.any(s.pkg.endsWith)) await (_guests[s.id] ??= _guest(s.id).catchError((_) {}));
-    }
     return all;
   }
 
@@ -432,9 +434,16 @@ class SuwayomiEngine implements ExtensionEngine {
   /// и сайт не читался совсем. В настройке самого расширения отвечаем заранее: это гость. Свой токен не трогаем.
   static const _askLogin = ['.ru.mangalib', '.ru.yaoilib', '.ru.hentailib'];
   final _guests = <String, Future<void>>{};
+  Future<void> _ready(String source) => _guests[source] ??= _guest(source).catchError((Object _) {
+    // Не вышло — спросим при следующем обращении.
+    _guests.remove(source);
+  });
   Future<void> _guest(String source) async {
+    final d = await _ask(r'query($s:LongString!){source(id:$s){extension{pkgName}}}', {'s': source});
+    final pkg = '${((d['source'] as Map?)?['extension'] as Map?)?['pkgName']}';
+    if (!_askLogin.any(pkg.endsWith)) return;
     final all = await prefs(source), i = all.indexWhere((x) => x.key == 'bearer_token' && x.value == '');
-    if (i >= 0) await setPref(source, i, 'text', 'guest');
+    if (i >= 0) await _setPref(source, i, 'text', 'guest');
   }
 
   @override
@@ -466,6 +475,11 @@ class SuwayomiEngine implements ExtensionEngine {
 
   @override
   Future<void> setPref(String source, int index, String type, Object value) async {
+    await _setPref(source, index, type, value);
+    _guests.remove(source)?.ignore();
+  }
+
+  Future<void> _setPref(String source, int index, String type, Object value) async {
     // Переключатель и флажок Suwayomi различает: смотрим, что стоит на этом месте. Заодно он готовит сам список.
     final d = await _ask(r'query($s:LongString!){source(id:$s){preferences{__typename}}}', {'s': source});
     final kind = '${_maps((d['source'] as Map)['preferences'])[index]['__typename']}';
@@ -563,7 +577,10 @@ class SuwayomiEngine implements ExtensionEngine {
     int page = 1,
     String query = '',
     List<ExtFilter>? filters,
-  }) => _list(source, mode, page, query, filters);
+  }) async {
+    await _ready(source);
+    return _list(source, mode, page, query, filters);
+  }
 
   /// Номер карточки в базе Suwayomi. Если его базу удалили, карточку находим поиском по названию.
   Future<int> _mangaId(String source, String url, String title) async {
@@ -583,6 +600,7 @@ class SuwayomiEngine implements ExtensionEngine {
 
   @override
   Future<ExtManga> details(String source, String url, String title) async {
+    await _ready(source);
     final d = await _ask('mutation(\$i:Int!){fetchManga(input:{id:\$i}){manga{$_mangaFields}}}', {
       'i': await _mangaId(source, url, title),
     });
@@ -590,6 +608,7 @@ class SuwayomiEngine implements ExtensionEngine {
   }
 
   Future<List<Map<String, dynamic>>> _chapters(String source, String url, String title) async {
+    await _ready(source);
     final d = await _ask(
       r'mutation($i:Int!){fetchChapters(input:{mangaId:$i}){chapters{id url name chapterNumber scanlator uploadDate}}}',
       {'i': await _mangaId(source, url, title)},
@@ -619,6 +638,7 @@ class SuwayomiEngine implements ExtensionEngine {
     String source,
     ({String url, String name, String work, String title}) chapter,
   ) async {
+    await _ready(source);
     final d = await _ask(r'query($u:String!){chapters(condition:{url:$u}){nodes{id manga{sourceId}}}}', {
       'u': chapter.url,
     });

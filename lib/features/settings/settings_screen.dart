@@ -34,8 +34,10 @@ import '../rooms/room_client.dart';
 import '../spaces/spaces.dart';
 import '../speech/speech.dart';
 import '../speech/speech_bar.dart';
+import '../../core/device.dart';
+import '../access/access.dart';
 
-const appVersion = '1.3.0';
+const appVersion = '1.3.1';
 
 Future<int> _dirSize(Directory d) async {
   if (!d.existsSync()) return 0;
@@ -889,7 +891,7 @@ class _KeyDialogState extends ConsumerState<_KeyDialog> {
 /// Только папки, которые создаёт и наполняет само приложение.
 Future<void> wipeFolders(
   Directory root, {
-  List<String> only = const ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions'],
+  List<String> only = const ['studio', 'speech', 'chapters', 'ocr', 'translate', 'extensions', 'access'],
 }) async {
   FileSystemException? stuck;
   for (final x in only) {
@@ -923,6 +925,7 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   if (room.inside) await room.leave();
   await hub.wipe();
   await speech.pause();
+  await app.read(accessProvider).wipe();
   await engine.close();
   await device.close();
   // Копии — раньше базы: не удалились они — не снимется и замок.
@@ -936,7 +939,7 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
     () => wipeFolders(root),
     wipeTraces,
     if (Platform.isWindows)
-      () async => Process.run('reg', ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']),
+      () async => Process.run(systemExe('reg'), ['delete', _AutostartState._key, '/v', 'KoeShelf', '/f']),
     coverCache.emptyCache,
   ]) {
     try {
@@ -1328,7 +1331,7 @@ class _AutostartState extends State<_Autostart> {
   }
 
   Future<void> _check() async {
-    final r = await Process.run('reg', ['query', _key, '/v', 'KoeShelf']);
+    final r = await Process.run(systemExe('reg'), ['query', _key, '/v', 'KoeShelf']);
     if (mounted) setState(() => on = r.exitCode == 0);
   }
 
@@ -1339,7 +1342,7 @@ class _AutostartState extends State<_Autostart> {
     value: on,
     onChanged: (v) => guard(context, () async {
       final r = v
-          ? await Process.run('reg', [
+          ? await Process.run(systemExe('reg'), [
               'add',
               _key,
               '/v',
@@ -1348,7 +1351,7 @@ class _AutostartState extends State<_Autostart> {
               '"${Platform.resolvedExecutable}"',
               '/f',
             ])
-          : await Process.run('reg', ['delete', _key, '/v', 'KoeShelf', '/f']);
+          : await Process.run(systemExe('reg'), ['delete', _key, '/v', 'KoeShelf', '/f']);
       if (r.exitCode != 0) throw AppError(tr('Windows не разрешила изменить автозапуск.'));
       await _check();
     }),

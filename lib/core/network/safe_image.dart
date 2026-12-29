@@ -9,6 +9,7 @@ import 'package:dio/dio.dart';
 
 import '../errors.dart';
 import '../i18n.dart';
+import 'route.dart';
 
 /// Адрес этого компьютера или домашней сети: чужая страница не должна туда обращаться нашими руками.
 bool privateHost(String host) {
@@ -47,6 +48,9 @@ bool _privateIp(InternetAddress ip) {
       b[0] == 192 && b[1] == 168;
 }
 
+@visibleForTesting
+Future<List<InternetAddress>> Function(String host) lookupHost = InternetAddress.lookup;
+
 /// Картинка чужой страницы: не больше 30 МБ, не дольше минуты, без обращений в домашнюю сеть.
 Future<Uint8List> loadPageImage(Dio dio, String url, String page) async {
   const limit = 30 << 20;
@@ -59,7 +63,10 @@ Future<Uint8List> loadPageImage(Dio dio, String url, String page) async {
       if (!home) {
         final found = privateHost(at.host)
             ? null
-            : await InternetAddress.lookup(at.host).catchError((_) => <InternetAddress>[]);
+            // С «Доступом» имя узнаёт шлюз: вопрос к системе выдал бы провайдеру, что здесь читают.
+            : NetRoute.port != null
+            ? const <InternetAddress>[]
+            : await lookupHost(at.host).catchError((_) => <InternetAddress>[]);
         if (found == null || found.any(_privateIp)) break;
       }
       final r = await dio.getUri<List<int>>(

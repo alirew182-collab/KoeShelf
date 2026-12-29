@@ -21,6 +21,7 @@ import '../matching/edit_match.dart' show pickWork;
 import '../player/local_player.dart';
 import 'download_manager.dart';
 import '../../core/i18n.dart';
+import '../../core/device.dart';
 
 final _jobsProvider = StreamProvider.autoDispose((ref) => ref.watch(downloadsProvider).watch());
 final _filesProvider = StreamProvider.autoDispose((ref) {
@@ -426,7 +427,7 @@ class _DownloadsScreenState extends ConsumerState<DownloadsScreen> {
         );
         if (s != null && s.isNotEmpty) await write(LocalMediaCompanion(title: Value(s)));
       case 'folder':
-        await Process.start('explorer.exe', ['/select,', m.path]);
+        await Process.start(systemExe('explorer'), ['/select,', m.path]);
       case 'delete':
         final own = await dm.owns(m);
         if (!context.mounted) return;

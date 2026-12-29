@@ -45,6 +45,8 @@ class BackupService {
     'call_ok',
     // «Доступ» зависит от сети и устройства, включает его только сам человек.
     'access_on',
+    // Чужая копия не должна увести новые комнаты на чужой сервер.
+    'room_server',
     'access_mode',
     'access_profile',
     'access_bridge',

@@ -26,6 +26,11 @@ class QuotaExhausted extends AppError {
   const QuotaExhausted(super.message);
 }
 
+/// Android System WebView не умеет ходить через «Доступ».
+String get oldWebView => tr(
+  'Встроенный браузер Android слишком старый для «Доступа». Обновите «Android System WebView» в Google Play или отключите «Доступ».',
+);
+
 String errorText(Object e) {
   if (e is AppError) return e.message;
   // «Доступ» закрыл сеть: совет проверить интернет здесь только запутал бы.

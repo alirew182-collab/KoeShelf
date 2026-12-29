@@ -21,6 +21,7 @@ import 'language.dart';
 import 'providers.dart';
 import 'settings.dart';
 import '../features/reader/translate.dart' show cleanTranslations;
+import '../core/network/route.dart';
 
 const _task = 'koeshelf-refresh', _chapters = 'koeshelf-chapters';
 
@@ -41,6 +42,14 @@ void backgroundMain() {
     );
     // «Доступ» живёт вместе с приложением. Идти в сеть напрямую вместо него нельзя: обновим, когда откроют.
     final guarded = settings['access_on'] == '1';
+    // Включили уже во время работы: наружу больше ничего не уходит.
+    HttpOverrides.global = RouteOverrides();
+    final watch = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (NetRoute.port != null || (await SettingsNotifier.load(db))['access_on'] != '1') return;
+      NetRoute.closed = true;
+      NetRoute.port = 1;
+      NetRoute.cut();
+    });
     try {
       if (name == _chapters) return await finishChapters(c, guarded: guarded);
       if (guarded) return true;
@@ -51,6 +60,7 @@ void backgroundMain() {
     } catch (_) {
       return false;
     } finally {
+      watch.cancel();
       c.dispose();
       await db.close();
     }
