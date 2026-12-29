@@ -57,3 +57,7 @@ dist/
 /android/build/
 /android/.gradle/
 /android/.kotlin/
+
+# Программы «Доступа»: собирает scripts/access/build.sh
+/android/app/src/main/jniLibs/
+/windows/access/

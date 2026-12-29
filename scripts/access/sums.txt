@@ -1,0 +1,9 @@
+# SHA-256 и адрес. Суммы Tor сверены с sha256sums-signed-build.txt, Go — с go.dev/dl.
+b2f633359e1484912cd4edf5ea1290aebb0a9f3f1993f4efcf73cb8fe3e9b9b0 https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-android-aarch64-16.0.4.tar.gz
+b4790014395aa1c0c05a01961069bc71b54a3ba6b50684cf4d78d3327d0a753f https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-android-armv7-16.0.4.tar.gz
+012130ae0cdc85ac53447e2b0b27741622a3472406e831ffebf4f4deab0b7e46 https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-android-x86_64-16.0.4.tar.gz
+a604c095282582fb7a466a47c945715f0ea148cbe8bbfe71a070970c702dbbd9 https://dist.torproject.org/torbrowser/16.0.4/tor-expert-bundle-windows-x86_64-16.0.4.tar.gz
+0a9cb8585554c68c3e2be88c33c9bf6f99f8e8c7f54b362285adab99e262566c https://github.com/hufrea/byedpi/archive/refs/tags/v0.17.3.tar.gz
+70d2c94147193cb915f9c6eb5144b8d404dacbcfa90bda2383b6b211afafa456 https://github.com/hufrea/byedpi/releases/download/v0.17.3/byedpi-17.3-x86_64-w64.zip
+b62e925d9efe402a14c6501dfa56137c49ece6a5be264095295d2565d747b1c7 https://github.com/windtf/wireproxy/archive/refs/tags/v1.1.3.tar.gz
+d32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847 https://go.dev/dl/go1.27.5.windows-amd64.zip
