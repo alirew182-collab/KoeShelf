@@ -246,6 +246,7 @@ class ExtensionsRepository extends ChangeNotifier {
   }
 
   Future<void> install(String pkg) async {
+    final again = sources.any((s) => s.pkg == pkg);
     try {
       await engine.install(pkg);
     } on AppError catch (e) {
@@ -258,7 +259,29 @@ class ExtensionsRepository extends ChangeNotifier {
         throw e.code == 'net' || e.code.startsWith('http') ? extError('install', e.detail) : e;
       }
     }
+    // До того, как сайт появится на экране: иначе первая лента придёт со старыми названиями.
+    if (!again) await _russianTitles(pkg);
     await _remember();
+  }
+
+  /// Русский сайт бывает настроен показывать названия по-английски. Приложение на русском — и названия на русском.
+  /// Делается один раз, при подключении: дальше выбор за человеком.
+  Future<void> _russianTitles(String pkg) async {
+    if (isEn) return;
+    final added = await engine.sources().catchError((_) => const <ExtSource>[]);
+    for (final s in added.where((s) => s.pkg == pkg && s.lang == 'ru')) {
+      try {
+        for (final (i, p) in (await engine.prefs(s.id)).indexed) {
+          final at = p.names.indexWhere((n) => RegExp('^рус', caseSensitive: false).hasMatch(n.trim()));
+          if (p.type != 'list' || at < 0 || at >= p.values.length || p.value == p.values[at]) continue;
+          if (!RegExp('язык|назван', caseSensitive: false).hasMatch(p.title)) continue;
+          await engine.setPref(s.id, i, p.type, p.values[at]);
+        }
+      } catch (e) {
+        // Сайт подключён и без этого: язык названий можно выбрать в его настройках.
+        debugPrint('язык названий: $e');
+      }
+    }
   }
 
   @visibleForTesting
@@ -488,6 +511,21 @@ class ExtensionsRepository extends ChangeNotifier {
               (db.works.map(r.data), r.read<String>('ext_source').substring(4)),
         ];
       });
+
+  /// Манга с подключённых сайтов, у которой есть скачанные главы: она читается без интернета.
+  Stream<List<(Work, String, int)>> watchSaved() => db
+      .customSelect(
+        "SELECT w.*, c.source AS ext_source, COUNT(*) AS saved FROM chapters c JOIN works w ON w.id = c.work_id "
+        "WHERE c.local_dir IS NOT NULL AND c.source LIKE 'ext:%' GROUP BY w.id, c.source ORDER BY MAX(c.rowid) DESC LIMIT 200",
+        readsFrom: {db.works, db.chapters},
+      )
+      .watch()
+      .map(
+        (rows) => [
+          for (final r in rows)
+            (db.works.map(r.data), r.read<String>('ext_source').substring(4), r.read<int>('saved')),
+        ],
+      );
 
   // ---------- Главы ----------
 

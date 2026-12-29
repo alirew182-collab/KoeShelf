@@ -1,5 +1,4 @@
-import 'dart:io';
-
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,23 +121,31 @@ class _ZoomState extends State<Zoom> {
   }
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onDoubleTapDown: (d) => tap = d.localPosition,
-    onDoubleTap: () => c.value = on
-        ? Matrix4.identity()
-        : (Matrix4.identity()
-            ..translateByDouble(-tap.dx * 1.2, -tap.dy * 1.2, 0, 1)
-            ..scaleByDouble(2.2, 2.2, 1, 1)),
-    child: InteractiveViewer(
-      transformationController: c,
-      maxScale: 5,
-      minScale: 1,
-      panEnabled: on,
-      // Колесо мыши листает; масштаб — с Ctrl или когда страница уже увеличена.
-      scaleEnabled: !Platform.isWindows || on || ctrl && !widget.vertical,
-      child: widget.child,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return GestureDetector(
+      onDoubleTapDown: (d) => tap = d.localPosition,
+      onDoubleTap: () => c.value = on
+          ? Matrix4.identity()
+          : (Matrix4.identity()
+              ..translateByDouble(-tap.dx * 1.2, -tap.dy * 1.2, 0, 1)
+              ..scaleByDouble(2.2, 2.2, 1, 1)),
+      // Пока страница не увеличена, одно движение пальца — это листание. Иначе увеличение перехватывало быстрый свайп,
+      // и страница не переворачивалась. Щипок двумя пальцами от этого порога не зависит.
+      child: MediaQuery(
+        data: on ? media : media.copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 100000)),
+        child: InteractiveViewer(
+          transformationController: c,
+          maxScale: 5,
+          minScale: 1,
+          panEnabled: on,
+          // Колесо мыши листает; масштаб — с Ctrl или когда страница уже увеличена.
+          scaleEnabled: defaultTargetPlatform != TargetPlatform.windows || on || ctrl && !widget.vertical,
+          child: MediaQuery(data: media, child: widget.child),
+        ),
+      ),
+    );
+  }
 }
 
 class PageImage extends StatefulWidget {

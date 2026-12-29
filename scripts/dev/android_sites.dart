@@ -1,0 +1,108 @@
+// Проверка сайтов на самом Android: подключить, список, главы, страница, картинка. Итог идёт в журнал строками «SITE {…}».
+// flutter build apk --release --split-per-abi --target-platform android-arm64 -t scripts/dev/android_sites.dart
+// Ставить только в эмулятор: сборка занимает место обычного приложения. Сайты 18+ лишь подключаются, содержимое не запрашивается.
+// Настройки: --dart-define=SITES_LANG=ru, --dart-define=PROVEN=true — только сайты из `proven.dart`.
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:dio/dio.dart';
+import 'package:koeshelf/core/errors.dart';
+import 'package:koeshelf/features/extensions/android_engine.dart';
+import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/extensions_repository.dart';
+import 'package:koeshelf/features/extensions/proven.dart';
+import 'package:koeshelf/features/extensions/store_index.dart';
+import 'package:material_ui/material_ui.dart';
+
+const lang = String.fromEnvironment('SITES_LANG', defaultValue: 'ru');
+const onlyProven = bool.fromEnvironment('PROVEN');
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final text = ValueNotifier('Проверяю сайты…');
+  runApp(
+    MaterialApp(
+      home: Scaffold(
+        body: Center(
+          child: ValueListenableBuilder(valueListenable: text, builder: (_, v, _) => Text(v)),
+        ),
+      ),
+    ),
+  );
+  // ignore: avoid_print
+  void say(Object o) => print('SITE ${jsonEncode(o)}');
+  try {
+    final engine = AndroidEngine();
+    await engine.addRepo(defaultRepo);
+    final bytes = await Dio().get<List<int>>(defaultRepo, options: Options(responseType: ResponseType.bytes));
+    final info = readStoreIndex(bytes.data!);
+    final all = [
+      for (final x in await engine.extensions(refresh: true))
+        if ((info[x.pkg]?.langs.contains(lang) ?? false) && (!onlyProven || proven(x.pkg))) x,
+    ];
+    var next = 0, done = 0;
+    Future<void> worker() async {
+      while (next < all.length) {
+        final x = all[next++], w = Stopwatch()..start();
+        final r = await _site(engine, x, info[x.pkg]!.home);
+        say({...r, 'ms': w.elapsedMilliseconds});
+        text.value = 'Проверено ${++done} из ${all.length}';
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < 6; i++) worker()]);
+    say({'done': all.length});
+  } catch (e) {
+    say({'done': 0, 'error': '$e'});
+  }
+}
+
+Future<Map<String, Object?>> _site(ExtensionEngine engine, Ext x, String? home) async {
+  final r = <String, Object?>{'name': x.name, 'pkg': x.pkg, 'adult': x.adult};
+  var step = 'install';
+  try {
+    await engine.install(x.pkg);
+    if (!x.adult) {
+      step = 'source';
+      final s = (await engine.sources())
+          .where((s) => s.pkg == x.pkg && {lang, 'all'}.contains(baseLang(s.lang)))
+          .first;
+      step = 'list';
+      final l = await engine.list(s.id, ExtList.popular);
+      r['list'] = l.items.length;
+      if (l.items.isEmpty) throw 'пустой список';
+      Object? last;
+      for (final m in l.items.take(6)) {
+        try {
+          step = 'chapters';
+          final c = await engine.chapters(s.id, m.url, m.title);
+          r['chapters'] = c.length;
+          if (c.isEmpty) throw 'нет глав';
+          step = 'pages';
+          final p = await engine.pages(s.id, (
+            url: c.last.url,
+            name: c.last.name,
+            work: m.url,
+            title: m.title,
+          ));
+          r['pages'] = p.length;
+          step = 'image';
+          final b = await engine.image(p.first);
+          final f = await (await ui.instantiateImageCodec(b)).getNextFrame();
+          r['image'] = '${f.image.width}x${f.image.height}';
+          last = null;
+          break;
+        } catch (e) {
+          last = e;
+        }
+      }
+      if (last != null) throw last;
+    }
+    r['ok'] = true;
+  } catch (e) {
+    final d = e is AppError ? '${e.code}: ${e.detail}' : '$e';
+    r['step'] = step;
+    r['error'] = d.length > 200 ? d.substring(0, 200) : d;
+  }
+  return r;
+}

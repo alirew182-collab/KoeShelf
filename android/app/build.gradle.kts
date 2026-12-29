@@ -27,7 +27,8 @@ android {
         applicationId = "app.koeshelf"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        // Как у Mihon: ниже Android 8 сборка подменяет java.time, и расширения её не узнают.
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
@@ -76,6 +77,7 @@ dependencies {
     // Библиотеки, которыми пользуются расширения Mihon. Версии — как в Mihon 0.21.3.
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("com.squareup.okhttp3:okhttp-brotli:5.5.1")
+    implementation("com.squareup.okhttp3:okhttp-zstd:5.5.1")
     implementation("com.squareup.okio:okio:3.18.2")
     implementation("io.reactivex:rxjava:1.3.8")
     implementation("org.jsoup:jsoup:1.23.2")

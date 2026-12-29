@@ -652,8 +652,11 @@ class ChaptersRepository {
 
   /// Ход загрузок: глава → доля. Значение −1 — ошибка, 0 — в очереди.
   final loading = <String, double>{};
-  final _changes = StreamController<void>.broadcast();
-  Stream<void> get changes => _changes.stream;
+  final _changes = StreamController<int>.broadcast();
+  int _tick = 0;
+
+  /// Каждый раз новое число: одинаковые сигналы экран не различает, и ход загрузки на нём замирал.
+  Stream<int> get changes => _changes.stream;
   final errors = <String, String>{};
 
   /// Появилось, что скачать: на Android просим систему закончить работу, если приложение закроют.
@@ -682,7 +685,7 @@ class ChaptersRepository {
       loading[c.id] = 0;
       _queue.add(c);
     }
-    _changes.add(null);
+    _changes.add(++_tick);
     unawaited(_remember());
     if (_queue.isNotEmpty) onQueued?.call();
     unawaited(pump());
@@ -693,7 +696,7 @@ class ChaptersRepository {
     _queue.removeWhere((c) => c.id == id);
     loading.remove(id);
     if (id != _now) unawaited(_clear(id));
-    _changes.add(null);
+    _changes.add(++_tick);
     unawaited(_remember());
   }
 
@@ -810,12 +813,12 @@ class ChaptersRepository {
         if (_stop.contains(c.id)) await _clear(c.id);
         _now = null;
         await _remember();
-        _changes.add(null);
+        _changes.add(++_tick);
       }
     } finally {
       _busy = false;
       _now = null;
-      _changes.add(null);
+      _changes.add(++_tick);
     }
   }
 
@@ -828,7 +831,7 @@ class ChaptersRepository {
       if (isExtImage(urls[i])) {
         await _extPage(dir, i, urls[i]);
         loading[c.id] = (i + 1) / urls.length;
-        _changes.add(null);
+        _changes.add(++_tick);
         continue;
       }
       final ext = p.extension(Uri.parse(urls[i]).path);
@@ -848,7 +851,7 @@ class ChaptersRepository {
         await File(part).rename(file.path);
       }
       loading[c.id] = (i + 1) / urls.length;
-      _changes.add(null);
+      _changes.add(++_tick);
     }
     await (db.update(db.chapters)..where((t) => t.id.equals(c.id))).write(
       ChaptersCompanion(localDir: Value(dir.path), pages: Value(urls.length)),

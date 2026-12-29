@@ -9,6 +9,8 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import android.util.LruCache
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.preference.EditTextPreference
@@ -45,6 +47,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.data.dalvik.DelegateLastClassLoaderCompat
 import mihon.source.StoreIndex
@@ -55,6 +59,7 @@ import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 
 private const val FLAGS = PackageManager.GET_CONFIGURATIONS or PackageManager.GET_META_DATA
 private const val MAX_IMAGE = 40L * 1024 * 1024
@@ -102,6 +107,15 @@ class ExtensionHost private constructor(private val app: Application) {
     private var loaded: Map<String, Loaded>? = null
     private val failed = HashMap<String, String>()
 
+    /**
+     * Служебные пометки сайтов: расширение кладёт их в мангу и главу и ждёт обратно, без них глава не открывается.
+     * Пометки открытой манги хранятся на диске, главы — в памяти: после перезапуска список глав запрашивается ещё раз.
+     */
+    private val memos = app.getSharedPreferences("koeshelf_memo", Context.MODE_PRIVATE)
+    private val seen = LruCache<String, JsonObject>(3000)
+    private val chapters = LruCache<String, Map<String, SChapter>>(12)
+    private val busy = ConcurrentHashMap<String, Mutex>()
+
     init {
         val me = app.packageManager.getPackageInfo(app.packageName, 0)
         AppInfo.code = PackageInfoCompat.getLongVersionCode(me).toInt()
@@ -119,6 +133,7 @@ class ExtensionHost private constructor(private val app: Application) {
             val r = runCatching { run(call) }
             main.post {
                 r.fold({ result.success(it) }) { e ->
+                    Log.w("KoeShelf", "${call.method}: ${e.javaClass.name}", e)
                     val code = when (e) {
                         is ExtError -> e.code
                         is HttpException -> "http${e.code}"
@@ -151,7 +166,7 @@ class ExtensionHost private constructor(private val app: Application) {
             "list" -> list(c).toString()
             "details" -> manga(arg("source"), arg("url"), arg("title"), chapters = false).toString()
             "chapters" -> manga(arg("source"), arg("url"), arg("title"), chapters = true).toString()
-            "pages" -> pages(arg("source"), arg("url"), arg("name")).toString()
+            "pages" -> pages(arg("source"), arg("url"), arg("name"), c.argument("work"), c.argument("title")).toString()
             "image" -> image(arg("address"))
             else -> throw ExtError("source", "Нет команды ${c.method}")
         }
@@ -294,7 +309,10 @@ class ExtensionHost private constructor(private val app: Application) {
 
     private suspend fun remove(pkg: String): Any? {
         // Вместе с сайтом уходят и его настройки: в них бывает пароль.
-        runCatching { load()[pkg] }.getOrNull()?.sources?.forEach { app.deleteSharedPreferences("source_${it.id}") }
+        runCatching { load()[pkg] }.getOrNull()?.sources?.forEach { s ->
+            app.deleteSharedPreferences("source_${s.id}")
+            memos.edit { memos.all.keys.filter { it == "${s.id}" || it.startsWith("${s.id}|") }.forEach(::remove) }
+        }
         file(pkg).delete()
         lock.withLock {
             loaded = loaded?.minus(pkg)
@@ -314,6 +332,9 @@ class ExtensionHost private constructor(private val app: Application) {
             .filter { it.startsWith("source_") && it.endsWith(".xml") }
             .forEach { app.deleteSharedPreferences(it.removeSuffix(".xml")) }
         prefs.edit(commit = true) { clear() }
+        memos.edit(commit = true) { clear() }
+        seen.evictAll()
+        chapters.evictAll()
         runCatching { network.client.cache?.evictAll() }
         return null
     }
@@ -429,6 +450,7 @@ class ExtensionHost private constructor(private val app: Application) {
                 s.getSearchManga(page, c.argument<String>("query").orEmpty(), f)
             }
         }
+        for (m in r.mangas) if (m.memo.isNotEmpty()) seen.put("${s.id}|${m.url}", m.memo)
         return JSONObject().put("more", r.hasNextPage).put("items", JSONArray(r.mangas.map(::row)))
     }
 
@@ -441,7 +463,22 @@ class ExtensionHost private constructor(private val app: Application) {
             it.url = url
             it.title = title
         }
-        val r = source(id).getMangaUpdate(m, emptyList(), fetchDetails = !chapters, fetchChapters = chapters)
+        val key = "$id|$url"
+        // Расширение не разрешает спрашивать об одной манге дважды одновременно.
+        val r = busy.computeIfAbsent(key) { Mutex() }.withLock {
+            memo(key)?.let { m.memo = it }
+            source(id).getMangaUpdate(m, emptyList(), fetchDetails = !chapters, fetchChapters = chapters).also { u ->
+                val now = u.manga.memo.ifEmpty { m.memo }
+                if (now.isNotEmpty()) {
+                    seen.put(key, JsonObject(now))
+                    memos.edit { putString(key, now.toString()) }
+                }
+                if (chapters) {
+                    this.chapters.put(key, u.chapters.associateBy { it.url })
+                    if (u.chapters.any { it.memo.isNotEmpty() }) memos.edit { putBoolean(id, true) }
+                }
+            }
+        }
         if (!chapters) {
             // Источник вправе не повторять адрес и название.
             val d = r.manga
@@ -457,8 +494,20 @@ class ExtensionHost private constructor(private val app: Application) {
         )
     }
 
-    private suspend fun pages(id: String, url: String, name: String): JSONArray {
-        val ch = SChapter.create().also {
+    private fun memo(key: String): JsonObject? = seen.get(key)
+        ?: memos.getString(key, null)?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() }
+
+    /** Глава такой, какой её дал сайт. Если приложение перезапускали, а сайту нужны его пометки, список спрашивается снова. */
+    private suspend fun chapter(id: String, url: String, work: String?, title: String?): SChapter? {
+        if (work.isNullOrEmpty()) return null
+        chapters.get("$id|$work")?.get(url)?.let { return it }
+        if (!memos.getBoolean(id, false)) return null
+        manga(id, work, title.orEmpty(), chapters = true)
+        return chapters.get("$id|$work")?.get(url)
+    }
+
+    private suspend fun pages(id: String, url: String, name: String, work: String?, title: String?): JSONArray {
+        val ch = chapter(id, url, work, title) ?: SChapter.create().also {
             it.url = url
             it.name = name
         }
@@ -484,8 +533,9 @@ class ExtensionHost private constructor(private val app: Application) {
             page.imageUrl = img
         }
         // Адрес картинки бывает из чужой копии или комнаты: в домашнюю сеть он вести не должен.
-        val host = Uri.parse(img).host.orEmpty()
-        if (host != Uri.parse(s.baseUrl).host && home(host)) throw ExtError("source", "Адрес картинки не из интернета")
+        // MangaDex даёт картинку без сервера, а сервер — в адресе страницы, до запятой.
+        val host = Uri.parse(img).host ?: Uri.parse(page.url.substringBefore(',')).host.orEmpty()
+        if (host.isNotEmpty() && host != Uri.parse(s.baseUrl).host && home(host)) throw ExtError("source", "Адрес картинки не из интернета")
         return s.getImage(page).use { r ->
             java.io.ByteArrayOutputStream().also { copyLimited(r.body.byteStream(), it, MAX_IMAGE) }.toByteArray()
         }
@@ -558,6 +608,8 @@ class ExtensionHost private constructor(private val app: Application) {
                 else -> Unit
             }
         }
+        // Многие расширения читают настройки один раз, при загрузке: берём сайт заново, иначе перемена видна только после перезапуска.
+        lock.withLock { loaded = loaded?.filterValues { l -> l.sources.none { "${it.id}" == id } } }
         return null
     }
 

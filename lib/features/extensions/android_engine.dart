@@ -145,7 +145,13 @@ class AndroidEngine implements ExtensionEngine {
     String source,
     ({String url, String name, String work, String title}) chapter,
   ) async => (jsonDecode(
-    await _ask<String>('pages', {'source': source, 'url': chapter.url, 'name': chapter.name}),
+    await _ask<String>('pages', {
+      'source': source,
+      'url': chapter.url,
+      'name': chapter.name,
+      'work': chapter.work,
+      'title': chapter.title,
+    }),
   ) as List).cast();
 
   @override

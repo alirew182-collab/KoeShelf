@@ -23,6 +23,9 @@ class UncaughtExceptionInterceptor : Interceptor {
             } else {
                 throw IOException(e)
             }
+        } catch (e: LinkageError) {
+            // KoeShelf: расширение собрано под другую версию. Без этого падает всё приложение, а не один сайт.
+            throw IOException(e)
         }
     }
 }

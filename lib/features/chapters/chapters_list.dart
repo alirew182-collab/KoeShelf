@@ -140,6 +140,9 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
       : ref.read(extensionsProvider).languageOf(widget.source!);
   bool loading = true, all = false, newFirst = false;
 
+  /// Показывать только то, что читается без интернета.
+  bool saved = false;
+
   /// Человек сам нажал «Обновить главы»: ход и ошибку показываем и над готовым списком.
   bool asked = false;
   final _long = ScrollController(), _find = TextEditingController();
@@ -240,6 +243,8 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
             for (final c in list)
               if (c.team == team) c,
           ];
+    final here = list.where((c) => c.localDir != null).length;
+    if (saved && here > 0) view = view.where((c) => c.localDir != null).toList();
     if (newFirst) view = view.reversed.toList();
     // Команда, которую читают: её перевод и предлагаем дальше.
     final last = [
@@ -299,14 +304,6 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                       _source();
                     case 'order':
                       setState(() => newFirst = !newFirst);
-                    case 'all':
-                      _download(open);
-                    case 'ten':
-                      repo.download(
-                        open.where((c) => !(read[c.id]?.finished ?? false) && c.localDir == null).take(10),
-                      );
-                    case 'unread':
-                      _download(open.where((c) => !(read[c.id]?.finished ?? false)));
                   }
                 },
                 itemBuilder: (_) => [
@@ -317,11 +314,6 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                     value: 'order',
                     child: Text(newFirst ? tr('Сначала первые') : tr('Сначала новые')),
                   ),
-                  if (open.isNotEmpty) ...[
-                    PopupMenuItem(value: 'ten', child: Text(tr('Скачать 10 следующих'))),
-                    PopupMenuItem(value: 'unread', child: Text(tr('Скачать непрочитанные'))),
-                    PopupMenuItem(value: 'all', child: Text(tr('Скачать все'))),
-                  ],
                 ],
               ),
             ],
@@ -409,6 +401,13 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
                       avatar: const Icon(Icons.translate_rounded, size: 18),
                       label: Text(team ?? tr('Любой перевод')),
                     ),
+                  ),
+                ..._saving(open, read),
+                if (here > 0)
+                  FilterChip(
+                    label: Text(tr('Только скачанные: {0}', [here])),
+                    selected: saved,
+                    onSelected: (v) => setState(() => saved = v),
                   ),
               ],
             ),
@@ -525,6 +524,49 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
   /// Прочитана в любом переводе — значит прочитана.
   static ChapterProgressData? _best(List<Chapter> g, Map<String, ChapterProgressData> read) =>
       read[g.first.id] ?? [for (final c in g) ?read[c.id]].where((r) => r.finished).firstOrNull;
+
+  /// Скачать на устройство: что именно, выбирают в меню; пока качается — ход и «Остановить».
+  List<Widget> _saving(List<Chapter> open, Map<String, ChapterProgressData> read) {
+    final repo = ref.read(chaptersProvider);
+    final going = [
+      for (final c in open)
+        if ((repo.loading[c.id] ?? -1) >= 0) c.id,
+    ];
+    if (going.isNotEmpty) {
+      return [
+        InputChip(
+          avatar: const Icon(Icons.downloading_rounded, size: 18),
+          label: Text(repo.waiting ?? tr('Осталось скачать: {0}', [going.length])),
+          deleteButtonTooltipMessage: tr('Остановить загрузку'),
+          onDeleted: () => going.toList().forEach(repo.cancel),
+        ),
+      ];
+    }
+    final need = [
+      for (final c in open)
+        if (c.localDir == null) c,
+    ];
+    final unread = [
+      for (final c in need)
+        if (!(read[c.id]?.finished ?? false)) c,
+    ];
+    if (need.isEmpty) return const [];
+    return [
+      PopupMenuButton<List<Chapter>>(
+        tooltip: tr('Скачать главы, чтобы читать без интернета'),
+        onSelected: _download,
+        itemBuilder: (_) => [
+          if (unread.length > 10)
+            PopupMenuItem(value: unread.take(10).toList(), child: Text(tr('Следующие 10'))),
+          if (unread.isNotEmpty)
+            PopupMenuItem(value: unread, child: Text(tr('Все непрочитанные: {0}', [unread.length]))),
+          if (need.length > unread.length)
+            PopupMenuItem(value: need, child: Text(tr('Все главы: {0}', [need.length]))),
+        ],
+        child: Chip(avatar: const Icon(Icons.download_rounded, size: 18), label: Text(tr('Скачать'))),
+      ),
+    ];
+  }
 
   /// Сотни глав одним касанием — только после вопроса.
   Future<void> _download(Iterable<Chapter> l) async {

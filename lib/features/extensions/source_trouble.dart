@@ -29,8 +29,11 @@ String sourceSettingsRoute(ExtSource s) => '/source/${s.id}/settings';
 /// Сайт отказал приложению целиком: повторять незачем, нужен другой сайт.
 bool refused(Object? e) => e is AppError && const {'check', 'webview', 'http403', 'http503'}.contains(e.code);
 
+/// Манга со скачанными главами: её читают и без интернета.
+final savedMangaProvider = StreamProvider.autoDispose((ref) => ref.watch(extensionsProvider).watchSaved());
+
 /// Почему сайт не открылся и что с этим сделать: войти, пройти проверку или повторить.
-class SourceTrouble extends StatelessWidget {
+class SourceTrouble extends ConsumerWidget {
   const SourceTrouble(
     this.error,
     this.source, {
@@ -56,7 +59,7 @@ class SourceTrouble extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final e = error, code = e is AppError ? e.code : '', detail = e is AppError ? e.detail : '';
     final web = source.home != null;
     Future<void> then(Future<void> Function() f) async {
@@ -88,6 +91,10 @@ class SourceTrouble extends StatelessWidget {
       'source' => (tr('Не получилось открыть'), Icons.error_outline_rounded, tr('Повторить'), onRetry),
       _ => (tr('Сайт не ответил'), Icons.cloud_off_outlined, tr('Повторить'), onRetry),
     };
+    // Сеть пропала, а на устройстве есть скачанное: предлагаем его, а не браузер, который тоже не откроется.
+    final local = code == 'net' && (ref.watch(savedMangaProvider).value ?? const []).isNotEmpty;
+    // Входить ради одной манги хочет не каждый: её же ищем там, где вход не нужен.
+    final free = code == 'login' && manga != null;
     final own = action == tr('Повторить'), away = code != 'login' && !own;
     return EmptyState(
       compact: compact,
@@ -99,11 +106,21 @@ class SourceTrouble extends StatelessWidget {
           : errorText(e),
       action: action,
       onAction: run,
-      second: own || away ? (web ? tr('Открыть этот сайт') : null) : tr('Повторить'),
-      onSecond: away
+      second: local
+          ? tr('Читать скачанное')
+          : own || away
+          ? (web ? tr('Открыть этот сайт') : null)
+          : free
+          ? tr('Найти на другом сайте')
+          : tr('Повторить'),
+      onSecond: local
+          ? () => context.go('/downloads')
+          : away
           ? () => then(() => visitSite(context, source))
           : own
           ? () => visitSite(context, source)
+          : free
+          ? () => _elsewhere(context)
           : onRetry,
     );
   }

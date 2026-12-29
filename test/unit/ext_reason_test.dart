@@ -15,6 +15,8 @@ void main() {
       ('${suwa}Open in WebView to bypass site protection\r\n\r\njava.io.IOException: x', 'check'),
       ('${suwa}Пройдите проверку сайта в WebView', 'check'),
       ('${suwa}suwayomi.tachidesk.server.util.CEFManager\$CefException: CEF is disabled', 'webview'),
+      ('${suwa}CloudflareInterceptor must be present in default client', 'old'),
+      ('${suwa}java.lang.LinkageError: Method a overrides final method', 'old'),
       ('${suwa}keiyoushi.b.A: Timed out waiting for WebView after 10s', 'webview'),
       ('${suwa}Лицензировано - Главы удалены по требованию правообладателя.', 'licensed'),
       ('${suwa}Failed to connect to api.novelcool.com/88.99.252.86:443', 'net'),
@@ -24,7 +26,8 @@ void main() {
     ]) {
       expect(extReason('source', text), code, reason: text);
       // На Android то же самое приходит обычной ошибкой связи и без служебных слов.
-      if (code != 'source') expect(extReason('net', extDetail(text)), code, reason: text);
+      if (code != 'source' && !text.contains('LinkageError'))
+        expect(extReason('net', extDetail(text)), code, reason: text);
     }
     expect(extReason('net', ''), 'net');
     expect(extReason('signature', 'login'), 'signature');

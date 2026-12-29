@@ -247,6 +247,8 @@ String extReason(String code, String message) {
   if (RegExp(r'HTTP error (\d{3})').firstMatch(m)?[1] case final c?) return c == '401' ? 'login' : 'http$c';
   if (has('no chapters found|главы? не найден')) return 'empty';
   if (has('лицензир|правообладател|licensed|DMCA')) return 'licensed';
+  // Расширение не нашло нужной детали в самом приложении: сайт тут ни при чём.
+  if (has('present in default client') || message.contains('LinkageError')) return 'old';
   if (has('CEF is disabled|waiting for WebView')) return 'webview';
   if (has(r'авториз|войдите|войти в|log ?in|sign ?in|not logged|unauthorized')) return 'login';
   if (has('webview|cloudflare|captcha|капч|проверку сайта|not a robot|ddos')) return 'check';

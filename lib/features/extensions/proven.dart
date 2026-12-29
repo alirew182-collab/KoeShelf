@@ -49,16 +49,17 @@ const _proven = {
   'ru.wamanga',
   'ru.webfandom',
   'ru.yagamiproject',
+  'ru.mangalib',
 };
 
 bool proven(String pkg) => _proven.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));
 
 /// Сайты, которые при нашей проверке не пустили приложение. Приложение за человека не отвечает,
 /// поэтому в списке их нет: он ведёт туда, где вопросов не задают.
-const _refuse = {'all.mangamulti', 'all.niadd', 'en.manganelo', 'ru.comx', 'ru.webofcomics'};
+const _refuse = {'all.mangamulti', 'all.niadd', 'en.manganelo', 'ru.webofcomics'};
 
 bool asksCheck(String pkg) {
   final p = pkg.replaceFirst('eu.kanade.tachiyomi.extension.', '');
-  // MangaFire читается через страницу браузера: на компьютере её у расширения нет.
-  return _refuse.contains(p) || Platform.isWindows && p == 'all.mangafire';
+  // MangaFire читается через страницу браузера: на компьютере её у расширения нет. Com-X на Android открылся сам.
+  return _refuse.contains(p) || Platform.isWindows && const {'all.mangafire', 'ru.comx'}.contains(p);
 }

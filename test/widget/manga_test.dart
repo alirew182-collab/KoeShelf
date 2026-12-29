@@ -1,7 +1,9 @@
 // «Читать» отдельно от остального: сначала подключают сайт, потом читают с него. Данные: Тест.
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:koeshelf/app/providers.dart';
+import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/features/catalog/works_repository.dart';
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/manga_card_screen.dart';
@@ -57,6 +59,78 @@ void main() {
     await settle(t, 14);
     expect(t.widget<ReaderScreen>(find.byType(ReaderScreen)).plain, isTrue);
     expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('скачанное читается без интернета: кнопка, раздел «Скачано», выход из ошибки', (t) async {
+    final a = await pumpApp(t, engine: FakeEngine(sources: const [ru]));
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/manga');
+    await settle(t, 14);
+    await t.tap(find.text('Тест манга 1').first);
+    await settle(t, 14);
+    expect(find.widgetWithText(Chip, 'Скачать'), findsOneWidget);
+    expect(find.textContaining('Только скачанные'), findsNothing);
+    await t.ensureVisible(find.widgetWithText(Chip, 'Скачать'));
+    await t.tap(find.widgetWithText(Chip, 'Скачать'));
+    await settle(t);
+    expect(find.textContaining('Все непрочитанные'), findsOneWidget);
+    await shot(t, a, 'manga_save');
+    await t.tapAt(const Offset(5, 5));
+    await settle(t);
+    // Ход виден и меняется сразу, «Остановить» возвращает кнопку.
+    final repo = a.container.read(chaptersProvider);
+    repo.waiting = null;
+    await live(t, () async => repo.loading['ext:11:нет'] = 0);
+    final queued = await live(
+      t,
+      () async => (await a.container.read(dbProvider).select(a.container.read(dbProvider).chapters).get())
+          .firstWhere((c) => c.source == 'ext:11'),
+    );
+    repo.loading[queued.id] = 0;
+    repo.cancel('ext:11:нет');
+    await settle(t);
+    expect(find.text('Осталось скачать: 1'), findsOneWidget);
+    await t.tap(find.byTooltip('Остановить загрузку'));
+    await settle(t);
+    expect(find.widgetWithText(Chip, 'Скачать'), findsOneWidget);
+    final db = a.container.read(dbProvider);
+    await live(t, () async {
+      final c = (await db.select(db.chapters).get()).firstWhere((c) => c.source == 'ext:11');
+      await (db.update(
+        db.chapters,
+      )..where((x) => x.id.equals(c.id))).write(const ChaptersCompanion(localDir: Value('тест')));
+    });
+    await settle(t);
+    expect(find.text('Только скачанные: 1'), findsOneWidget);
+    go(t, '/manga');
+    await settle(t, 14);
+    expect(find.text('Скачано: читается без интернета'), findsOneWidget);
+    await shot(t, a, 'manga_saved');
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('русский сайт при подключении показывает русские названия, выбор человека не трогаем', (
+    t,
+  ) async {
+    const names = ExtPref(
+      'list',
+      'Выбор языка на обложке',
+      value: 'eng',
+      names: ['Английский', 'Русский'],
+      values: ['eng', 'rus'],
+    );
+    final e = FakeEngine(sources: const [ru, en])..prefList = const [names];
+    final a = await pumpApp(t, engine: e);
+    final r = a.container.read(extensionsProvider);
+    await live(t, () => r.install('test.12'));
+    expect(e.prefList.single.value, 'eng');
+    await live(t, () => r.install('test.11'));
+    expect(e.prefList.single.value, 'rus');
+    await live(t, () => e.setPref('11', 0, 'list', 'eng'));
+    await live(t, () => r.install('test.11'));
+    expect(e.prefList.single.value, 'eng');
     await close(t);
   });
 
@@ -141,6 +215,7 @@ void main() {
     go(t, '/manga/$id?source=11');
     await settle(t);
     expect(find.text('Нужно войти на сайт'), findsOneWidget);
+    expect(find.text('Найти на другом сайте'), findsOneWidget);
     // Одна закрытая манга не делает сломанным весь сайт.
     expect(r.problems, isEmpty);
     await shot(t, a, 'site_login_need');

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../core/database/database.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import '../../core/database/tables.dart';
@@ -144,7 +145,25 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
         if (sources.where((x) => x.name == s.name).length > 1) s.name,
     };
     String name(ExtSource s) => twice.contains(s.name) ? '${s.name} · ${languageName(s.lang)}' : s.name;
-    final list = found;
+    final list = found, saved = ref.watch(savedMangaProvider).value ?? const [];
+    Widget strip(List<(Work, String, String)> l) => SizedBox(
+      height: rowHeight(context, 262, 60),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(horizontal: p),
+        itemCount: l.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 14),
+        itemBuilder: (_, i) => SizedBox(
+          width: 140,
+          child: PosterTile(
+            title: l[i].$1.name,
+            cover: l[i].$1.coverUrl,
+            sub: l[i].$3,
+            onTap: () => context.push(mangaRoute(l[i].$1.id, l[i].$2)),
+          ),
+        ),
+      ),
+    );
     final top = <Widget>[
       // Всё подключённое на одном выбранном языке — выбирать нечего.
       if (counts.length > 1 || sources.isEmpty)
@@ -214,24 +233,14 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
       ),
       if (list == null && reading.isNotEmpty) ...[
         SectionHeader(tr('Моё чтение')),
-        SizedBox(
-          height: rowHeight(context, 262, 60),
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: EdgeInsets.symmetric(horizontal: p),
-            itemCount: reading.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 14),
-            itemBuilder: (_, i) => SizedBox(
-              width: 140,
-              child: PosterTile(
-                title: reading[i].$1.name,
-                cover: reading[i].$1.coverUrl,
-                sub: ref.read(extensionsProvider).source(reading[i].$2)?.name ?? tr('сайт отключён'),
-                onTap: () => context.push(mangaRoute(reading[i].$1.id, reading[i].$2)),
-              ),
-            ),
-          ),
-        ),
+        strip([
+          for (final (w, s) in reading)
+            (w, s, ref.read(extensionsProvider).source(s)?.name ?? tr('сайт отключён')),
+        ]),
+      ],
+      if (list == null && saved.isNotEmpty) ...[
+        SectionHeader(tr('Скачано: читается без интернета')),
+        strip([for (final (w, s, n) in saved) (w, s, plural(n, 'глава', 'главы', 'глав'))]),
       ],
       if (searching) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
       if (list != null)
