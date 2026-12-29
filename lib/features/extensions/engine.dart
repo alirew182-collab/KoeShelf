@@ -238,6 +238,19 @@ final paidMark = RegExp('🔒|🔐|💴|💰|💵|💲|🪙|💎', unicode: true
 String? spaced(String? s) =>
     s?.replaceAllMapped(RegExp(r'([a-zа-яё»)][.!?…]+)([A-ZА-ЯЁ«])', unicode: true), (m) => '${m[1]} ${m[2]}');
 
+/// Сначала сюжет: строки с оценкой, просмотрами и страной переезжают в конец.
+String? plotFirst(String? s) {
+  if (s == null) return null;
+  final all = s.trim().split('\n'), short = RegExp(r'[.!?…»"]$');
+  final at = all.indexWhere((l) => l.trim().length > 60 || short.hasMatch(l.trim()));
+  if (at <= 0) return s.trim();
+  final head = [
+    for (final l in all.take(at))
+      if (l.trim().isNotEmpty) l.trim(),
+  ];
+  return '${all.skip(at).join('\n').trim()}\n\n${head.join('\n')}'.trim();
+}
+
 /// Первая строка настоящей причины: без служебных слов движка и следа вызовов.
 String extDetail(String message) => message
     .split(RegExp(r'[\r\n]'))

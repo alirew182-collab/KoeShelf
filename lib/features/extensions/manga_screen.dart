@@ -171,23 +171,29 @@ class _MangaScreenState extends ConsumerState<MangaScreen> {
       if (sources.isNotEmpty)
         SizedBox(
           height: rowHeight(context, 56, 20),
-          child: ListView(
+          child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: EdgeInsets.symmetric(horizontal: p, vertical: 4),
-            children: [
-              for (final (id, label) in [
-                ('', tr('Все сайты')),
-                for (final s in sources) (s.id, s.adult ? '${name(s)} · 18+' : name(s)),
-              ])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: Text(label),
-                    selected: id == (picked?.id ?? ''),
-                    onSelected: (_) => _pick(id),
+            child: Row(
+              children: [
+                for (final (id, label) in [
+                  ('', tr('Все сайты')),
+                  for (final s in sources) (s.id, s.adult ? '${name(s)} · 18+' : name(s)),
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: _InView(
+                      key: ValueKey('$id ${id == (picked?.id ?? '')}'),
+                      on: id == (picked?.id ?? ''),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: id == (picked?.id ?? ''),
+                        onSelected: (_) => _pick(id),
+                      ),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
     ];
@@ -361,4 +367,29 @@ class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveC
       ],
     );
   }
+}
+
+/// Выбранный сайт прокручивается на вид, даже если он в конце ряда.
+class _InView extends StatefulWidget {
+  const _InView({super.key, required this.on, required this.child});
+  final bool on;
+  final Widget child;
+  @override
+  State<_InView> createState() => _InViewState();
+}
+
+class _InViewState extends State<_InView> {
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.on) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // Только ряд сайтов: страница под ним остаётся на месте.
+      unawaited(Scrollable.of(context).position.ensureVisible(context.findRenderObject()!, alignment: .5));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
 }

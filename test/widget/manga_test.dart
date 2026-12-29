@@ -71,7 +71,8 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Подключить'));
     await settle(t);
     expect(e.installed, {'11'});
-    await t.tap(find.widgetWithText(FilledButton, 'Читать'));
+    // Кнопка ведёт на только что подключённый сайт.
+    await t.tap(find.widgetWithText(FilledButton, 'Читать на «Тест сайт»'));
     await settle(t);
     expect(find.widgetWithText(ChoiceChip, 'Тест сайт'), findsOneWidget);
     expect(find.text('Тест манга 1'), findsWidgets);
@@ -85,6 +86,40 @@ void main() {
     await settle(t, 14);
     expect(t.widget<ReaderScreen>(find.byType(ReaderScreen)).plain, isTrue);
     expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('«Назад» с любой вкладки ведёт на Главную, программа не закрывается', (t) async {
+    final a = await pumpApp(t, engine: FakeEngine());
+    go(t, '/manga');
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    expect(GoRouter.of(t.element(find.byType(Scaffold).first)).state.uri.path, '/');
+    expect(a.container, isNotNull);
+    await close(t);
+  });
+
+  testWidgets('крестик стирает слова, а фильтры остаются', (t) async {
+    final e = FakeEngine(sources: const [ru]);
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.byTooltip('Очистить'), findsNothing);
+    await t.tap(find.text('Фильтры'));
+    await settle(t);
+    await t.tap(find.text('Тест завершено'));
+    await settle(t);
+    await t.tap(find.text('Показать'));
+    await settle(t);
+    expect(find.text('Фильтры: 1'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'манга');
+    await t.pump();
+    await t.tap(find.byTooltip('Очистить'));
+    await settle(t);
+    expect(find.text('Фильтры: 1'), findsOneWidget);
+    expect(find.byTooltip('Очистить'), findsNothing);
     await close(t);
   });
 

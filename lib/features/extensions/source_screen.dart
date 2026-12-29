@@ -224,14 +224,19 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                   decoration: InputDecoration(
                     hintText: tr('Искать в «{0}»', [s.name]),
                     prefixIcon: const Icon(Icons.search_rounded),
-                    suffixIcon: IconButton(
-                      tooltip: tr('Очистить'),
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () {
-                        _text.clear();
-                        filters = null;
-                        _reset(ExtList.popular);
-                      },
+                    // Крестик стирает только слова: у фильтров есть своя кнопка «Сбросить».
+                    suffixIcon: ValueListenableBuilder(
+                      valueListenable: _text,
+                      builder: (_, v, _) => v.text.isEmpty
+                          ? const SizedBox.shrink()
+                          : IconButton(
+                              tooltip: tr('Очистить'),
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () {
+                                _text.clear();
+                                filters == null ? _reset(ExtList.popular) : _search();
+                              },
+                            ),
                     ),
                   ),
                 ),

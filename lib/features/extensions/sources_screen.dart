@@ -38,6 +38,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   double? part;
   String? error;
 
+  /// Только что подключённый сайт: кнопка внизу ведёт прямо на него.
+  ExtSource? added;
+
   ExtensionsRepository get repo => ref.read(extensionsProvider);
   ExtensionEngine get engine => ref.read(extensionEngineProvider);
 
@@ -186,7 +189,12 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
     ];
     final s = inLangs(fresh, want).firstOrNull;
     // Сайт найден и подключён: поиск больше не нужен, иначе список под ним пуст.
-    if (fresh.isNotEmpty) setState(_find.clear);
+    if (fresh.isNotEmpty) {
+      setState(() {
+        _find.clear();
+        added = s ?? fresh.first;
+      });
+    }
     if (s == null || x.adult) return;
     setState(() => probing.add(s.id));
     await repo.probe(s.id);
@@ -248,6 +256,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         final rest = more || q.isNotEmpty
             ? 0
             : exts.where((x) => !x.installed && !x.adult && mine(x) && !shown(x)).length;
+        final last = r.sources.where((s) => s.id == added?.id && !s.adult).firstOrNull;
         final grown = adult ? 0 : exts.where((x) => !x.installed && x.adult && mine(x)).length;
         return Scaffold(
           appBar: AppBar(
@@ -268,9 +277,17 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   child: Padding(
                     padding: EdgeInsets.fromLTRB(p, 8, p, 12),
                     child: FilledButton.icon(
-                      onPressed: () => context.go('/manga'),
+                      onPressed: () async {
+                        if (last != null) {
+                          await ref.read(settingsProvider.notifier).set('manga_site', last.id);
+                        }
+                        if (context.mounted) context.go('/manga');
+                      },
                       icon: const Icon(Icons.auto_stories_rounded),
-                      label: Text(tr('Читать')),
+                      label: Text(
+                        last == null ? tr('Читать') : tr('Читать на «{0}»', [last.name]),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ),
                 ),

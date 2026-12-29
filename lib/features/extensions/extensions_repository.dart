@@ -515,7 +515,7 @@ class ExtensionsRepository extends ChangeNotifier {
       return same;
     }
     final ru = hasCyrillic(title);
-    final about = spaced(d.about);
+    final about = plotFirst(spaced(d.about));
     return _works.upsert(
       RemoteWork(
         source: key,

@@ -68,6 +68,16 @@ void main() {
     expect(spaced(null), isNull);
   });
 
+  test('описание начинается с сюжета, а не с оценки', () {
+    expect(
+      plotFirst('★ 9.2 (452)\n👁 32 494\n\nЯпония\n\nСборная Японии проиграла. Что дальше?'),
+      'Сборная Японии проиграла. Что дальше?\n\n★ 9.2 (452)\n👁 32 494\nЯпония',
+    );
+    expect(plotFirst('Просто сюжет.\nИ ещё.'), 'Просто сюжет.\nИ ещё.');
+    expect(plotFirst('Коротко'), 'Коротко');
+    expect(plotFirst(null), isNull);
+  });
+
   test('закрытая глава узнаётся по значку', () {
     expect(['🔒 Chapter 3860', '💴 第4話①'].every(paidMark.hasMatch), isTrue);
     expect(['Chapter 1', '第1話', 'Глава 12 ⭐'].any(paidMark.hasMatch), isFalse);

@@ -402,8 +402,15 @@ class _Shell extends ConsumerWidget {
   final String path;
   final Widget child;
 
+  /// «Назад» на любой вкладке ведёт на Главную, и только оттуда программа закрывается.
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context, WidgetRef ref) => PopScope(
+    canPop: path == '/',
+    onPopInvokedWithResult: (done, _) => done ? null : context.go('/'),
+    child: _screen(context, ref),
+  );
+
+  Widget _screen(BuildContext context, WidgetRef ref) {
     final t = Theme.of(context);
     final wide = isWide(context), section = sectionOf(path, wide: wide), tabs = _tabs(path);
     final page = tabs.isEmpty

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../core/database/database.dart';
 import '../../core/i18n.dart';
+import 'web_reader.dart' show WebArticle;
 import '../../shared/widgets.dart';
 import '../reader/translate.dart' show cleanTranslations;
 import 'sources.dart';
@@ -108,9 +109,9 @@ String webPlaceKey(String url) => 'webread:${sha1.convert(utf8.encode(url.split(
 
 final webReadsProvider = StreamProvider.autoDispose((ref) {
   final db = ref.watch(dbProvider);
-  return (db.select(
-    db.syncState,
-  )..where((t) => t.key.equals(_key))).watchSingleOrNull().map((x) => _list(x?.value));
+  return (db.select(db.syncState)..where((t) => t.key.equals(_key))).watchSingleOrNull().map(
+    (x) => _list(x?.value).where((r) => !WebArticle.guard(r.title)).toList(),
+  );
 });
 
 void openWebRead(BuildContext context, WebRead x) =>

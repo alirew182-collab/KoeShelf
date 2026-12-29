@@ -78,6 +78,12 @@ class WebArticle {
     return out;
   }
 
+  /// Проверка перед сайтом, а не сама страница.
+  static bool guard(String title) => RegExp(
+    r'^(ddos-guard|just a moment|один момент|attention required|проверка браузера|checking your browser)',
+    caseSensitive: false,
+  ).hasMatch(title.trim());
+
   static WebArticle? parse(String url, Object? raw) {
     try {
       var j = raw;
@@ -93,6 +99,7 @@ class WebArticle {
         near(url, m['next']),
         near(url, m['prev']),
       );
+      if (guard(a.title)) return null;
       return a.letters > 200 || a.pictures > 1 ? a : null;
     } catch (_) {
       return null;
