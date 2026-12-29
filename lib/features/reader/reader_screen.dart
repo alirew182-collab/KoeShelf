@@ -19,6 +19,7 @@ import '../chapters/chapters_list.dart' show chapterLabel;
 import '../chapters/chapters_repository.dart';
 import '../library/library_repository.dart';
 import '../rooms/room_client.dart';
+import '../spaces/together_screen.dart' show readTogether;
 import 'book.dart';
 import '../speech/page_text_sheet.dart';
 import '../speech/read_aloud_screen.dart' show spokenSpan;
@@ -1008,6 +1009,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> implements RoomTarg
                 () => _light(context),
                 sub: epub == null ? tr('Для ночи и бледных сканов') : tr('Темнее и теплее для ночи'),
               ),
+              if (chapter != null && !room.inside)
+                row(
+                  Icons.group_outlined,
+                  tr('Читать с другом'),
+                  () => readTogether(context, ref),
+                  sub: tr('У друга откроется эта же глава'),
+                ),
               row(Icons.bookmark_border_rounded, tr('Закладки'), () => _marks(context)),
               if (!paged)
                 row(

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/app/settings.dart';
 import 'package:koeshelf/core/errors.dart';
+import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/rooms/call.dart';
 import 'package:koeshelf/features/rooms/room_client.dart';
 
@@ -66,6 +67,28 @@ void main() {
     );
   });
 
+  test('мангу у друга ещё не открывали: она находится по названию', () async {
+    final a = _device(FakeEngine()), b = _device(_Fresh());
+    for (final c in [a, b]) {
+      await c.read(extensionsProvider).install('test.11');
+    }
+    final r = a.read(extensionsProvider), chapters = a.read(chaptersProvider);
+    final id = await r.open(await r.engine.details('11', '/manga/2', ''));
+    await chapters.sync(id, 'ru');
+    final one = (await chapters.watch(id, 'ru').first).first, link = await chapters.shared(one);
+    expect(link.length, lessThanOrEqualTo(2048));
+    expect(await b.read(chaptersProvider).adoptShared(link), one.id);
+    // Прежняя версия названия не присылает: ответ понятный, а не сбой.
+    final u = Uri.parse(link), old = _device(_Fresh());
+    await old.read(extensionsProvider).install('test.11');
+    await expectLater(
+      old
+          .read(chaptersProvider)
+          .adoptShared('${u.replace(queryParameters: {...u.queryParameters}..remove('t'))}'),
+      throwsA(isA<AppError>()),
+    );
+  });
+
   test('нет такого источника — сказано, какого; поддельный адрес не запрашивается', () async {
     final e = FakeEngine(), c = _device(e);
     final link = Uri(
@@ -103,6 +126,31 @@ void main() {
       }
     }
     expect(e.asked, isEmpty);
+  });
+
+  test('сайты ведущего: лишнее отбрасывается, участник их не меняет', () async {
+    final h = _device(FakeEngine(), 'Тест ведущий').read(roomProvider);
+    final g = _device(FakeEngine(), 'Тест друг').read(roomProvider);
+    await h.create(title: 'Тест', kind: 'read');
+    await g.join(h.invite);
+    h.send({
+      't': 'sources',
+      'v': [
+        {'id': '11', 'pkg': 'test.11', 'name': 'Тест ${'я' * 90}', 'home': 'https://evil.test'},
+        {'id': '../x', 'pkg': 'test.12', 'name': 'Тест'},
+        {'id': '12', 'pkg': 'https://evil.test/a.apk', 'name': 'Тест'},
+        'мусор',
+        for (var i = 0; i < 40; i++) {'id': '9$i', 'pkg': 'test.$i', 'name': 'Тест'},
+      ],
+    });
+    await _until(() => g.sources.isNotEmpty);
+    expect(g.sources.length, lessThanOrEqualTo(20));
+    expect(g.sources.first.name.length, lessThanOrEqualTo(40));
+    expect(g.sources.map((s) => s.pkg), isNot(contains(startsWith('https'))));
+    final was = g.sources.length, note = g.notes.stream.first;
+    g.send({'t': 'sources', 'v': <Object>[]});
+    await note;
+    expect(h.sources.length, was);
   });
 
   test('седьмой в разговоре: комната отказала, и приложение не делает вид, что он говорит', () async {
@@ -151,4 +199,11 @@ void main() {
       expect(turnServer({'turn_url': bad}), isNull, reason: bad);
     }
   });
+}
+
+/// Движок на компьютере, где эту мангу ещё не открывали: без верного названия карточки нет.
+class _Fresh extends FakeEngine {
+  @override
+  Future<ExtManga> details(String source, String url, String title) async =>
+      title == 'Тест манга 2' ? super.details(source, url, title) : throw extError('http404', url);
 }

@@ -1,7 +1,9 @@
 // Источники: подключение, связь с карточкой, главы, скачивание, сбои. Данные: Тест.
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -310,4 +312,33 @@ void main() {
     );
     expect(root.listSync().where((x) => x.path.contains('y.bin')), isEmpty);
   });
+
+  test(
+    'первая подготовка на компьютере: скачать, проверить, распаковать, даже когда на экране открыт ход',
+    () async {
+      final zip = ZipEncoder().encodeBytes(
+        Archive()..addFile(ArchiveFile.string('jdk/bin/javaw.exe', 'Тест')),
+      );
+      final jar = List.generate(500, (i) => i % 251);
+      VerifiedFile file(String name, List<int> b) =>
+          VerifiedFile('https://a.test/$name', b.length, '${sha256.convert(b)}');
+      final e = SuwayomiEngine(
+        fakeDio(FakeAdapter((o, _) => ResponseBody.fromBytes(o.uri.path == '/java' ? zip : jar, 200))),
+        root: () async => root,
+        java: file('java', zip),
+        program: file('jar', jar),
+      );
+      // Экран в изолят не передать: раньше распаковка на этом и обрывалась.
+      final screen = ReceivePort(), seen = <double>[];
+      addTearDown(screen.close);
+      expect(await e.ready(), isFalse);
+      await e.prepare((v) {
+        if (screen.hashCode != 0) seen.add(v);
+      });
+      expect(await e.ready(), isTrue);
+      expect(seen.last, 1);
+      expect(File('${root.path}/java/jdk/bin/javaw.exe').existsSync(), isTrue);
+      expect(File('${root.path}/java.zip').existsSync(), isFalse);
+    },
+  );
 }

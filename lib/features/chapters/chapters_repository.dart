@@ -409,7 +409,9 @@ class ChaptersRepository {
     final card = await (db.select(
       db.workExternalIds,
     )..where((t) => t.workId.equals(c.workId) & t.source.equals('ext:${e.source}'))).getSingleOrNull();
-    return Uri(
+    final w = await (db.select(db.works)..where((t) => t.id.equals(c.workId))).getSingle();
+    final names = <String>{w.title, ?w.titleRu, ?w.titleEn}..remove('');
+    String link(List<String> titles) => Uri(
       scheme: 'ext',
       host: e.source,
       path: '/chapter',
@@ -418,9 +420,16 @@ class ChaptersRepository {
         'm': card?.externalId ?? '',
         'l': c.language,
         'n': ext?.source(e.source)?.name ?? '',
+        // У друга эту мангу ещё не открывали: по названию его приложение найдёт ту же карточку.
+        if (titles.isNotEmpty) 't': titles,
       },
     ).toString();
+    final full = link([for (final t in names.take(2)) _short(t)]);
+    // Комната не принимает адреса длиннее 2048 знаков.
+    return full.length <= 2048 ? full : link(const []);
   }
+
+  static String _short(String t) => String.fromCharCodes(t.runes.take(80));
 
   /// Глава из комнаты. Возвращает её номер на этом устройстве.
   Future<String> adoptShared(String id) async {
@@ -451,7 +460,16 @@ class ChaptersRepository {
     Future<bool> have() async =>
         await (db.select(db.chapters)..where((t) => t.id.equals(key))).getSingleOrNull() != null;
     if (!await have()) {
-      final workId = await own.open(await own.details(u.host, card));
+      final workId = await own.open(
+        await own.details(
+          u.host,
+          card,
+          titles: switch ([...?u.queryParametersAll['t']?.take(2).map(_short)]) {
+            [] => const [''],
+            final l => l,
+          },
+        ),
+      );
       await sync(workId, RegExp(r'^[a-z]{2}$').hasMatch(language) ? language : 'ru', force: true);
       if (!await have()) throw extError('http404', '');
     }

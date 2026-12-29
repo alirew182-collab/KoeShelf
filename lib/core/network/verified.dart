@@ -14,6 +14,10 @@ class VerifiedFile {
   final int size;
 }
 
+// Отдельная функция: вложенная потянула бы в изолят отмену и ход загрузки вместе с экраном.
+Future<String> _sha(String path) =>
+    Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}');
+
 /// Скачивает с продолжением и проверкой. [progress] — получено байт этого файла.
 Future<void> fetchVerified(
   Dio dio,
@@ -54,9 +58,7 @@ Future<void> fetchVerified(
         await out.close();
       }
     }
-    final path = part.path;
-    if (at == f.size &&
-        await Isolate.run(() async => '${await sha256.bind(File(path).openRead()).first}') == f.sha) {
+    if (at == f.size && await _sha(part.path) == f.sha) {
       await part.rename(to.path);
       return;
     }

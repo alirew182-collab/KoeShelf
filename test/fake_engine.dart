@@ -73,6 +73,7 @@ class FakeEngine implements ExtensionEngine {
           version: '1.4.1',
           adult: s.adult,
           mixed: s.mixed,
+          repo: repoList.firstOrNull?.url ?? '',
           installed: installed.contains(s.id),
         ),
   ];

@@ -362,7 +362,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
             ),
           )
         else if (list.isEmpty && error != null && widget.source != null && trouble != null)
-          SourceTrouble(trouble!, widget.source!, onRetry: _sync, compact: true)
+          SourceTrouble(trouble!, widget.source!, onRetry: _sync, compact: true, manga: widget.work.title)
         else if (list.isEmpty && error != null)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: p),

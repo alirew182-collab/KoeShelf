@@ -290,8 +290,18 @@ class ExtensionsRepository extends ChangeNotifier {
     }
   }
 
-  Future<ExtManga> details(String source, String url) =>
-      _watch(source, () => engine.details(source, url, ''));
+  /// [titles] нужны, когда мангу здесь ещё не открывали: на компьютере её сначала находят по названию.
+  Future<ExtManga> details(String source, String url, {List<String> titles = const ['']}) =>
+      _watch(source, () async {
+        for (final (i, t) in titles.indexed) {
+          try {
+            return await engine.details(source, url, t);
+          } on AppError catch (e) {
+            if (e.code != 'http404' || i == titles.length - 1) rethrow;
+          }
+        }
+        throw extError('http404', url);
+      });
 
   Future<ExtPage> list(
     String source,

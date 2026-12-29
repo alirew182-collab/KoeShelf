@@ -288,7 +288,9 @@ Future<void> readTogether(BuildContext context, WidgetRef ref) async {
     if (!context.mounted) return;
     toast(
       context,
-      room.isHost
+      room.isHost && room.target != null
+          ? tr('Комната открыта. Друзья увидят эту главу и страницу.')
+          : room.isHost
           ? tr('Комната открыта. Откройте главу — друзья увидят её.')
           : tr('Вы в комнате. Её ведёт другой участник: вы увидите то, что откроет он.'),
     );

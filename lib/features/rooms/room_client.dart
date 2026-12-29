@@ -10,6 +10,7 @@ import 'package:koeshelf_rooms/rooms.dart';
 import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
+import '../extensions/extensions_repository.dart' show extensionsPossible;
 import '../spaces/space.dart';
 import '../spaces/space_room.dart';
 import '../spaces/spaces.dart';
@@ -85,6 +86,9 @@ bool safeServer(Uri u) {
 Uri wsAddress(Uri server) =>
     server.replace(scheme: server.isScheme('https') || server.isScheme('wss') ? 'wss' : 'ws', path: '/ws');
 
+/// Сайт, с которого читает ведущий.
+typedef RoomSource = ({String id, String pkg, String name});
+
 /// Комната: связь с сервером, состав, режим следования за ведущим.
 class RoomClient extends ChangeNotifier {
   RoomClient(this._ref);
@@ -117,6 +121,15 @@ class RoomClient extends ChangeNotifier {
 
   /// Сайты, которые участник согласился открывать вслед за ведущим в этой комнате.
   final sites = <String>{};
+
+  /// С каких сайтов читает ведущий. Чужие слова: подключается только то, что есть в своём списке сайтов.
+  List<RoomSource> sources = const [];
+
+  /// Про какие сайты участника уже спросили: второй раз сами не спрашиваем.
+  final asked = <String>{};
+
+  /// Ведущий назвал свои сайты.
+  final offered = StreamController<void>.broadcast();
   final messages = <({String name, String text})>[];
 
   /// Последнее место ведущего и поправка часов: у участников время на часах разное.
@@ -397,6 +410,7 @@ class RoomClient extends ChangeNotifier {
         me = m['you'] as String;
         _token = m['token'] as String;
         _tries = 0;
+        _told = null;
         _room(m['room'] as Map<String, dynamic>);
         // Ведущий мог открыть другое, пока связи не было.
         share();
@@ -487,6 +501,16 @@ class RoomClient extends ChangeNotifier {
           ..announce();
       }
     }
+    if (was != host) _told = null;
+    // Комната на старой версии приложения этого не умеет и посчитала бы сообщение ошибкой.
+    _names = r['sources'] is List;
+    final had = sources;
+    sources = [
+      if (r['sources'] case final List l)
+        for (final x in l) (id: '${x['id']}', pkg: '${x['pkg']}', name: '${x['name']}'),
+    ];
+    if (!isHost && sources.isNotEmpty && !listEquals(had, sources)) offered.add(null);
+    unawaited(_tellSources());
     final c = r['content'] as Map<String, dynamic>?;
     final changed = jsonEncode(c) != jsonEncode(content);
     content = c;
@@ -494,6 +518,24 @@ class RoomClient extends ChangeNotifier {
       _pos = null;
       if (c != null && !isHost && mode == RoomMode.follow) opened.add(c);
     }
+  }
+
+  bool _names = false;
+  List<Object>? _told;
+
+  /// Участники видят названия сайтов ведущего, чтобы подключить такие же. Сайты 18+ не называем.
+  Future<void> _tellSources() async {
+    if (!isHost || !_names || !online || !extensionsPossible) return;
+    final all = await _ref.read(extensionsProvider).load();
+    if (!isHost || !online || identical(all, _told)) return;
+    final first = _told == null;
+    _told = all;
+    final v = [
+      for (final s in all)
+        if (!s.adult && s.pkg.isNotEmpty) {'id': s.id, 'pkg': s.pkg, 'name': s.name},
+    ].take(20).toList();
+    if (first && v.isEmpty && sources.isEmpty) return;
+    send({'t': 'sources', 'v': v});
   }
 
   // ---------- Место ----------
@@ -530,6 +572,7 @@ class RoomClient extends ChangeNotifier {
 
   void _second() {
     if (timer != null) notifyListeners();
+    unawaited(_tellSources());
     final t = target;
     if (t == null || !online) return;
     if (t.spot != _place) send({'t': 'at', 'v': _place = t.spot});
@@ -606,6 +649,9 @@ class RoomClient extends ChangeNotifier {
     mode = RoomMode.follow;
     messages.clear();
     sites.clear();
+    sources = const [];
+    _told = null;
+    asked.clear();
     notifyListeners();
     await own?.stop();
     await host_?.stop();
@@ -622,6 +668,7 @@ class RoomClient extends ChangeNotifier {
     unawaited(notes.close());
     unawaited(signals.close());
     unawaited(opened.close());
+    unawaited(offered.close());
     super.dispose();
   }
 }

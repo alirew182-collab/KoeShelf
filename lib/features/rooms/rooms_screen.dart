@@ -7,6 +7,7 @@ import 'package:koeshelf_rooms/rooms.dart' show maxMembers;
 import 'package:material_ui/material_ui.dart';
 
 import '../extensions/extensions_repository.dart' show extensionsPossible;
+import '../extensions/same_sites.dart';
 import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
@@ -36,6 +37,14 @@ Future<void> openShared(BuildContext context, WidgetRef ref, Map<String, dynamic
       String route;
       switch (c['type']) {
         case 'chapter':
+          // Глава с сайта, которого здесь нет: сначала предлагаем подключить его, потом открываем.
+          final site = Uri.tryParse(id), r = ref.read(roomProvider), own = ref.read(extensionsProvider);
+          if (site?.scheme == 'ext') {
+            await own.load();
+            if (missingSites(r, own).any((s) => s.id == site!.host) && context.mounted) {
+              await offerSameSites(context, ref);
+            }
+          }
           route = '/chapter/${Uri.encodeComponent(await ref.read(chaptersProvider).adoptShared(id))}';
         case 'youtube':
           // Адреса приходят от другого человека: открываем только то, что точно им является.
@@ -358,6 +367,7 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
     final r = ref.watch(roomProvider), t = Theme.of(context);
     if (!r.inside) return Padding(padding: const EdgeInsets.all(24), child: Text(tr('Вы не в комнате.')));
     final mine = r.members.where((m) => m.id == r.me).firstOrNull, left = r.left;
+    final own = ref.watch(extensionsProvider);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: Column(
@@ -439,6 +449,30 @@ class _RoomPanelState extends ConsumerState<RoomPanel> {
                         )
                       : tr('Ведущий пока ничего не открыл.'))
                 : tr('Сейчас: {0}', [r.content!['title']]),
+          ),
+          if (r.isHost && r.sources.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                tr('Друзья видят названия ваших сайтов, чтобы подключить такие же. Сайты 18+ не показываем.'),
+                style: t.textTheme.bodySmall,
+              ),
+            ),
+          ListenableBuilder(
+            listenable: own,
+            builder: (context, _) {
+              final absent = missingSites(r, own).length;
+              return absent == 0
+                  ? const SizedBox.shrink()
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => offerSameSites(context, ref, again: true),
+                        icon: const Icon(Icons.extension_outlined),
+                        label: Text(tr('Подключить те же сайты: {0}', [absent])),
+                      ),
+                    );
+            },
           ),
           const SizedBox(height: 10),
           if (!r.isHost)
@@ -652,6 +686,12 @@ class _RoomOverlayState extends ConsumerState<RoomOverlay> {
           _hide?.cancel();
           setState(() => note = n);
           _hide = Timer(const Duration(seconds: 4), () => mounted ? setState(() => note = null) : null);
+        }),
+      )
+      ..add(
+        r.offered.stream.listen((_) {
+          final x = widget.navigator.currentContext;
+          if (x != null && x.mounted) unawaited(offerSameSites(x, ref));
         }),
       )
       ..add(

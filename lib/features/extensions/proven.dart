@@ -50,3 +50,9 @@ const _proven = {
 };
 
 bool proven(String pkg) => _proven.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));
+
+/// Сайты, которые при проверке просили подтвердить, что читает человек. Приложение за человека не отвечает,
+/// поэтому в списке они отдельно: обычный путь ведёт туда, где вопросов не задают.
+const _asks = {'all.mangafire', 'all.mangamulti', 'all.niadd', 'en.manganelo', 'ru.comx', 'ru.webofcomics'};
+
+bool asksCheck(String pkg) => _asks.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));

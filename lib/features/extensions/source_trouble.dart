@@ -1,12 +1,16 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import 'engine.dart';
+import 'proven.dart';
 
 /// Сайты, которые открывают ради входа или проверки: браузер представляется так же, как расширение,
 /// иначе сайт не узнает того, кто только что вошёл.
@@ -24,11 +28,29 @@ String sourceSettingsRoute(ExtSource s) => '/source/${s.id}/settings';
 
 /// Почему сайт не открылся и что с этим сделать: войти, пройти проверку или повторить.
 class SourceTrouble extends StatelessWidget {
-  const SourceTrouble(this.error, this.source, {super.key, required this.onRetry, this.compact = false});
+  const SourceTrouble(
+    this.error,
+    this.source, {
+    super.key,
+    required this.onRetry,
+    this.compact = false,
+    this.manga,
+  });
   final Object error;
   final ExtSource source;
   final VoidCallback onRetry;
   final bool compact;
+
+  /// Что человек хотел прочитать: это же можно поискать на другом сайте.
+  final String? manga;
+
+  /// Проверку «вы не робот» задаёт сам сайт. Быстрее открыть то же там, где её нет.
+  void _elsewhere(BuildContext context) {
+    final all = ProviderScope.containerOf(context, listen: false).read(extensionsProvider).sources;
+    final other = all.any((s) => s.id != source.id && !s.adult && !asksCheck(s.pkg));
+    if (!other) return unawaited(context.push('/sources'));
+    context.go(Uri(path: '/manga', queryParameters: {'q': ?manga}).toString());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,10 +69,10 @@ class SourceTrouble extends StatelessWidget {
         () => then(() => context.push('${sourceSettingsRoute(source)}?login=1')),
       ),
       'check' || 'webview' || 'http403' || 'http503' when web => (
-        tr('Откройте сайт сами'),
+        tr('Этот сайт просит проверку'),
         Icons.public_rounded,
-        tr('Открыть этот сайт'),
-        () => then(() => visitSite(context, source)),
+        manga == null ? tr('Выбрать другой сайт') : tr('Найти на другом сайте'),
+        () => _elsewhere(context),
       ),
       'licensed' => (tr('Здесь это не прочитать'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
       'empty' => (tr('Глав пока нет'), Icons.menu_book_outlined, tr('Повторить'), onRetry),
@@ -63,7 +85,7 @@ class SourceTrouble extends StatelessWidget {
       'source' => (tr('Не получилось открыть'), Icons.error_outline_rounded, tr('Повторить'), onRetry),
       _ => (tr('Сайт не ответил'), Icons.cloud_off_outlined, tr('Повторить'), onRetry),
     };
-    final own = action == tr('Повторить');
+    final own = action == tr('Повторить'), away = code != 'login' && !own;
     return EmptyState(
       compact: compact,
       icon: icon,
@@ -74,8 +96,12 @@ class SourceTrouble extends StatelessWidget {
           : errorText(e),
       action: action,
       onAction: run,
-      second: own ? (web ? tr('Открыть этот сайт') : null) : tr('Повторить'),
-      onSecond: own ? () => visitSite(context, source) : onRetry,
+      second: own || away ? (web ? tr('Открыть этот сайт') : null) : tr('Повторить'),
+      onSecond: away
+          ? () => then(() => visitSite(context, source))
+          : own
+          ? () => visitSite(context, source)
+          : onRetry,
     );
   }
 }

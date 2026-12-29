@@ -107,7 +107,14 @@ class _Room {
   _Room(this.code, this.title, this.kind, this.limit, this.lang);
   String code, title, kind, lang;
   int limit;
-  late String host;
+  String _host = '';
+  String get host => _host;
+
+  /// Сайты прежнего ведущего новому не принадлежат.
+  set host(String v) {
+    if (v != _host) sources = const [];
+    _host = v;
+  }
 
   /// Ключ создателя: вернувшись в опустевшую комнату, он снова ведущий.
   late String owner;
@@ -122,6 +129,9 @@ class _Room {
   /// Кто уже был здесь: их закрытая дверь пропускает обратно.
   final known = <String>{};
   Map<String, Object?>? content, pos;
+
+  /// Сайты, с которых читает ведущий: участнику предложат подключить такие же.
+  List<Map<String, Object?>> sources = const [];
   int? timer;
   Timer? closing;
   DateTime used = DateTime.now();
@@ -135,6 +145,7 @@ class _Room {
     'locked': locked, //
     'chat': chat,
     'content': content,
+    'sources': sources,
     'timer': timer,
     // Экран показывает только нынешний ведущий, пока он в разговоре: смена ведущего выключает показ сама.
     'screen': switch (members[host]) {
@@ -277,6 +288,19 @@ class RoomHub {
           (v['id'] as String).length <= 2048
       ? {'type': v['type'], 'id': v['id'], 'title': _text(v['title'], 200)}
       : null;
+
+  /// Только имена и номера: ни адресов, ни настроек. Что из этого подключать, решает участник по своему списку.
+  static List<Map<String, Object?>>? _sources(Object? v) => v is! List
+      ? null
+      : [
+          for (final x in v.take(20))
+            if (x is Map &&
+                x['id'] is String &&
+                RegExp(r'^\d{1,20}$').hasMatch(x['id'] as String) &&
+                x['pkg'] is String &&
+                RegExp(r'^[\w.]{3,100}$').hasMatch(x['pkg'] as String))
+              {'id': x['id'], 'pkg': x['pkg'], 'name': _text(x['name'], 40)},
+        ];
 
   static Map<String, Object?>? _place(Object? v) {
     if (v is! Map) return null;
@@ -421,6 +445,13 @@ class RoomHub {
         for (final x in r.members.values) {
           x.ready = false;
         }
+        _update(r);
+      case 'sources':
+        // Только нынешний ведущий: у создателя, который не ведёт, свои сайты.
+        if (r.host != me.id) return _error(c, 'not-host');
+        final v = _sources(m['v']);
+        if (v == null) return _error(c, 'format');
+        r.sources = v;
         _update(r);
       case 'check':
         for (final x in r.members.values) {

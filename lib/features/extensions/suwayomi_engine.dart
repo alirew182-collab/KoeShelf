@@ -37,7 +37,17 @@ const _version = 'v2.4.2373';
 /// Расширения на Windows: свой процесс Suwayomi на этом же компьютере. Слушает только 127.0.0.1, случайный порт
 /// и случайный пароль на каждый запуск. Засыпает сам, когда не нужен.
 class SuwayomiEngine implements ExtensionEngine {
-  SuwayomiEngine(this._dio, {this.root, this.command, this.idle = const Duration(minutes: 10)});
+  SuwayomiEngine(
+    this._dio, {
+    this.root,
+    this.command,
+    this.idle = const Duration(minutes: 10),
+    this.java = javaFile,
+    this.program = suwayomiFile,
+  });
+
+  /// Что скачивается перед первым чтением.
+  final VerifiedFile java, program;
   final Dio _dio;
 
   /// Подмена папки и запуска — для проверок.
@@ -58,7 +68,7 @@ class SuwayomiEngine implements ExtensionEngine {
   // ---------- Установка ----------
 
   @override
-  int get download => suwayomiFile.size + javaFile.size;
+  int get download => program.size + java.size;
 
   Future<File> _mark() async => File(p.join((await _root()).path, 'ready'));
 
@@ -84,20 +94,22 @@ class SuwayomiEngine implements ExtensionEngine {
       );
     }
     final zip = File(p.join(d.path, 'java.zip'));
-    await fetchVerified(_dio, javaFile, zip, cancel: cancel, progress: (n) => progress(n / download));
+    await fetchVerified(_dio, java, zip, cancel: cancel, progress: (n) => progress(n / download));
     await fetchVerified(
       _dio,
-      suwayomiFile,
+      program,
       File(p.join(d.path, 'suwayomi.jar')),
       cancel: cancel,
-      progress: (n) => progress((javaFile.size + n) / download),
+      progress: (n) => progress((java.size + n) / download),
     );
-    final from = zip.path, to = p.join(d.path, 'java');
-    await Isolate.run(() => extractFileToDisk(from, to));
+    await _unpack(zip.path, p.join(d.path, 'java'));
     await zip.delete();
     if (_java(d) == null) throw AppError(tr('Файл скачался с ошибкой. Попробуйте ещё раз.'));
     await (await _mark()).writeAsString(_version, flush: true);
   }
+
+  // Отдельная функция: вложенная потянула бы в изолят отмену загрузки и экран, и распаковка не началась бы.
+  static Future<void> _unpack(String from, String to) => Isolate.run(() => extractFileToDisk(from, to));
 
   static File? _java(Directory d) {
     final home = Directory(p.join(d.path, 'java'));
