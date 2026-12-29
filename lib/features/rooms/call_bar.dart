@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import 'call.dart';
+import '../../core/network/route.dart';
 import 'room_client.dart';
 
 /// Разговор в комнате: одна большая кнопка, остальное появляется уже внутри разговора.
@@ -33,6 +34,18 @@ class CallBar extends ConsumerWidget {
       await ref.read(settingsProvider.notifier).set('call_ok', 1);
     }
     if (!context.mounted) return;
+    // Звук разговора — это прямые соединения, ни один режим «Доступа» их не ведёт. Молча обходить его нельзя.
+    if (NetRoute.port != null) {
+      final ok = await confirm(
+        context,
+        tr('Голос пойдёт мимо «Доступа»'),
+        tr(
+          'Разговор соединяет устройства напрямую, поэтому участники увидят ваш настоящий адрес (IP). Переписка и чтение вместе останутся под защитой.',
+        ),
+        action: tr('Войти напрямую'),
+      );
+      if (!ok || !context.mounted) return;
+    }
     await guard(context, () => ref.read(callProvider).join(speak: speak));
     // Уведомление с кнопкой «Выйти» показывает, что разговор идёт и в свёрнутом приложении.
     if (first && Platform.isAndroid && context.mounted && ref.read(callProvider).inside) {

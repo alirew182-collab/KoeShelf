@@ -1,6 +1,8 @@
 ﻿# Собирает Windows-версию и складывает переносимый архив в dist/<версия>/.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+# Без этих программ «Доступ» не работает.
+foreach ($x in 'tor', 'lyrebird', 'ciadpi', 'koewg') { if (-not (Test-Path "windows\access\$x.exe")) { throw "Нет windows\access\$x.exe: запустите bash scripts/access/build.sh" } }
 $keys = @(if (Test-Path keys.json) { '--dart-define-from-file=keys.json' })
 flutter build windows --release @keys
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

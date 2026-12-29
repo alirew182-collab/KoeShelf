@@ -41,6 +41,9 @@ android {
     // Источники Mihon: интерфейс, на который опираются расширения.
     sourceSets["main"].kotlin.srcDir("../../third_party/mihon_api/src")
 
+    // «Доступ»: Android запускает программы только из папки библиотек, поэтому они должны лежать там файлами.
+    packaging { jniLibs { useLegacyPackaging = true } }
+
     signingConfigs {
         if (keystoreProperties.isNotEmpty()) {
             create("release") {

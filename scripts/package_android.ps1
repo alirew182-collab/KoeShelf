@@ -1,6 +1,8 @@
 ﻿# Собирает APK для телефонов и складывает их в dist/<версия>/. Ключ YouTube берётся из keys.json, если он есть.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
+# Без этих программ «Доступ» не работает.
+foreach ($abi in 'arm64-v8a', 'armeabi-v7a') { foreach ($x in 'libTor', 'liblyrebird', 'libbyedpi', 'libkoewg') { if (-not (Test-Path "android\app\src\main\jniLibs\$abi\$x.so")) { throw "Нет $x.so для ${abi}: запустите bash scripts/access/build.sh" } } }
 $keys = @(if (Test-Path keys.json) { '--dart-define-from-file=keys.json' })
 flutter build apk --release --split-per-abi --target-platform 'android-arm,android-arm64' @keys
 if ($LASTEXITCODE) { exit $LASTEXITCODE }

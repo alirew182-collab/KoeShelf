@@ -68,6 +68,8 @@ flutter:
     - assets/icons/
     - assets/i18n/
     - assets/translate/
+    - assets/access/
+    - assets/access/licenses/
     - assets/fonts/OFL.txt
   fonts:
     - family: Onest

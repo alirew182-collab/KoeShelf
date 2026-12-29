@@ -9,6 +9,9 @@ import '../youtube/youtube_api.dart';
 ///
 /// Скрипт работает во всех окнах страницы: плеер часто лежит во вложенном окне и сообщает о себе через
 /// родительское. Он только читает время и переставляет его; само видео, защита и реклама сайта не меняются.
+/// Прямые соединения страниц между устройствами выдали бы адрес мимо «Доступа». Windows запрещает их сама.
+const noDirectScript = 'try{delete window.RTCPeerConnection;delete window.webkitRTCPeerConnection}catch(e){}';
+
 const placeScript = r"""
 (function(){if(window.__koe)return;window.__koe=1;var root=window===window.top,last=-1;
 function out(o){if(!root){window.parent.postMessage({__koe:1,o:o},'*');return}

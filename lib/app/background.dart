@@ -39,8 +39,11 @@ void backgroundMain() {
         settingsProvider.overrideWith(() => SettingsNotifier(settings)),
       ],
     );
+    // «Доступ» живёт вместе с приложением. Идти в сеть напрямую вместо него нельзя: обновим, когда откроют.
+    final guarded = settings['access_on'] == '1';
     try {
-      if (name == _chapters) return await finishChapters(c);
+      if (name == _chapters) return await finishChapters(c, guarded: guarded);
+      if (guarded) return true;
       await c.read(notifierProvider).init();
       await c.read(channelsProvider).refreshAll(lookups: 10);
       await c.read(notifierProvider).flush();
@@ -77,6 +80,7 @@ Future<bool> finishChapters(
   ProviderContainer c, {
   Duration limit = const Duration(minutes: 8),
   Duration step = const Duration(seconds: 3),
+  bool guarded = false,
 }) async {
   final end = DateTime.now().add(limit), db = c.read(dbProvider), chapters = c.read(chaptersProvider);
   Future<bool> left() async => (await db.syncValue('chapter_queue') ?? '').isNotEmpty;
@@ -85,6 +89,7 @@ Future<bool> finishChapters(
     if (DateTime.now().isAfter(end)) return false;
     await Future<void>.delayed(step);
   }
+  if (guarded) return true;
   await chapters.restore(background: true);
   while (!chapters.idle && DateTime.now().isBefore(end) && !await appAlive()) {
     await Future<void>.delayed(step);

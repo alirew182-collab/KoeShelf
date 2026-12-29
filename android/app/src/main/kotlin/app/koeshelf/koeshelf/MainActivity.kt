@@ -44,6 +44,7 @@ class MainActivity : AudioServiceActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        Access.install()
         link = linkOf(intent)
         app = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/app").also {
             it.setMethodCallHandler(::onApp)
@@ -132,6 +133,15 @@ class MainActivity : AudioServiceActivity() {
                 result.success(ok)
             }
             "free" -> result.success(filesDir.usableSpace)
+            // «Доступ»: где лежат программы режимов, куда идти запросам и чем закрыть ключи.
+            "programs" -> result.success(applicationInfo.nativeLibraryDir)
+            "route" -> Access.route((call.arguments as Number?)?.toInt()) { ok -> runOnUiThread { result.success(ok) } }
+            "seal", "unseal" -> thread {
+                val r = runCatching {
+                    (call.arguments as ByteArray).let { if (call.method == "seal") Access.seal(it) else Access.unseal(it) }
+                }
+                runOnUiThread { r.fold({ result.success(it) }, { result.error("seal", it.javaClass.simpleName, null) }) }
+            }
             "memory" -> {
                 val m = ActivityManager.MemoryInfo()
                 (getSystemService(ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(m)

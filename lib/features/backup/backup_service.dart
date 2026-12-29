@@ -43,6 +43,13 @@ class BackupService {
     'turn_user',
     'turn_pass',
     'call_ok',
+    // «Доступ» зависит от сети и устройства, включает его только сам человек.
+    'access_on',
+    'access_mode',
+    'access_profile',
+    'access_bridge',
+    'access_site',
+    'access_last',
     'ai_url',
     'ai_model',
     'download_dir',

@@ -37,6 +37,7 @@ void main() {
     'bookmarks': '/bookmarks',
     'sites': '/sites',
     'services': '/services',
+    'access': '/access',
     'together': '/rooms/local',
     'voices': '/voices',
     'sources': '/sources',

@@ -605,7 +605,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
       appChannel
           .invokeMethod<bool>('frames', {
             'id': (c.platform as AndroidWebViewController).webViewIdentifier,
-            'script': placeScript,
+            'script': '$noDirectScript$placeScript',
           })
           .catchError((Object _) => false)
           .whenComplete(() => c.loadRequest(Uri.parse(address))),

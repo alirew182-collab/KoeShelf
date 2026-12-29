@@ -36,15 +36,16 @@ String get systemLanguage {
 Future<void> changeLanguage(WidgetRef ref, String code) async {
   final settings = ref.read(settingsProvider.notifier), channels = ref.read(channelsProvider);
   final started = ref.read(settingsProvider).onboarded;
-  final had = ref.read(settingsProvider).mangaLangs;
+  final old = ref.read(settingsProvider).locale, raw = ref.read(settingsProvider).raw;
   await loadLanguage(code);
   for (final k in ['content_language', 'dub_language', 'subtitle_language', 'tts_language']) {
     await settings.set(k, null);
   }
-  // Новый язык добавляется к выбранным, а подключённые сайты на прежнем не прячутся.
-  final ext = ref.read(extensionsProvider);
-  if (started && (await ext.load()).isNotEmpty && !had.contains('*')) {
-    await settings.set(langsKey, {...had, code}.join(','));
+  // У каждого языка свой набор сайтов: английские видны только в английском режиме, русские — в русском.
+  // Подключённые сайты, полка и история никуда не деваются и возвращаются вместе с языком.
+  if (old != code) {
+    await settings.set('$langsKey@$old', raw[langsKey]);
+    await settings.set(langsKey, raw['$langsKey@$code']);
   }
   await settings.set('locale', code);
   await channels.seedSuggestions(track: started);

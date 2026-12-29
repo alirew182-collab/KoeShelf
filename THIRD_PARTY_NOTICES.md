@@ -54,6 +54,19 @@ KoeShelf использует перечисленные библиотеки. �
 с `pdfrx` — [PDFium](https://pdfium.googlesource.com/pdfium/). У них свои лицензии (LGPL и BSD/Apache).
 Перед публичным распространением проверьте условия LGPL для собранных библиотек.
 
+## Программы вкладки «Доступ»
+
+Их скачивает и сверяет по SHA-256 `scripts/access/build.sh`. Тексты лицензий — в `assets/access/licenses`.
+
+| Программа | Версия | Лицензия |
+|---|---|---|
+| [Tor](https://gitlab.torproject.org/tpo/core/tor) из официального Tor Expert Bundle | 0.4.9 (набор 16.0.4) | BSD-3-Clause |
+| [lyrebird](https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/lyrebird) (obfs4, meek, Snowflake) | из того же набора | BSD-2-Clause, у зависимостей свои |
+| [ByeDPI](https://github.com/hufrea/byedpi) | 0.17.3, для Android собран из исходников | MIT |
+| [wireproxy](https://github.com/windtf/wireproxy) с [wireguard-go](https://git.zx2c4.com/wireguard-go) (MIT) и [gVisor](https://gvisor.dev) (Apache-2.0) | 1.1.3, запускается через `native/koewg` | ISC |
+
+KoeShelf не связан с Tor Project, Proton, Cloudflare и WireGuard и не проверен ими. Названия принадлежат их владельцам.
+
 Шрифт [Onest](https://fonts.google.com/specimen/Onest) распространяется по SIL Open Font License 1.1
 (текст: `assets/fonts/OFL.txt`).
 

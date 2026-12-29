@@ -80,7 +80,13 @@ List<WatchSource> get builtInSources => [
     'https://www.crunchyroll.com/${isEn ? '' : 'ru/'}search?q={q}',
     tr('По подписке'),
   ),
-  WatchSource('tubi', 'Tubi', 'https://tubitv.com/search/{q}', tr('Бесплатно'), langs: 'en'),
+  WatchSource(
+    'tubi',
+    'Tubi',
+    'https://tubitv.com/search/{q}',
+    tr('Бесплатно, не во всех странах'),
+    langs: 'en',
+  ),
   WatchSource(
     'retrocrush',
     'RetroCrush',

@@ -18,6 +18,9 @@ import 'app/startup.dart';
 import 'core/app_dir.dart';
 import 'core/database/database.dart';
 import 'core/exit.dart';
+import 'core/network/route.dart';
+import 'features/access/access.dart';
+import 'features/rooms/call.dart';
 import 'core/links.dart';
 import 'features/player/local_player.dart';
 import 'features/player/webview_env.dart';
@@ -26,6 +29,7 @@ import 'features/player/webview_env.dart';
 /// путь к файлу — открыть его сразу.
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  HttpOverrides.global = RouteOverrides();
   String? option(String name) =>
       args.where((a) => a.startsWith('--$name=')).firstOrNull?.substring(name.length + 3);
   if (Platform.isWindows) customDataDir = option('data');
@@ -84,6 +88,12 @@ Future<void> _start(String? route, List<String> files) async {
   );
   _initialSettings = SettingsNotifier(saved);
   await loadLanguage(saved['locale'] ?? (AppSettings(saved).onboarded ? 'ru' : systemLanguage));
+  // Раньше всех запросов: включённый «Доступ» сначала закрывает сеть, потом ищет путь.
+  final access = container.read(accessProvider)
+    ..beforeShut = () async =>
+        container.read(callProvider).inside ? container.read(callProvider).leave() : null;
+  await access.open();
+  unawaited(access.start());
   _player = await LocalPlayer.create(container);
   if (Platform.isWindows) {
     windowManager.addListener(_OnClose());
@@ -91,6 +101,9 @@ Future<void> _start(String? route, List<String> files) async {
   }
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(['Onest'], await rootBundle.loadString('assets/fonts/OFL.txt'));
+    for (final n in ['tor', 'lyrebird', 'byedpi', 'wireproxy']) {
+      yield LicenseEntryWithLineBreaks([n], await rootBundle.loadString('assets/access/licenses/$n.txt'));
+    }
   });
   runApp(UncontrolledProviderScope(container: container, child: const KoeShelfApp()));
   unawaited(startServices(container));
@@ -148,7 +161,10 @@ class _OnClose with WindowListener {
       await Future.wait([
         closeWebViews(),
         _player!.shutdown(),
-        if (_container case final c?) c.read(extensionEngineProvider).close(),
+        if (_container case final c?) ...[
+          c.read(extensionEngineProvider).close(),
+          c.read(accessProvider).close(),
+        ],
       ]).timeout(const Duration(seconds: 3));
       if (_container case final c?) {
         await Future<void>.delayed(const Duration(milliseconds: 300));

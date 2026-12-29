@@ -207,6 +207,11 @@ class SettingsNotifier extends Notifier<AppSettings> {
       'custom_sources',
       'pin',
       'terms',
+      // Сброс оформления не должен молча пустить запросы напрямую.
+      'access_on',
+      'access_mode',
+      'access_profile',
+      'access_bridge',
       // Без этой отметки снова подключились бы каналы, от которых человек отказался.
       'auto_channels',
     };

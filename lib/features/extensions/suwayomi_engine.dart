@@ -15,6 +15,7 @@ import '../../core/app_dir.dart';
 import '../../core/device.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
+import '../../core/network/route.dart';
 import '../../core/network/verified.dart';
 import '../../shared/format.dart';
 import 'android_engine.dart' show extCover;
@@ -144,6 +145,9 @@ class SuwayomiEngine implements ExtensionEngine {
           '-Xmx512m',
           // Java 21 иначе занимает память, которая ей не нужна.
           '-XX:+UseSerialGC',
+          // Сайты расширений — через шлюз приложения, чтобы «Доступ» действовал и на них.
+          if (NetRoute.browser case final p?)
+            for (final s in ['http', 'https']) ...['-D$s.proxyHost=127.0.0.1', '-D$s.proxyPort=$p'],
           '-Dsuwayomi.tachidesk.config.server.rootDir=${data.path}',
           '-jar',
           p.join(d.path, 'suwayomi.jar'),

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 
 import '../core/i18n.dart';
+import 'network/route.dart';
 
 /// Ошибка с понятным пользователю текстом.
 class AppError implements Exception {
@@ -27,6 +28,11 @@ class QuotaExhausted extends AppError {
 
 String errorText(Object e) {
   if (e is AppError) return e.message;
+  // «Доступ» закрыл сеть: совет проверить интернет здесь только запутал бы.
+  if (NetRoute.closed &&
+      (e is DioException && e.response == null || e is IOException && e is! FileSystemException)) {
+    return tr('«Доступ» включён, но связи через него сейчас нет. Подождите или откройте вкладку «Доступ».');
+  }
   if (e is DioException) {
     if (e.error case final FileSystemException f) {
       return tr('Не удалось записать файл: {0}', [f.osError?.message ?? f.message]);

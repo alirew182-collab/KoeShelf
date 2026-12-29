@@ -53,6 +53,7 @@ import '../features/extensions/manga_card_screen.dart';
 import '../features/extensions/manga_screen.dart';
 import '../features/extensions/source_screen.dart';
 import '../features/extensions/source_settings.dart';
+import '../features/access/access_screen.dart';
 import '../features/extensions/sources_screen.dart';
 
 class _Section {
@@ -61,13 +62,14 @@ class _Section {
   final IconData icon, active;
 }
 
-/// Пять главных разделов. Остальное — внутри них, поэтому меню помещается целиком.
+/// Шесть главных разделов. Остальное — внутри них, поэтому меню помещается целиком.
 List<_Section> get _sections => [
   _Section('/', tr('Главная'), Icons.home_outlined, Icons.home_rounded),
   _Section('/manga', tr('Читать'), Icons.auto_stories_outlined, Icons.auto_stories_rounded),
   _Section('/anime', tr('Смотреть'), Icons.live_tv_outlined, Icons.live_tv_rounded),
   _Section('/rooms', tr('Вместе'), Icons.groups_outlined, Icons.groups_rounded),
   _Section('/library', tr('Моё'), Icons.bookmark_border_rounded, Icons.bookmark_rounded),
+  _Section('/access', tr('Доступ'), Icons.shield_outlined, Icons.shield_rounded),
 ];
 
 /// Только на широком экране: на телефоне студия и настройки открываются из «Моего» и с главной.
@@ -83,6 +85,7 @@ String sectionOf(String path, {bool wide = false}) {
   if (any(['/manga', '/sources', '/source'])) return '/manga';
   if (any(['/anime', '/dubs', '/sites', '/channels', '/channel', '/review'])) return '/anime';
   if (any(['/rooms', '/room', '/space'])) return '/rooms';
+  if (path == '/access') return path;
   if (wide && any(['/studio', '/guides', '/settings'])) return path;
   if (any(['/services', '/voices', '/listen', '/notifications', '/bookmarks', '/subscriptions'])) {
     return wide && path == '/services' ? '/settings' : '/library';
@@ -143,6 +146,7 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           ('/studio', const StudioScreen()),
           ('/guides', const GuidesScreen()),
           ('/services', const ServicesScreen()),
+          ('/access', const AccessScreen()),
         ])
           GoRoute(path: path, pageBuilder: (_, s) => _fade(s, screen)),
         GoRoute(
@@ -340,6 +344,7 @@ class KoeShelfApp extends ConsumerWidget {
           LogicalKeyboardKey.digit3,
           LogicalKeyboardKey.digit4,
           LogicalKeyboardKey.digit5,
+          LogicalKeyboardKey.digit6,
         ].indexed)
           SingleActivator(k, control: true): () => go(_sections[i].path),
         const SingleActivator(LogicalKeyboardKey.keyR, control: true): () =>
@@ -471,6 +476,7 @@ class _Shell extends ConsumerWidget {
                         child: page,
                       ),
                     ),
+                    AccessBar(path),
                     const RefreshBar(),
                     const MiniPlayer(),
                   ],
@@ -486,11 +492,12 @@ class _Shell extends ConsumerWidget {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          AccessBar(path),
           const RefreshBar(),
           const MiniPlayer(),
           MediaQuery.withClampedTextScaling(
-            // Пять слов в ряд: крупнее они не помещаются.
-            maxScaleFactor: 1.15,
+            // Шесть слов в ряд: крупнее они не помещаются.
+            maxScaleFactor: MediaQuery.sizeOf(context).width < 400 ? 1 : 1.15,
             child: NavigationBar(
               height: 66,
               labelTextStyle: WidgetStateProperty.resolveWith(

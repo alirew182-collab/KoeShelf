@@ -97,7 +97,15 @@ class ExtensionHost private constructor(private val app: Application) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs = app.getSharedPreferences("koeshelf_ext", Context.MODE_PRIVATE)
     private val dir = File(app.filesDir, "exts").also { it.mkdirs() }
-    private val network = NetworkHelper(app)
+    private val network = NetworkHelper(app).also { n ->
+        Access.onChange {
+            // Соединения по прежнему пути не должны дожить до следующего запроса.
+            scope.launch {
+                n.client.dispatcher.cancelAll()
+                n.client.connectionPool.evictAll()
+            }
+        }
+    }
     private val json = Json {
         ignoreUnknownKeys = true
         explicitNulls = false
