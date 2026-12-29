@@ -259,6 +259,20 @@ void main() {
     ]);
   });
 
+  test('номер не повторяется в названии главы: «1. Глава 1 Имя» → «Имя»', () async {
+    start();
+    engine.chapterList = const [
+      ExtChapter('/a', '1. Глава 1 Тест имя', number: 1),
+      ExtChapter('/b', '100 дней', number: 2),
+    ];
+    final r = c.read(extensionsProvider);
+    await r.install('test.11');
+    final id = await r.open(engine.catalog.first);
+    await c.read(chaptersProvider).syncSource(id, '11');
+    final l = await c.read(chaptersProvider).watchSite(id, '11').first;
+    expect([for (final x in l) x.title], ['Тест имя', '100 дней']);
+  });
+
   test('чужая резервная копия не заставит Suwayomi выполнить посторонний адрес', () async {
     final e = SuwayomiEngine(Dio(), root: () async => root, command: ['нет такой программы']);
     for (final p in [

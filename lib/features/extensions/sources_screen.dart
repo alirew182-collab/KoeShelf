@@ -229,8 +229,9 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               x,
         ];
         // Сначала сайты только на выбранных языках, потом многоязычные.
-        // Проверенные нами — выше остальных.
-        int rank(Ext x) => (_tested(x) ? 0 : 2) + (r.langsOf(x).every(want.contains) ? 0 : 1);
+        // Проверенные нами — выше остальных, а с разделами 18+ — ниже: в их популярном бывает откровенное.
+        int rank(Ext x) =>
+            (_tested(x) ? 0 : 4) + (x.mixed || x.adult ? 2 : 0) + (r.langsOf(x).every(want.contains) ? 0 : 1);
         offered.sort((a, b) {
           final x = rank(a), y = rank(b);
           return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());

@@ -514,7 +514,7 @@ class ExtensionsRepository extends ChangeNotifier {
     final title = c.name
         .replaceFirst(
           RegExp(
-            r'^\s*((том|vol\.?|volume)\s*\d+\s*)?[-–:.]?\s*(глава|гл\.?|chapter|ch\.?|ep\.?|episode)\s*[\d.,]+\s*[-–:.]?\s*',
+            r'^\s*(\d+\s*[.\-–]\s*(?=глава|гл\.|chapter|ch\.))?((том|vol\.?|volume)\s*\d+\s*)?[-–:.]?\s*(глава|гл\.?|chapter|ch\.?|ep\.?|episode)\s*[\d.,]+\s*[-–:.]?\s*',
             caseSensitive: false,
           ),
           '',
