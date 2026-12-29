@@ -124,6 +124,59 @@ void main() {
     await close(t);
   });
 
+  testWidgets('манга закрыта входом: «Войти» → логин и пароль → главы появились', (t) async {
+    final e = FakeEngine(sources: const [ru]);
+    final a = await pumpApp(t, engine: e);
+    final r = a.container.read(extensionsProvider);
+    await live(t, () => r.install('test.11'));
+    e.trouble['chapters'] = ('net', 'Для просмотра контента необходима авторизация через WebView');
+    e.prefList = const [
+      ExtPref('text', 'Домен', key: 'base', value: 'https://a.test'),
+      ExtPref('check', 'Автоматическая авторизация', key: 'auto_authorization', value: false),
+      ExtPref('text', 'Логин для авторизации', key: 'l', value: ''),
+      ExtPref('text', 'Пароль для авторизации', key: 'p', value: ''),
+    ];
+    final id = await live(t, () async => r.open((await e.list('11', ExtList.popular)).items.first));
+    go(t, '/manga/$id?source=11');
+    await settle(t);
+    expect(find.text('Нужно войти на сайт'), findsOneWidget);
+    // Одна закрытая манга не делает сломанным весь сайт.
+    expect(r.problems, isEmpty);
+    await shot(t, a, 'site_login_need');
+    await t.ensureVisible(find.widgetWithText(FilledButton, 'Войти'));
+    await settle(t, 2);
+    await t.tap(find.widgetWithText(FilledButton, 'Войти'));
+    await settle(t);
+    await shot(t, a, 'site_login');
+    await t.enterText(find.widgetWithText(TextField, 'Логин или почта'), 'Тест');
+    await t.enterText(find.widgetWithText(TextField, 'Пароль'), 'Тест-пароль');
+    e.trouble.clear();
+    await t.tap(find.widgetWithText(FilledButton, 'Войти'));
+    await settle(t);
+    expect(e.asked, containsAllInOrder(['set 2 Тест', 'set 3 Тест-пароль', 'set 1 true']));
+    expect(find.text('Нужно войти на сайт'), findsNothing);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
+  testWidgets('после подключения сайт сразу проверяется: работает или понятно почему нет', (t) async {
+    final e = FakeEngine(sources: const [ru, part]);
+    final a = await pumpApp(t, engine: e, route: '/sources');
+    await settle(t);
+    await t.tap(find.text('Подключить').first);
+    await settle(t);
+    expect(find.textContaining('Работает'), findsOneWidget);
+    e.trouble['list'] = ('net', 'Open in WebView to bypass site protection');
+    await t.ensureVisible(find.text('Подключить').first);
+    await settle(t, 2);
+    await t.tap(find.text('Подключить').first);
+    await settle(t);
+    expect(find.textContaining('не робот'), findsOneWidget);
+    await shot(t, a, 'site_checked');
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
   testWidgets('список не достать: причина видна, свой адрес добавить можно', (t) async {
     final e = FakeEngine()..offline = true;
     await pumpApp(t, engine: e, route: '/sources');

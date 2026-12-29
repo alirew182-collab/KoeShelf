@@ -29,6 +29,7 @@ import 'sites_screen.dart';
 import 'sources.dart';
 import 'web_place.dart';
 import '../../core/i18n.dart';
+import '../extensions/source_trouble.dart' show extensionAgent, visitedFor;
 import 'browser_tabs.dart';
 import 'web_reader.dart';
 
@@ -590,6 +591,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
     (c.platform as AndroidWebViewController)
       ..setMediaPlaybackRequiresUserGesture(false)
       ..setCustomWidgetCallbacks(onShowCustomWidget: _enter, onHideCustomWidget: _leave);
+    if (visitedFor.contains(Uri.tryParse(address)?.host)) c.setUserAgent(extensionAgent);
     c.loadRequest(Uri.parse(address));
     _android = c;
   }

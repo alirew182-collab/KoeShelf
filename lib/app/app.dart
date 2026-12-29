@@ -52,6 +52,7 @@ import '../core/i18n.dart';
 import '../features/extensions/manga_card_screen.dart';
 import '../features/extensions/manga_screen.dart';
 import '../features/extensions/source_screen.dart';
+import '../features/extensions/source_settings.dart';
 import '../features/extensions/sources_screen.dart';
 
 class _Section {
@@ -171,6 +172,10 @@ GoRouter createRouter({String initial = '/'}) => GoRouter(
           path: '/sources',
           pageBuilder: (_, s) =>
               _fade(s, SourcesScreen(key: ValueKey(s.uri.toString()), add: s.uri.queryParameters['add'])),
+        ),
+        GoRoute(
+          path: '/source/:id/settings',
+          builder: (_, s) => SourceSettingsScreen(s.pathParameters['id']!, key: ValueKey(s.uri.toString())),
         ),
         GoRoute(
           path: '/source/:id',

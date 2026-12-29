@@ -5,11 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import 'engine.dart';
 import 'source_filters.dart';
+import 'source_trouble.dart';
 
 String mangaRoute(int work, String source) => '/manga/$work?source=$source';
 
@@ -37,7 +37,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   var items = <ExtManga>[];
   int page = 0, epoch = 0;
   bool loading = false, end = false, opening = false, asking = false;
-  String? error;
+  Object? error;
 
   @override
   void initState() {
@@ -97,7 +97,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       end = !r.more || fresh.isEmpty;
     } catch (x) {
       if (e != epoch || !mounted) return;
-      error = errorText(x);
+      error = x;
     }
     setState(() => loading = false);
     if (error == null && !end) _fill();
@@ -174,13 +174,11 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       appBar: AppBar(
         title: Text(widget.work == null ? s.name : tr('Выберите произведение')),
         actions: [
-          if (s.home case final h?)
-            IconButton(
-              tooltip: tr('Открыть сайт'),
-              icon: const Icon(Icons.public_rounded),
-              onPressed: () =>
-                  context.push(Uri(path: '/web', queryParameters: {'url': h, 'read': '1'}).toString()),
-            ),
+          IconButton(
+            tooltip: tr('Вход и настройки сайта'),
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => context.push(sourceSettingsRoute(s)),
+          ),
           const SizedBox(width: 8),
         ],
         bottom: opening
@@ -249,12 +247,11 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                         },
                         child: Text(tr('Сбросить')),
                       ),
-                    if (inside && s.home != null)
-                      TextButton(
-                        onPressed: () => context.push(
-                          Uri(path: '/web', queryParameters: {'url': s.home, 'read': '1'}).toString(),
-                        ),
-                        child: Text(tr('Открыть сайт')),
+                    if (inside)
+                      IconButton(
+                        tooltip: tr('Вход и настройки сайта'),
+                        icon: const Icon(Icons.settings_outlined),
+                        onPressed: () => context.push(sourceSettingsRoute(s)),
                       ),
                     ChoiceChip(
                       label: Text(tr('Популярное')),
@@ -294,14 +291,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
             child: loading
                 ? const Center(child: CircularProgressIndicator())
                 : error != null
-                ? EmptyState(
-                    compact: items.isNotEmpty,
-                    icon: Icons.cloud_off_outlined,
-                    title: tr('Источник не ответил'),
-                    text: error,
-                    action: tr('Повторить'),
-                    onAction: _more,
-                  )
+                ? SourceTrouble(error!, s, onRetry: _more, compact: items.isNotEmpty)
                 : items.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off_rounded,

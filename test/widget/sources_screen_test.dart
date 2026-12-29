@@ -64,8 +64,8 @@ void main() {
     e.down.add('11');
     GoRouter.of(t.element(find.byType(Scaffold).first)).go('/source/11');
     await settle(t);
-    expect(find.text('Источник не ответил'), findsOneWidget);
-    expect(find.textContaining('Проверьте интернет'), findsOneWidget);
+    expect(find.text('Сайт не ответил'), findsOneWidget);
+    expect(find.textContaining('сейчас не отвечает'), findsOneWidget);
     e.down.clear();
     await t.tap(find.text('Повторить'));
     await settle(t);

@@ -48,6 +48,21 @@ class ExtensionsRepository extends ChangeNotifier {
 
   /// Почему источник не ответил в последний раз.
   final problems = <String, String>{};
+
+  /// Источники, которые в этом запуске уже показали свой список.
+  final working = <String>{};
+
+  /// Подключён и сразу проверен: человек видит, читается ли сайт, до того как начнёт выбирать.
+  Future<void> probe(String source) async {
+    try {
+      final r = await list(source, ExtList.popular).timeout(const Duration(seconds: 45));
+      if (r.items.isNotEmpty) working.add(source);
+    } catch (_) {
+      // Причина уже в [problems].
+    }
+    notifyListeners();
+  }
+
   bool _loaded = false;
 
   Future<List<ExtSource>> load() async {
@@ -106,7 +121,19 @@ class ExtensionsRepository extends ChangeNotifier {
   /// Подключает готовый список один раз. Убрали его — сам он не вернётся.
   Future<void> ensureDefault() async {
     if (await db.syncValue('ext_default') != null) return;
-    final r = await addRepo(defaultRepo);
+    final ExtRepo r;
+    try {
+      r = await addRepo(defaultRepo);
+    } on AppError catch (e) {
+      if (e.code != 'net' && !e.code.startsWith('http')) rethrow;
+      throw AppError(
+        tr(
+          'Список сайтов не загрузился: он лежит на GitHub, а тот не отвечает. Проверьте интернет или VPN и нажмите «Обновить» вверху.',
+        ),
+        code: 'install',
+        detail: e.detail,
+      );
+    }
     if (r.key.toLowerCase() != defaultRepoKey) {
       await engine.removeRepo(r.url);
       throw extError('signature', '');
@@ -176,9 +203,23 @@ class ExtensionsRepository extends ChangeNotifier {
   }
 
   Future<void> install(String pkg) async {
-    await engine.install(pkg);
+    try {
+      await engine.install(pkg);
+    } on AppError catch (e) {
+      if (e.code != 'net' && !e.code.startsWith('http')) rethrow;
+      // GitHub часто обрывает первую попытку.
+      await Future<void>.delayed(retryAfter);
+      try {
+        await engine.install(pkg);
+      } on AppError catch (e) {
+        throw e.code == 'net' || e.code.startsWith('http') ? extError('install', e.detail) : e;
+      }
+    }
     await _remember();
   }
+
+  @visibleForTesting
+  static Duration retryAfter = const Duration(seconds: 2);
 
   Future<void> remove(String pkg) async {
     await engine.remove(pkg);
@@ -208,13 +249,17 @@ class ExtensionsRepository extends ChangeNotifier {
 
   // ---------- Каталог источника ----------
 
-  Future<T> _watch<T>(String source, Future<T> Function() f) async {
+  Future<T> _watch<T>(String source, Future<T> Function() f, {bool whole = false}) async {
     try {
       final r = await f();
       if (problems.remove(source) != null) notifyListeners();
       return r;
     } catch (e) {
       final text = errorText(e);
+      // Закрытая или пустая манга — ещё не беда всего сайта.
+      const single = {'login', 'licensed', 'empty', 'http404', 'source'};
+      if (!whole && e is AppError && single.contains(e.code)) rethrow;
+      working.remove(source);
       if (problems[source] != text) {
         problems[source] = text;
         notifyListeners();
@@ -232,7 +277,11 @@ class ExtensionsRepository extends ChangeNotifier {
     int page = 1,
     String query = '',
     List<ExtFilter>? filters,
-  }) => _watch(source, () => engine.list(source, mode, page: page, query: query, filters: filters));
+  }) => _watch(
+    source,
+    () => engine.list(source, mode, page: page, query: query, filters: filters),
+    whole: true,
+  );
 
   /// Ищет во всех подключённых источниках. Результаты приходят по мере ответа, медленный сайт не держит остальные.
   Stream<(ExtSource, List<ExtManga>)> searchAll(String query, {bool Function(ExtSource s)? where}) async* {

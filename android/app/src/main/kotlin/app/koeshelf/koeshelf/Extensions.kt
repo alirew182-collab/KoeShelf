@@ -2,6 +2,7 @@ package app.koeshelf.koeshelf
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -10,12 +11,20 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.preference.EditTextPreference
+import androidx.preference.ListPreference
+import androidx.preference.MultiSelectListPreference
+import androidx.preference.Preference
+import androidx.preference.PreferenceDataStore
+import androidx.preference.PreferenceManager
+import androidx.preference.TwoStatePreference
 import eu.kanade.tachiyomi.AppInfo
 import eu.kanade.tachiyomi.network.GET
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.JavaScriptEngine
 import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.network.awaitSuccess
+import eu.kanade.tachiyomi.source.ConfigurableSource
 import eu.kanade.tachiyomi.source.Source
 import eu.kanade.tachiyomi.source.SourceFactory
 import eu.kanade.tachiyomi.source.model.Filter
@@ -24,6 +33,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import eu.kanade.tachiyomi.source.sourcePreferences
 import eu.kanade.tachiyomi.util.lang.Hash
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -33,6 +43,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import mihon.data.dalvik.DelegateLastClassLoaderCompat
@@ -48,6 +59,22 @@ import java.io.IOException
 private const val FLAGS = PackageManager.GET_CONFIGURATIONS or PackageManager.GET_META_DATA
 private const val MAX_IMAGE = 40L * 1024 * 1024
 private const val MAX_APK = 60L * 1024 * 1024
+
+/** Настройки расширения лежат в его собственном файле, отдельно от настроек приложения. */
+private class SourceStore(private val p: SharedPreferences) : PreferenceDataStore() {
+    override fun getBoolean(key: String, defValue: Boolean) = p.getBoolean(key, defValue)
+    override fun putBoolean(key: String, value: Boolean) = p.edit { putBoolean(key, value) }
+    override fun getString(key: String, defValue: String?): String? = p.getString(key, defValue)
+    override fun putString(key: String, value: String?) = p.edit { putString(key, value) }
+    override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? = p.getStringSet(key, defValues)
+    override fun putStringSet(key: String, values: Set<String>?) = p.edit { putStringSet(key, values) }
+    override fun getInt(key: String, defValue: Int) = p.getInt(key, defValue)
+    override fun putInt(key: String, value: Int) = p.edit { putInt(key, value) }
+    override fun getLong(key: String, defValue: Long) = p.getLong(key, defValue)
+    override fun putLong(key: String, value: Long) = p.edit { putLong(key, value) }
+    override fun getFloat(key: String, defValue: Float) = p.getFloat(key, defValue)
+    override fun putFloat(key: String, value: Float) = p.edit { putFloat(key, value) }
+}
 
 /** Ошибка, у которой есть понятный код: текст на языке приложения подставляет Dart. */
 private class ExtError(val code: String, message: String) : Exception(message)
@@ -115,6 +142,8 @@ class ExtensionHost private constructor(private val app: Application) {
             "remove" -> remove(arg("pkg"))
             "sources" -> sources().toString()
             "filters" -> filters(source(arg("source")).getFilterList()).toString()
+            "prefs" -> prefs(arg("source")).toString()
+            "setPref" -> setPref(arg("source"), c.argument<Int>("index") ?: -1, c.argument<Any>("value"))
             "list" -> list(c).toString()
             "details" -> manga(arg("source"), arg("url"), arg("title"), chapters = false).toString()
             "chapters" -> manga(arg("source"), arg("url"), arg("title"), chapters = true).toString()
@@ -442,6 +471,56 @@ class ExtensionHost private constructor(private val app: Application) {
             if (n > limit) throw ExtError("big", "Файл слишком большой")
             to.write(b, 0, k)
         }
+    }
+
+    // ---------- Настройки сайта ----------
+
+    /** Настройки описывает само расширение: строим его экран, но не показываем, а читаем. Делается в главном потоке. */
+    private suspend fun screen(id: String): List<Preference> {
+        val s = source(id) as? ConfigurableSource ?: return emptyList()
+        return withContext(Dispatchers.Main) {
+            @Suppress("RestrictedApi")
+            val m = PreferenceManager(app)
+            m.preferenceDataStore = SourceStore(s.sourcePreferences())
+            @Suppress("RestrictedApi")
+            val screen = m.createPreferenceScreen(app)
+            s.setupPreferenceScreen(screen)
+            List(screen.preferenceCount) { screen.getPreference(it) }
+        }
+    }
+
+    private suspend fun prefs(id: String) = JSONArray(
+        screen(id).map { p ->
+            val o = JSONObject().put("key", p.key.orEmpty()).put("title", p.title?.toString().orEmpty())
+                .put("summary", runCatching { p.summary?.toString() }.getOrNull().orEmpty())
+            when (p) {
+                is TwoStatePreference -> o.put("t", "check").put("v", p.isChecked)
+                is ListPreference -> o.put("t", "list").put("v", p.value.orEmpty())
+                    .put("names", JSONArray(p.entries.orEmpty().map { "$it" }))
+                    .put("values", JSONArray(p.entryValues.orEmpty().map { "$it" }))
+                is MultiSelectListPreference -> o.put("t", "multi").put("v", JSONArray(p.values.toList()))
+                    .put("names", JSONArray(p.entries.orEmpty().map { "$it" }))
+                    .put("values", JSONArray(p.entryValues.orEmpty().map { "$it" }))
+                else -> o.put("t", "text").put("v", (p as? EditTextPreference)?.text.orEmpty())
+            }
+        },
+    )
+
+    private suspend fun setPref(id: String, index: Int, value: Any?): Any? {
+        val p = screen(id).getOrNull(index) ?: throw ExtError("source", "Нет настройки $index")
+        withContext(Dispatchers.Main) {
+            val v: Any = if (p is MultiSelectListPreference) (value as List<*>).map { "$it" }.toSet() else value!!
+            // Расширение вправе отказаться от значения или сохранить его само.
+            if (!p.callChangeListener(v)) return@withContext
+            when (p) {
+                is TwoStatePreference -> p.isChecked = v == true
+                is ListPreference -> p.value = "$v"
+                is MultiSelectListPreference -> p.values = (v as Set<*>).map { "$it" }.toSet()
+                is EditTextPreference -> p.text = "$v"
+                else -> Unit
+            }
+        }
+        return null
     }
 
     // ---------- Фильтры ----------

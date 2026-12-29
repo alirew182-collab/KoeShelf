@@ -1,0 +1,42 @@
+/// Сайты, которые мы открыли сами: список, главы и страница пришли. Проверка — `test/live/russian_sites_test.dart`.
+/// Сайты меняются, поэтому это подсказка, с чего начать, а не обещание.
+const provenOn = '29.12.2026';
+const _proven = {
+  'all.comicfury',
+  'all.dragonballmultiverse',
+  'all.globalcomix',
+  'all.leagueoflegends',
+  'all.mangaclub',
+  'all.mangadex',
+  'all.mangamillion',
+  'all.mangaplus',
+  'all.namicomi',
+  'all.xcomic',
+  'all.xkcd',
+  'en.mangadotnet',
+  'ru.acomics',
+  'ru.astramanga',
+  'ru.desu',
+  'ru.inkstory',
+  'ru.mangabuff',
+  'ru.mangahub',
+  'ru.mangalove',
+  'ru.mangamen',
+  'ru.mangapoisk',
+  'ru.mangashi',
+  'ru.ninegrid',
+  'ru.puremanga',
+  'ru.readmanga',
+  'ru.rutoki',
+  'ru.seimanga',
+  'ru.selfmanga',
+  'ru.senkuro',
+  'ru.tomilolib',
+  'ru.unicomics',
+  'ru.usagi',
+  'ru.wamanga',
+  'ru.webfandom',
+  'ru.yagamiproject',
+};
+
+bool proven(String pkg) => _proven.contains(pkg.replaceFirst('eu.kanade.tachiyomi.extension.', ''));

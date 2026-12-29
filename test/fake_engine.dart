@@ -97,9 +97,32 @@ class FakeEngine implements ExtensionEngine {
     ),
   ];
 
+  /// Настройки сайта и причина, с которой он отвечает: код расширения и текст.
+  List<ExtPref> prefList = const [];
+  final trouble = <String, (String, String)>{};
+
+  @override
+  Future<List<ExtPref>> prefs(String source) async => prefList;
+  @override
+  Future<void> setPref(String source, int index, String type, Object value) async {
+    asked.add('set $index $value');
+    final p = prefList[index];
+    prefList = [...prefList]
+      ..[index] = ExtPref(
+        p.type,
+        p.title,
+        key: p.key,
+        summary: p.summary,
+        value: value,
+        names: p.names,
+        values: p.values,
+      );
+  }
+
   void _check(String source, String what) {
     asked.add('$what $source');
     if (down.contains(source)) throw extError('net', '');
+    if (trouble[what] case (final c, final m)) throw extError(extReason(c, m), m);
   }
 
   @override

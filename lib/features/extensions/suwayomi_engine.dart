@@ -245,23 +245,7 @@ class SuwayomiEngine implements ExtensionEngine {
     return (r.data!['data'] as Map).cast();
   }
 
-  static AppError _reason(String m) {
-    final code = RegExp(r'HTTP error (\d{3})').firstMatch(m)?[1];
-    if (code != null) return extError('http$code', m);
-    if (RegExp('Cloudflare', caseSensitive: false).hasMatch(m)) return extError('http403', m);
-    if (RegExp(
-      'UnknownHost|SocketTimeout|ConnectException|SocketException|SSLHandshake|InterruptedIOException|timeout',
-    ).hasMatch(m)) {
-      return extError('net', m);
-    }
-    if (RegExp(
-      'NoSuchMethodError|NoClassDefFound|AbstractMethodError|lib version',
-      caseSensitive: false,
-    ).hasMatch(m)) {
-      return extError('old', m);
-    }
-    return extError('source', m);
-  }
+  static AppError _reason(String m) => extError(extReason('source', m), m);
 
   Future<T> _use<T>(Future<T> Function(Dio http) f) async {
     _busy++;
@@ -406,6 +390,60 @@ class SuwayomiEngine implements ExtensionEngine {
     return [for (final j in _maps((d['source'] as Map)['filters'])) of(j)];
   }
 
+  static const _prefFields =
+      '__typename ...on SwitchPreference{key title summary b:currentValue bd:default} '
+      '...on CheckBoxPreference{key title summary b:currentValue bd:default} '
+      '...on EditTextPreference{key title summary t:currentValue td:default} '
+      '...on ListPreference{key title summary t:currentValue td:default entries entryValues} '
+      '...on MultiSelectListPreference{key title summary m:currentValue md:default entries entryValues}';
+
+  @override
+  Future<List<ExtPref>> prefs(String source) async {
+    final d = await _ask('query(\$s:LongString!){source(id:\$s){preferences{$_prefFields}}}', {'s': source});
+    List<String> list(Object? l) => [for (final x in l as List? ?? const []) '$x'];
+    return [
+      for (final j in _maps((d['source'] as Map)['preferences']))
+        ExtPref(
+          switch (j['__typename']) {
+            'SwitchPreference' || 'CheckBoxPreference' => 'check',
+            'ListPreference' => 'list',
+            'MultiSelectListPreference' => 'multi',
+            _ => 'text',
+          },
+          '${j['title'] ?? j['key'] ?? ''}',
+          key: '${j['key'] ?? ''}',
+          summary: '${j['summary'] ?? ''}',
+          value: switch (j['__typename']) {
+            'SwitchPreference' || 'CheckBoxPreference' => j['b'] ?? j['bd'] ?? false,
+            'MultiSelectListPreference' => list(j['m'] ?? j['md']),
+            _ => '${j['t'] ?? j['td'] ?? ''}',
+          },
+          names: list(j['entries']),
+          values: list(j['entryValues']),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> setPref(String source, int index, String type, Object value) async {
+    // Переключатель и флажок Suwayomi различает: смотрим, что стоит на этом месте. Заодно он готовит сам список.
+    final d = await _ask(r'query($s:LongString!){source(id:$s){preferences{__typename}}}', {'s': source});
+    final kind = '${_maps((d['source'] as Map)['preferences'])[index]['__typename']}';
+    final field = switch (kind) {
+      'SwitchPreference' => 'switchState',
+      'CheckBoxPreference' => 'checkBoxState',
+      'ListPreference' => 'listState',
+      'MultiSelectListPreference' => 'multiSelectState',
+      _ => 'editTextState',
+    };
+    await _ask(r'mutation($i:UpdateSourcePreferenceInput!){updateSourcePreference(input:$i){source{id}}}', {
+      'i': {
+        'source': source,
+        'change': {'position': index, field: value},
+      },
+    });
+  }
+
   /// Значения фильтров в том виде, который ждёт Suwayomi: по одному изменению на позицию.
   @visibleForTesting
   static List<Map<String, Object?>> changes(List<ExtFilter> l) => [
@@ -520,19 +558,21 @@ class SuwayomiEngine implements ExtensionEngine {
   }
 
   @override
-  Future<List<ExtChapter>> chapters(String source, String url, String title) async => [
-    for (final j in await _chapters(source, url, title))
-      ExtChapter(
-        '${j['url']}',
-        '${j['name']}',
-        number: (j['chapterNumber'] as num).toDouble(),
-        team: j['scanlator'] as String?,
-        at: switch (int.tryParse('${j['uploadDate']}') ?? 0) {
-          > 0 && final n => DateTime.fromMillisecondsSinceEpoch(n),
-          _ => null,
-        },
-      ),
-  ];
+  Future<List<ExtChapter>> chapters(String source, String url, String title) => noChapters(
+    () async => [
+      for (final j in await _chapters(source, url, title))
+        ExtChapter(
+          '${j['url']}',
+          '${j['name']}',
+          number: (j['chapterNumber'] as num).toDouble(),
+          team: j['scanlator'] as String?,
+          at: switch (int.tryParse('${j['uploadDate']}') ?? 0) {
+            > 0 && final n => DateTime.fromMillisecondsSinceEpoch(n),
+            _ => null,
+          },
+        ),
+    ],
+  );
 
   @override
   Future<List<String>> pages(

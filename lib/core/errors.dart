@@ -7,8 +7,11 @@ import '../core/i18n.dart';
 
 /// Ошибка с понятным пользователю текстом.
 class AppError implements Exception {
-  const AppError(this.message);
+  const AppError(this.message, {this.code = '', this.detail = ''});
   final String message;
+
+  /// Для решений в коде и для «Подробнее»: человеку сначала показываем [message].
+  final String code, detail;
   @override
   String toString() => message;
 }

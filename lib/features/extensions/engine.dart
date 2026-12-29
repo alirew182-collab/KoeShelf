@@ -1,3 +1,4 @@
+import 'dart:io' show Platform;
 import 'dart:typed_data';
 
 import '../../core/errors.dart';
@@ -135,6 +136,37 @@ class ExtFilter {
   };
 }
 
+/// Настройка сайта: зеркало, логин, качество картинок. Их список задаёт само расширение.
+class ExtPref {
+  const ExtPref(
+    this.type,
+    this.title, {
+    this.key = '',
+    this.summary = '',
+    this.value,
+    this.names = const [],
+    this.values = const [],
+  });
+
+  /// check, text, list, multi.
+  final String type, title, key, summary;
+  final Object? value;
+  final List<String> names, values;
+
+  /// Пароль на экране не показываем.
+  bool get secret => RegExp('парол|password|token', caseSensitive: false).hasMatch('$title $key');
+
+  factory ExtPref.of(Map<String, dynamic> j) => ExtPref(
+    '${j['t']}',
+    '${j['title'] ?? ''}',
+    key: '${j['key'] ?? ''}',
+    summary: '${j['summary'] ?? ''}',
+    value: j['v'],
+    names: [for (final v in j['names'] as List? ?? const []) '$v'],
+    values: [for (final v in j['values'] as List? ?? const []) '$v'],
+  );
+}
+
 /// Чем расширения выполняются на этом устройстве. На Android — в самом приложении, на Windows — в Suwayomi.
 abstract interface class ExtensionEngine {
   /// Что нужно скачать до первого запуска, в байтах; 0 — ничего.
@@ -152,6 +184,10 @@ abstract interface class ExtensionEngine {
 
   Future<List<ExtSource>> sources();
   Future<List<ExtFilter>> filters(String source);
+
+  /// Настройки сайта и запись одной из них по месту в списке.
+  Future<List<ExtPref>> prefs(String source);
+  Future<void> setPref(String source, int index, String type, Object value);
   Future<ExtPage> list(
     String source,
     ExtList mode, {
@@ -168,24 +204,89 @@ abstract interface class ExtensionEngine {
   Future<void> close();
 }
 
+/// Suwayomi и часть расширений сообщают о пустом списке ошибкой. Для читателя это просто «глав пока нет».
+Future<List<ExtChapter>> noChapters(Future<List<ExtChapter>> Function() f) async {
+  try {
+    return await f();
+  } on AppError catch (e) {
+    if (e.code == 'empty') return const [];
+    rethrow;
+  }
+}
+
+/// Первая строка настоящей причины: без служебных слов движка и следа вызовов.
+String extDetail(String message) => message
+    .split(RegExp(r'[\r\n]'))
+    .first
+    .replaceFirst(RegExp(r'^Exception while fetching data \([^)]*\) : '), '')
+    .replaceFirst(RegExp(r'^(?:[\w$]+\.)+[\w$]*(?:Exception|Error|\w): '), '')
+    .trim();
+
+/// Что на самом деле случилось. Расширения сообщают о входе, проверке и закрытых главах обычной ошибкой связи,
+/// поэтому смотрим на текст, а не только на её вид.
+String extReason(String code, String message) {
+  if (code != 'net' && code != 'source') return code;
+  final m = extDetail(message);
+  bool has(String re) => RegExp(re, caseSensitive: false).hasMatch(m);
+  if (RegExp(r'HTTP error (\d{3})').firstMatch(m)?[1] case final c?) return c == '401' ? 'login' : 'http$c';
+  if (has('no chapters found|главы? не найден')) return 'empty';
+  if (has('лицензир|правообладател|licensed|DMCA')) return 'licensed';
+  if (has('CEF is disabled|waiting for WebView')) return 'webview';
+  if (has(r'авториз|войдите|войти в|log ?in|sign ?in|not logged|unauthorized')) return 'login';
+  if (has('webview|cloudflare|captcha|капч|проверку сайта|not a robot|ddos')) return 'check';
+  if (has(
+    'UnknownHost|Unable to resolve|SocketTimeout|ConnectException|SocketException|SSLHandshake|InterruptedIO|'
+    'timed? ?out|failed to connect|connection (reset|closed|refused)|unexpected end of stream|stream was reset|'
+    'No address associated|CertPath|network',
+  )) {
+    return 'net';
+  }
+  if (has('NoSuchMethod|NoClassDefFound|AbstractMethod|ExceptionInInitializer|lib version')) return 'old';
+  // Ошибка связи без объяснений остаётся ошибкой связи; с объяснением сайта — его ответ.
+  return code == 'net' && (m.isEmpty || m == 'null') ? 'net' : 'source';
+}
+
 /// Ошибка расширения словами читателя.
-AppError extError(String code, String message) => AppError(switch (code) {
-  'http403' || 'http503' => tr(
-    'Сайт источника просит подтвердить, что вы не робот. Приложение такие проверки не обходит: откройте сайт в браузере или выберите другой источник.',
-  ),
-  'http404' => tr('На сайте источника этого больше нет.'),
-  'http429' => tr('Источник просит подождать: слишком много запросов. Попробуйте через минуту.'),
-  _ when code.startsWith('http') => tr('Сайт источника ответил ошибкой {0}. Попробуйте позже.', [
-    code.substring(4),
-  ]),
-  'net' => tr('Сайт источника не отвечает. Проверьте интернет или попробуйте другой источник.'),
-  'signature' => tr(
-    'Подпись расширения не совпала с ключом репозитория. Мы его не установили: файл могли подменить.',
-  ),
-  'unsigned' => tr('У этого репозитория нет ключа подписи: проверить его расширения нельзя.'),
-  'old' => tr('Это расширение сделано для другой версии приложений и здесь не работает.'),
-  'broken' => tr('Файл расширения повреждён. Попробуйте установить его ещё раз.'),
-  'gone' => tr('Этого расширения больше нет в репозитории.'),
-  'missing' => tr('Источник этой главы не подключён. Его можно вернуть: «Читать» → «Подключить сайт».'),
-  _ => tr('Источник ответил не так, как ожидалось. Возможно, сайт изменился: обновите расширение.'),
-});
+AppError extError(String code, String message) => AppError(
+  switch (code) {
+    'login' => tr(
+      'Сайт показывает это только тем, кто вошёл в свой аккаунт. Остальное на нём может читаться без входа.',
+    ),
+    'licensed' => tr('Главы убраны с этого сайта по требованию правообладателя. Поищите на другом сайте.'),
+    'empty' => tr('На этом сайте глав пока нет.'),
+    'webview' => tr(
+      'Этот сайт не читается внутри приложения на компьютере. Откройте его в браузере приложения или подключите другой сайт.',
+    ),
+    'check' when Platform.isAndroid => tr(
+      'Сайт просит подтвердить, что вы не робот. Откройте его, пройдите проверку сами и вернитесь.',
+    ),
+    'check' => tr(
+      'Сайт просит подтвердить, что вы не робот. Откройте его и читайте прямо там или подключите другой сайт.',
+    ),
+    'install' => tr(
+      'Не удалось скачать файл сайта: он лежит на GitHub, а тот не отвечает. Проверьте интернет или VPN и попробуйте ещё раз.',
+    ),
+    'http403' || 'http503' => tr(
+      'Сайт не пустил приложение: такое бывает из-за проверки «вы не робот» или закрытой страны. Откройте его в браузере или подключите другой сайт.',
+    ),
+    'http404' => tr('На сайте источника этого больше нет.'),
+    'http429' => tr('Источник просит подождать: слишком много запросов. Попробуйте через минуту.'),
+    _ when code.startsWith('http') => tr('Сайт источника ответил ошибкой {0}. Попробуйте позже.', [
+      code.substring(4),
+    ]),
+    'net' => tr(
+      'Этот сайт сейчас не отвечает. Другие сайты могут работать: попробуйте их или зайдите позже.',
+    ),
+    'signature' => tr(
+      'Подпись расширения не совпала с ключом репозитория. Мы его не установили: файл могли подменить.',
+    ),
+    'unsigned' => tr('У этого репозитория нет ключа подписи: проверить его расширения нельзя.'),
+    'old' => tr('Это расширение сделано для другой версии приложений и здесь не работает.'),
+    'broken' => tr('Файл расширения повреждён. Попробуйте установить его ещё раз.'),
+    'gone' => tr('Этого расширения больше нет в репозитории.'),
+    'missing' => tr('Источник этой главы не подключён. Его можно вернуть: «Читать» → «Подключить сайт».'),
+    _ => tr('Сайт ответил не так, как ожидалось. Попробуйте другую мангу или обновите список сайтов.'),
+  },
+  code: code,
+  detail: extDetail(message),
+);

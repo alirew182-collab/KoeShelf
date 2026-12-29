@@ -7,6 +7,7 @@ import '../../core/database/database.dart';
 import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
+import '../extensions/source_trouble.dart';
 import '../extensions/engine.dart' show ExtSource;
 import '../extensions/extensions_repository.dart' show extensionsPossible;
 import '../extensions/sources_screen.dart' show pickSource;
@@ -143,6 +144,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
   }
 
   String? error, team;
+  Object? trouble;
   bool unknown = false, english = false;
 
   /// Недостающие главы берутся с другого языка: их читают с переводом.
@@ -178,6 +180,7 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
       }
     } catch (e) {
       error = errorText(e);
+      trouble = e;
     }
     // Своих глав нет или их мало: узнаём, что есть на другом языке.
     if (mounted && widget.source == null && error == null && (mixed || language != 'en')) {
@@ -344,6 +347,8 @@ class _ChaptersListState extends ConsumerState<ChaptersList> {
               ],
             ),
           )
+        else if (list.isEmpty && error != null && widget.source != null && trouble != null)
+          SourceTrouble(trouble!, widget.source!, onRetry: _sync, compact: true)
         else if (list.isEmpty && error != null)
           Padding(
             padding: EdgeInsets.symmetric(horizontal: p),

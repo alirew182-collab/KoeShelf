@@ -12,7 +12,8 @@ class AndroidEngine implements ExtensionEngine {
     try {
       return await _ch.invokeMethod<T>(method, args) as T;
     } on PlatformException catch (e) {
-      throw extError(e.code, e.message ?? '');
+      final m = e.message ?? '';
+      throw extError(extReason(e.code, m), m);
     }
   }
 
@@ -71,6 +72,14 @@ class AndroidEngine implements ExtensionEngine {
     for (final j in await _rows('filters', {'source': source})) ExtFilter.of(j),
   ];
 
+  @override
+  Future<List<ExtPref>> prefs(String source) async => [
+    for (final j in await _rows('prefs', {'source': source})) ExtPref.of(j),
+  ];
+  @override
+  Future<void> setPref(String source, int index, String type, Object value) =>
+      _ask('setPref', {'source': source, 'index': index, 'value': value});
+
   /// Обложка хранит и адрес карточки: на другом устройстве картинку найдут по нему.
   ExtManga _manga(String source, Map<String, dynamic> j) => ExtManga(
     source,
@@ -114,16 +123,18 @@ class AndroidEngine implements ExtensionEngine {
   );
 
   @override
-  Future<List<ExtChapter>> chapters(String source, String url, String title) async => [
-    for (final j in await _rows('chapters', {'source': source, 'url': url, 'title': title}))
-      ExtChapter(
-        '${j['url']}',
-        '${j['name']}',
-        number: (j['n'] as num).toDouble(),
-        team: j['team'] as String?,
-        at: (j['at'] as int? ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch(j['at'] as int) : null,
-      ),
-  ];
+  Future<List<ExtChapter>> chapters(String source, String url, String title) => noChapters(
+    () async => [
+      for (final j in await _rows('chapters', {'source': source, 'url': url, 'title': title}))
+        ExtChapter(
+          '${j['url']}',
+          '${j['name']}',
+          number: (j['n'] as num).toDouble(),
+          team: j['team'] as String?,
+          at: (j['at'] as int? ?? 0) > 0 ? DateTime.fromMillisecondsSinceEpoch(j['at'] as int) : null,
+        ),
+    ],
+  );
 
   @override
   Future<List<String>> pages(

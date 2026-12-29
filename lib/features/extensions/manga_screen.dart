@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
-import '../../core/errors.dart';
 import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import '../../core/database/tables.dart';
 import 'engine.dart';
 import 'source_screen.dart';
+import 'source_trouble.dart';
 import 'languages.dart';
 import 'store_index.dart';
 
@@ -277,7 +277,7 @@ class _SourceRow extends ConsumerStatefulWidget {
 
 class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveClientMixin {
   List<ExtManga>? items;
-  String? error;
+  Object? error;
   @override
   bool get wantKeepAlive => true;
 
@@ -292,7 +292,7 @@ class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveC
     try {
       items = (await ref.read(extensionsProvider).list(widget.source.id, ExtList.popular)).items;
     } catch (e) {
-      error = errorText(e);
+      error = e;
     }
     if (mounted) setState(() {});
   }
@@ -306,18 +306,7 @@ class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveC
       children: [
         SectionHeader(widget.name, onMore: widget.onAll),
         if (error case final e?)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: p),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(e),
-                OutlinedButton(onPressed: _load, child: Text(tr('Повторить'))),
-              ],
-            ),
-          )
+          SourceTrouble(e, widget.source, onRetry: _load, compact: true)
         else if (l == null)
           SizedBox(
             height: rowHeight(context, 262, 60),

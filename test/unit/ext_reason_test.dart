@@ -1,0 +1,43 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:koeshelf/core/errors.dart';
+import 'package:koeshelf/features/extensions/engine.dart';
+
+void main() {
+  // Настоящие ответы сайтов, 29.12.2026.
+  const suwa = 'Exception while fetching data (/fetchChapters) : ';
+  test('причина ошибки сайта узнаётся по его словам', () {
+    for (final (text, code) in [
+      ('${suwa}No chapters found\r\n\r\njava.lang.Exception: No chapters found\r\n\tat a.b(C.kt:1)', 'empty'),
+      (
+        '${suwa}Для просмотра контента необходима авторизация через WebView🌍 или включите автоматическую',
+        'login',
+      ),
+      ('${suwa}Open in WebView to bypass site protection\r\n\r\njava.io.IOException: x', 'check'),
+      ('${suwa}Пройдите проверку сайта в WebView', 'check'),
+      ('${suwa}suwayomi.tachidesk.server.util.CEFManager\$CefException: CEF is disabled', 'webview'),
+      ('${suwa}keiyoushi.b.A: Timed out waiting for WebView after 10s', 'webview'),
+      ('${suwa}Лицензировано - Главы удалены по требованию правообладателя.', 'licensed'),
+      ('${suwa}Failed to connect to api.novelcool.com/88.99.252.86:443', 'net'),
+      ('${suwa}HTTP error 522', 'http522'),
+      ('${suwa}HTTP error 401', 'login'),
+      ('${suwa}null\r\n\r\njava.lang.ExceptionInInitializerError\r\n\tat login.webview(X)', 'source'),
+    ]) {
+      expect(extReason('source', text), code, reason: text);
+      // На Android то же самое приходит обычной ошибкой связи и без служебных слов.
+      if (code != 'source') expect(extReason('net', extDetail(text)), code, reason: text);
+    }
+    expect(extReason('net', ''), 'net');
+    expect(extReason('signature', 'login'), 'signature');
+    expect(extDetail('${suwa}Нет\r\n\tat a'), 'Нет');
+  });
+
+  test('пустой список глав — не ошибка, остальное остаётся ошибкой', () async {
+    expect(await noChapters(() => throw extError('empty', '')), isEmpty);
+    await expectLater(noChapters(() => throw extError('login', '')), throwsA(isA<AppError>()));
+  });
+
+  test('пароль узнаётся по названию', () {
+    expect(const ExtPref('text', 'Пароль для авторизации').secret, isTrue);
+    expect(const ExtPref('text', 'Домен', key: 'url').secret, isFalse);
+  });
+}

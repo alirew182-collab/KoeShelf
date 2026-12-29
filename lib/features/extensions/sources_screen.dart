@@ -15,6 +15,8 @@ import '../../shared/widgets.dart';
 import 'engine.dart';
 import 'extensions_repository.dart';
 import 'languages.dart';
+import 'proven.dart';
+import 'source_trouble.dart';
 
 /// «Подключить сайт»: откуда читать. Список сайтов готов сразу, выбирает из него сам человек.
 class SourcesScreen extends ConsumerStatefulWidget {
@@ -30,7 +32,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   final _find = TextEditingController();
   var repos = <ExtRepo>[];
   var exts = <Ext>[];
-  final busy = <String>{};
+  final busy = <String>{}, probing = <String>{};
   bool ready = false, loading = true, adult = false;
   double? part;
   String? error;
@@ -172,7 +174,22 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       return;
     }
     // Без всплывающей надписи: она закрывала бы кнопку «Читать», которая появляется в этот момент.
+    final before = {for (final s in repo.sources) s.id};
     if (mounted) await _do(x, repo.install);
+    // Сразу смотрим, читается ли сайт: иначе человек узнал бы об этом только в «Читать».
+    final want = ref.read(settingsProvider).mangaLangs;
+    final fresh = [
+      for (final s in repo.sources)
+        if (!before.contains(s.id)) s,
+    ];
+    final s = inLangs(fresh, want).firstOrNull;
+    if (s == null || x.adult || !mounted) return;
+    setState(() => probing.add(s.id));
+    await repo.probe(s.id);
+    if (!mounted) return;
+    setState(() => probing.remove(s.id));
+    // Строка с причиной вверху списка, а человек может стоять ниже.
+    if (repo.problems[s.id] case final why?) toast(context, '${s.name}: $why');
   }
 
   @override
@@ -203,7 +220,8 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
               x,
         ];
         // Сначала сайты только на выбранных языках, потом многоязычные.
-        int rank(Ext x) => r.langsOf(x).every(want.contains) ? 0 : 1;
+        // Проверенные нами — выше остальных.
+        int rank(Ext x) => (proven(x.pkg) ? 0 : 2) + (r.langsOf(x).every(want.contains) ? 0 : 1);
         offered.sort((a, b) {
           final x = rank(a), y = rank(b);
           return x != y ? x - y : a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -299,12 +317,20 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   subtitle: Text(
                     r.problems[s.id] ??
                         [
+                          if (probing.contains(s.id))
+                            tr('Проверяем…')
+                          else if (r.working.contains(s.id))
+                            tr('Работает'),
                           languageName(s.lang),
                           if (s.adult) '18+',
                           if (s.mixed) tr('есть разделы 18+'),
                         ].join(' · '),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
+                  trailing: IconButton(
+                    tooltip: tr('Вход и настройки сайта'),
+                    icon: const Icon(Icons.settings_outlined),
+                    onPressed: () => context.push(sourceSettingsRoute(s)),
+                  ),
                   onTap: () => context.push('/source/${s.id}'),
                 ),
               if (repos.isEmpty && !loading && ready)
@@ -430,6 +456,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         tr('языков: {0}', [langs.length]),
       ],
       if (repo.sites[x.pkg]?.home case final String h when h.isNotEmpty) h else x.version,
+      if (proven(x.pkg)) tr('открывался при проверке {0}', [provenOn]),
       if (x.adult) '18+',
       if (x.mixed) tr('есть разделы 18+'),
       if (x.obsolete) tr('больше не поддерживается'),
