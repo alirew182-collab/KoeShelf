@@ -558,6 +558,7 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
   static bool _web(String url) => url.startsWith('https:') || url.startsWith('http:') || url == 'about:blank';
 
   void _initAndroid() {
+    if (const bool.fromEnvironment('WEB_DEBUG')) unawaited(AndroidWebViewController.enableDebugging(true));
     final c = wf.WebViewController(
       // Без этого платные кинотеатры не смогут включить защищённое видео.
       onPermissionRequest: (r) {
@@ -603,19 +604,13 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    Navigator.of(context, rootNavigator: true)
-        .push(
-          MaterialPageRoute<void>(
-            builder: (_) => ColoredBox(color: Colors.black, child: view),
-          ),
-        )
-        .then((_) {
-          _restoreUi();
-          if (pushed) {
-            pushed = false;
-            hide();
-          }
-        });
+    Navigator.of(context, rootNavigator: true).push(videoRoute(view)).then((_) {
+      _restoreUi();
+      if (pushed) {
+        pushed = false;
+        hide();
+      }
+    });
   }
 
   void _leave() {
@@ -894,7 +889,15 @@ class WebPlayerState extends ConsumerState<WebPlayerScreen> with KeepsPlace impl
 
   static Widget _action(bool wide, IconData icon, String text, VoidCallback? go) => wide
       ? FilledButton.icon(onPressed: go, icon: Icon(icon), label: Text(text))
-      : IconButton.filled(tooltip: text, onPressed: go, icon: Icon(icon));
+      // В шапке значки серые, а на цветной кнопке такой не разглядеть.
+      : Builder(
+          builder: (c) => IconButton.filled(
+            tooltip: text,
+            onPressed: go,
+            icon: Icon(icon),
+            style: IconButton.styleFrom(foregroundColor: Theme.of(c).colorScheme.onPrimary),
+          ),
+        );
 
   @override
   Widget build(BuildContext context) {

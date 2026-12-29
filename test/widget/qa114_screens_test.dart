@@ -8,6 +8,7 @@ import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/core/i18n.dart';
 import 'package:koeshelf/features/sources/browser_tabs.dart';
+import 'package:koeshelf/features/sources/web_player.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
@@ -154,7 +155,10 @@ void main() {
     );
     await settle(t, 6);
     final n = t.state<BrowserScreenState>(find.byType(BrowserScreen)).tabs.length;
+    // Прежние вкладки молчат, пока их не откроют: иначе в них незаметно заиграет видео.
+    final loaded = find.byType(WebPlayerScreen, skipOffstage: false).evaluate().length;
     await close(t);
     expect(n, greaterThanOrEqualTo(3));
+    expect(loaded, 1);
   });
 }

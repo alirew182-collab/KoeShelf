@@ -52,6 +52,36 @@ String languageName(String code) => switch (baseLang(code)) {
   final c => chapterLanguages[c] ?? _more[c] ?? c.toUpperCase(),
 };
 
+/// В видео язык дорожки записан тремя буквами.
+const _three = {
+  'rus': 'ru',
+  'eng': 'en',
+  'jpn': 'ja',
+  'kor': 'ko',
+  'chi': 'zh',
+  'zho': 'zh',
+  'ukr': 'uk',
+  'fre': 'fr',
+  'fra': 'fr', //
+  'ger': 'de',
+  'deu': 'de',
+  'spa': 'es',
+  'por': 'pt',
+  'ita': 'it',
+  'pol': 'pl',
+  'tur': 'tr',
+  'kaz': 'kk',
+  'bel': 'be', //
+};
+
+/// Дорожка в видео: язык словом и подпись автора файла, например «Русский · AniLibria».
+String trackName(String? title, String? language, String id) {
+  final code = (language ?? '').toLowerCase();
+  final name = code.isEmpty || code == 'und' ? null : languageName(_three[code] ?? code);
+  final parts = [?name, if (title != null && title.isNotEmpty && title != name) title];
+  return parts.isEmpty ? tr('Дорожка {0}', [id]) : parts.join(' · ');
+}
+
 const langsKey = 'manga_langs';
 
 extension MangaLanguages on AppSettings {

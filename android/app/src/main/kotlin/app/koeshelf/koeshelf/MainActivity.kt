@@ -2,6 +2,8 @@ package app.koeshelf.koeshelf
 
 import android.app.ActivityManager
 import android.content.Intent
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
@@ -10,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.provider.DocumentsContract
 import android.provider.Settings
@@ -22,6 +25,7 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.Locale
 
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
@@ -48,6 +52,21 @@ class MainActivity : AudioServiceActivity() {
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "koeshelf/voice")
                 .setMethodCallHandler { call, result -> it.handle(call, result) }
         }
+    }
+
+    private var language: String? = null
+
+    private fun applyLanguage() {
+        val first = Locale.forLanguageTag(language ?: return)
+        val rest = Resources.getSystem().configuration.locales
+        val all = listOf(first) + (0 until rest.size()).map { rest[it] }
+        LocaleList.setDefault(LocaleList(*all.distinct().toTypedArray()))
+    }
+
+    // Поворот экрана возвращает язык телефона.
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        applyLanguage()
+        super.onConfigurationChanged(newConfig)
     }
 
     /** Приглашение koeshelf://join#… из мессенджера или с QR-кода. */
@@ -91,6 +110,12 @@ class MainActivity : AudioServiceActivity() {
             }
             "settings" -> {
                 startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+                result.success(null)
+            }
+            // Сайты спрашивают язык у телефона, а человек выбрал его в приложении.
+            "language" -> {
+                language = call.arguments as String
+                applyLanguage()
                 result.success(null)
             }
             "free" -> result.success(filesDir.usableSpace)

@@ -457,6 +457,8 @@
  "Заявка отправлена": "Request sent",
  "Заявка отправлена. Владелец получит её, когда откроет приложение.": "Request sent. The owner will get it when they open the app.",
  "Заявка получена. Ждите решения владельца или модератора.": "Request received. Wait for the owner or a moderator to decide.",
+ "Звук": "Audio",
+ "Звук и субтитры": "Audio and subtitles",
  "Звук (WAV)": "Audio (WAV)",
  "Звук извлекается слишком долго. Возьмите файл покороче.": "Extracting the audio takes too long. Use a shorter file.",
  "Здесь видео не показать": "The video cannot be shown here",

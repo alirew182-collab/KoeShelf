@@ -37,7 +37,10 @@ class BrowserTab {
   /// Сразу открыть удобное чтение: пришли из «Продолжить чтение».
   bool read;
   final page = GlobalKey<WebPlayerState>();
-  DateTime used = DateTime.now();
+
+  /// Когда вкладку показывали. null — осталась с прошлого раза и ещё не открывалась: сама она не загружается,
+  /// иначе видео в ней заиграет незаметно.
+  DateTime? used = DateTime.now();
 
   /// Адрес, вернувшийся с прошлого раза: его повторная загрузка — не новое посещение.
   String? back;
@@ -50,14 +53,17 @@ class BrowserTab {
     'anime': anime,
     'work': work, //
   };
-  static BrowserTab fromJson(Map<String, dynamic> j) => BrowserTab(
-    url: j['url'] as String,
-    title: j['title'] as String? ?? '',
-    query: j['query'] as String? ?? '',
-    source: j['source'] as String?,
-    anime: j['anime'] as String?,
-    work: j['work'] as int?,
-  )..back = j['url'] as String;
+  static BrowserTab fromJson(Map<String, dynamic> j) =>
+      BrowserTab(
+          url: j['url'] as String,
+          title: j['title'] as String? ?? '',
+          query: j['query'] as String? ?? '',
+          source: j['source'] as String?,
+          anime: j['anime'] as String?,
+          work: j['work'] as int?,
+        )
+        ..back = j['url'] as String
+        ..used = null;
 }
 
 /// Вкладки встроенного браузера. Живых страниц не больше трёх: остальные помнят только адрес
@@ -119,7 +125,7 @@ class BrowserScreenState extends ConsumerState<BrowserScreen> {
           tabs
             ..clear()
             ..addAll(old);
-          now = old[(j['at'] as int? ?? 0).clamp(0, old.length - 1)];
+          now = old[(j['at'] as int? ?? 0).clamp(0, old.length - 1)]..used = DateTime.now();
           return;
         }
         // Новая страница того же сайта занимает место прежней: иначе вкладки копились бы от каждой серии.
@@ -244,7 +250,8 @@ class BrowserScreenState extends ConsumerState<BrowserScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final live = ([...tabs]..sort((a, b) => b.used.compareTo(a.used))).take(_live).toSet()..add(now);
+    final seen = tabs.where((t) => t.used != null).toList()..sort((a, b) => b.used!.compareTo(a.used!));
+    final live = seen.take(_live).toSet()..add(now);
     return Stack(
       children: [
         for (final t in tabs)

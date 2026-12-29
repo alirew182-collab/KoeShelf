@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 
 import 'webview_env.dart';
 import '../../core/i18n.dart';
+import '../../shared/widgets.dart';
 
 /// Адрес приложения, который YouTube требует от встроенного плеера.
 const _origin = 'https://app.koeshelf';
@@ -117,6 +118,7 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
     }
     switch (m['t']) {
       case 'time':
+        if (m['s'] == 1) _played = DateTime.now();
         widget.onTime((m['p'] as num).toDouble(), (m['d'] as num).toDouble(), m['s'] == 1);
       case 'end':
         widget.onEnd();
@@ -151,6 +153,20 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
   }
 
   bool _full = false;
+
+  /// Когда видео в последний раз играло.
+  DateTime _played = DateTime(0);
+
+  /// Android на миг прячет страницу при переходе на полный экран и обратно, и YouTube ставит паузу сам. Снимаем её.
+  void _resume() {
+    if (DateTime.now().difference(_played) > const Duration(milliseconds: 1500)) return;
+    Timer(const Duration(milliseconds: 900), () {
+      if (mounted && WidgetsBinding.instance.lifecycleState != AppLifecycleState.paused) {
+        unawaited(widget.controller.play());
+      }
+    });
+  }
+
   void _enter(Widget view, void Function() hide) {
     _full = true;
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
@@ -158,20 +174,15 @@ class _YoutubeViewState extends State<YoutubeView> with WidgetsBindingObserver {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    Navigator.of(context, rootNavigator: true)
-        .push(
-          MaterialPageRoute<void>(
-            fullscreenDialog: true,
-            builder: (_) => ColoredBox(color: Colors.black, child: view),
-          ),
-        )
-        .then((_) {
-          _restoreUi();
-          if (_full) {
-            _full = false;
-            hide();
-          }
-        });
+    _resume();
+    Navigator.of(context, rootNavigator: true).push(videoRoute(view)).then((_) {
+      _restoreUi();
+      _resume();
+      if (_full) {
+        _full = false;
+        hide();
+      }
+    });
   }
 
   void _leave() {

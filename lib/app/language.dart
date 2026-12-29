@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter/services.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
 import '../core/i18n.dart';
+import '../core/links.dart' show appChannel;
 import '../features/extensions/languages.dart';
 import 'providers.dart';
 
@@ -13,6 +15,10 @@ import 'providers.dart';
 Future<void> loadLanguage(String code) async {
   await initializeDateFormatting(code);
   setLang(code, code == 'ru' ? null : await rootBundle.loadString('assets/i18n/$code.json', cache: false));
+  // Сайты и YouTube внутри приложения открываются на том же языке. В фоновом обновлении окна нет, и это не нужно.
+  if (Platform.isAndroid) {
+    await appChannel.invokeMethod<void>('language', lang).catchError((_) {});
+  }
 }
 
 /// Язык устройства, если приложение его знает.

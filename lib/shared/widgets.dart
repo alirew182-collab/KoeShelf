@@ -517,6 +517,15 @@ Future<T?> guard<T>(BuildContext context, Future<T> Function() f, {String? done}
   }
 }
 
+/// Полный экран видео с сайта. Страница под ним остаётся на месте: если её убрать,
+/// сайт решит, что его свернули, и поставит видео на паузу.
+Route<void> videoRoute(Widget view) => PageRouteBuilder<void>(
+  opaque: false,
+  transitionDuration: Duration.zero,
+  reverseTransitionDuration: Duration.zero,
+  pageBuilder: (_, _, _) => ColoredBox(color: Colors.black, child: view),
+);
+
 Future<void> openUrl(BuildContext context, String url) => guard(context, () async {
   final u = Uri.tryParse(url);
   // Ссылка со стороны не должна запускать программы: только обычные страницы.

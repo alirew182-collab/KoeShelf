@@ -19,6 +19,12 @@ var r=v.getBoundingClientRect(),s=r.width*r.height;if(isFinite(v.duration)&&v.du
 function seek(p,d){var v=best();if(v&&Math.abs(v.duration-d)<4)v.currentTime=p;
 for(var i=0;i<window.frames.length;i++)window.frames[i].postMessage({__koeSeek:[p,d]},'*')}
 window.__koeSeek=seek;
+// Android на миг прячет страницу, когда видео уходит на полный экран и обратно, и сайт сам ставит паузу.
+// Такую паузу снимаем. Если человек остановил видео раньше или свернул приложение, не трогаем.
+var seen=0,hid=0;
+setInterval(function(){var v=best();if(v&&!v.paused)seen=Date.now()},250);
+document.addEventListener('visibilitychange',function(){var n=Date.now();if(document.hidden){hid=n;return}
+if(n-hid>1500||seen<hid-700)return;setTimeout(function(){var v=best();if(v&&v.paused&&!v.ended)v.play()},700)},true);
 window.addEventListener('message',function(e){var x=e.data;if(!x||typeof x!=='object')return;
 if(x.__koe===1&&x.o)out({t:'vid',p:+x.o.p,d:+x.o.d,s:!!x.o.s});
 else if(x.__koeSeek&&e.source===window.parent&&!root)seek(+x.__koeSeek[0],+x.__koeSeek[1])});

@@ -12,6 +12,7 @@ import 'package:window_manager/window_manager.dart';
 import '../../app/providers.dart';
 import '../../shared/format.dart';
 import '../../shared/widgets.dart';
+import '../extensions/languages.dart' show trackName;
 import '../reader/formats.dart' show decodeText;
 import '../rooms/room_client.dart';
 import 'local_player.dart';
@@ -360,7 +361,7 @@ class _LocalPlayerScreenState extends ConsumerState<LocalPlayerScreen> implement
                 ),
                 if (isVideo) ...[
                   IconButton(
-                    tooltip: tr('Субтитры'),
+                    tooltip: tr('Звук и субтитры'),
                     icon: const Icon(Icons.subtitles_outlined),
                     onPressed: () => _subtitles(context),
                   ),
@@ -432,18 +433,56 @@ class _LocalPlayerScreenState extends ConsumerState<LocalPlayerScreen> implement
     );
   }
 
+  List<AudioTrack> get _sounds => [
+    for (final s in p.player.state.tracks.audio)
+      if (s.id != 'auto' && s.id != 'no') s,
+  ];
+
+  /// Пока человек не выбирал, плеер говорит «auto», а играет первую подходящую дорожку.
+  String get _sound {
+    final id = p.player.state.track.audio.id;
+    return id == 'auto' ? _sounds.first.id : id;
+  }
+
+  String get _subtitle {
+    final id = p.player.state.track.subtitle.id;
+    if (id != 'auto') return id;
+    return p.player.state.tracks.subtitle
+        .map((s) => s.id)
+        .firstWhere((x) => x != 'auto' && x != 'no', orElse: () => 'no');
+  }
+
+  static Widget _head(BuildContext c, String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    child: Text(text, style: Theme.of(c).textTheme.titleSmall),
+  );
+
   Future<void> _subtitles(BuildContext context) => showModalBottomSheet<void>(
     context: context,
     builder: (c) => ListView(
       shrinkWrap: true,
       padding: const EdgeInsets.symmetric(vertical: 12),
       children: [
+        // Одна дорожка — выбирать нечего.
+        if (_sounds.length > 1) ...[
+          _head(c, tr('Звук')),
+          for (final s in _sounds)
+            ListTile(
+              title: Text(trackName(s.title, s.language, s.id)),
+              selected: _sound == s.id,
+              trailing: _sound == s.id ? const Icon(Icons.check_rounded) : null,
+              onTap: () {
+                p.player.setAudioTrack(s);
+                Navigator.pop(c);
+              },
+            ),
+          _head(c, tr('Субтитры')),
+        ],
         for (final s in p.player.state.tracks.subtitle.where((s) => s.id != 'auto'))
           ListTile(
-            title: Text(
-              s.id == 'no' ? tr('Без субтитров') : s.title ?? s.language ?? tr('Дорожка {0}', [s.id]),
-            ),
-            selected: p.player.state.track.subtitle.id == s.id,
+            title: Text(s.id == 'no' ? tr('Без субтитров') : trackName(s.title, s.language, s.id)),
+            selected: _subtitle == s.id,
+            trailing: _subtitle == s.id ? const Icon(Icons.check_rounded) : null,
             onTap: () {
               p.player.setSubtitleTrack(s);
               Navigator.pop(c);
