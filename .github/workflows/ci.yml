@@ -58,7 +58,7 @@ jobs:
       # Делим по файлам, а не по отдельным тестам: файл идёт целиком, как в полном прогоне.
       - name: tests
         shell: bash
-        run: find test -name '*_test.dart' -not -path 'test/live/*' | sort | awk 'NR % 3 == ${{ matrix.part }}' | xargs flutter test --no-pub
+        run: find test -name '*_test.dart' -not -path 'test/live/*' | sort | awk 'NR % 3 == ${{ matrix.part }}' | xargs flutter test --no-pub --reporter expanded
 
 # Сборки делаются на своём компьютере: им нужны программы «Доступа» из scripts/access/build.sh.
 # Затем scripts/package_android.ps1 -Public и scripts/package_windows.ps1 -Public.
