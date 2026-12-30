@@ -30,5 +30,8 @@
 - `YOUTUBE_KEY` — ключ YouTube Data API v3. В Google Cloud ограничьте его только этим API.
 - `AI_KEY` — ключ Gemini из https://aistudio.google.com/apikey. Другой сервис задают `AI_URL` и `AI_MODEL`.
 
+Такую сборку не выкладывайте. Для всех собирайте с `-Public`: `scripts/package_android.ps1 -Public`, `scripts/package_windows.ps1 -Public`.
+Файлы лягут в `dist/public/<версия>/` без ключей.
+
 Ключ внутри программы можно извлечь, а бесплатный запас запросов делится на всех пользователей. Не привязывайте к таким
 ключам платный тариф. На бесплатном тарифе Google может использовать запросы для улучшения своих продуктов.

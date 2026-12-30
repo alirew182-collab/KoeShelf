@@ -1,9 +1,12 @@
 ﻿# Собирает APK для телефонов и складывает их в dist/<версия>/. Ключ YouTube берётся из keys.json, если он есть.
+# -Public: сборка для всех, без keys.json, в dist/public/<версия>/.
+param([switch]$Public)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 # Без этих программ «Доступ» не работает.
 foreach ($abi in 'arm64-v8a', 'armeabi-v7a') { foreach ($x in 'libTor', 'liblyrebird', 'libbyedpi', 'libkoewg') { if (-not (Test-Path "android\app\src\main\jniLibs\$abi\$x.so")) { throw "Нет $x.so для ${abi}: запустите bash scripts/access/build.sh" } } }
-$keys = @(if (Test-Path keys.json) { '--dart-define-from-file=keys.json' })
+$dist = if ($Public) { 'dist\public' } else { 'dist' }
+$keys = @(if (-not $Public -and (Test-Path keys.json)) { '--dart-define-from-file=keys.json' })
 flutter build apk --release --split-per-abi --target-platform 'android-arm,android-arm64' @keys
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 # Значки, которые ищут по имени: без них плеер роняет приложение, а уведомления молчат (так было в 1.2.0–1.2.5).
@@ -20,9 +23,9 @@ $version = ((Get-Content pubspec.yaml | Select-String '^version:\s*([\d.]+)').Ma
 $own = Test-Path android\key.properties
 if (-not $own) { Write-Warning 'Нет android\key.properties: APK подписан отладочным ключом. Для себя годится, для публикации нет.' }
 $mark = if ($own) { '' } else { '-debugkey' }
-New-Item -ItemType Directory -Force "dist\$version" | Out-Null
+New-Item -ItemType Directory -Force "$dist\$version" | Out-Null
 foreach ($p in @(@('arm64-v8a', 'arm64'), @('armeabi-v7a', 'armv7'))) {
-  $to = "dist\$version\KoeShelf-$version-android-$($p[1])$mark.apk"
+  $to = "$dist\$version\KoeShelf-$version-android-$($p[1])$mark.apk"
   Copy-Item "build\app\outputs\flutter-apk\app-$($p[0])-release.apk" $to -Force
   Write-Output $to
 }

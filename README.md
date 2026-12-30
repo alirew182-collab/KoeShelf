@@ -1,63 +1,84 @@
-# KoeShelf
+<p align="center"><img src="docs/images/banner.png" alt="KoeShelf"></p>
 
-Манга, манхва, маньхуа, ранобэ, аниме и озвучки на русском и английском. Android и Windows.
-Приложение следит за русскоязычными каналами YouTube, понимает по названию видео, какое это произведение
-и какие главы, и хранит вашу библиотеку на устройстве. Регистрация и сервер не нужны.
+<p align="center">
+  <a href="https://github.com/alirew182-collab/KoeShelf/releases/latest"><img src="https://img.shields.io/github/v/release/alirew182-collab/KoeShelf?style=flat-square&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=E8A14D" alt=""></a>
+  <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=flat-square" alt="Android">
+  <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows">
+  <img src="https://img.shields.io/badge/Flutter-3.50.4-02569B?style=flat-square" alt="Flutter">
+</p>
+
+<p align="center"><b>Русский</b> · <a href="README.en.md">English</a></p>
+
+Манга, манхва, маньхуа, ранобэ, аниме и озвучки в одном приложении. Без регистрации, рекламы и своего сервера: библиотека хранится у вас на устройстве.
+
+## Скачать
+
+| Устройство | Файл |
+|---|---|
+| Android, большинство телефонов | [APK arm64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-android-arm64-debugkey.apk) |
+| Android, старые телефоны | [APK armv7](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-android-armv7-debugkey.apk) |
+| Windows 10 / 11 | [ZIP x64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-windows-x64.zip) |
+
+На Windows распакуйте архив и запустите `koeshelf.exe`. На Android разрешите установку из этого источника: приложения нет в Google Play, и подпись у него отладочная.
+
+Все прежние версии лежат в [релизах](https://github.com/alirew182-collab/KoeShelf/releases). Что менялось: [CHANGELOG](docs/CHANGELOG.md).
+
+## Как выглядит
+
+| Главная | Фильтры: нужное и лишнее |
+|---|---|
+| ![](docs/images/home.png) | ![](docs/images/filters.png) |
+| **Доступ, тёмная тема** | **Студия озвучки** |
+| ![](docs/images/access.png) | ![](docs/images/studio.png) |
+
+Обложки на снимках размыты намеренно.
 
 ## Что умеет
 
-- Каталог Shikimori с русскими названиями, поиск с опечатками и транслитом, работает и без сети.
-- 82 русских канала озвучки в комплекте; свои добавляются по ссылке, ID или @имени.
-- Главы, сезоны и части из названий видео, вероятные пропуски глав, ручные исправления.
-- Просмотр через официальный плеер YouTube с сохранением позиции.
-- Библиотека, коллекции, оценки, заметки, история, подписки и уведомления.
-- Аниме по произведению: сезоны, вышедшие серии, трейлеры в плеере YouTube, ссылки на онлайн-кинотеатры.
-- Чтение EPUB, FB2, MOBI/AZW без защиты, DOCX, ODT, RTF, TXT, MD, HTML, PDF, CBZ, CBT и папок с картинками.
-  Автопрокрутка, размер и фон текста, прокрутка нажатием на колёсико. Плеер для своих видео и аудио.
-- Загрузки по прямым ссылкам на разрешённые файлы. С YouTube ничего не скачивается.
-- Браузер внутри приложения: любой адрес, поиск, плитки сайтов, свои сайты.
-- «Продолжить» с того же места: озвучки, аниме, сайты, свои видео и аудио.
-- Нейросеть по желанию: узнаёт произведение по названию видео и советует похожее. Без неё подбор идёт по жанрам.
-- Главы MangaDex на выбранном языке, закладки и заметки.
-- Чтение вслух без интернета, 10 голосов набора или голоса системы: книги, сайты, вставленный текст, распознанные страницы комиксов.
-- «Мои серверы»: место для друзей из любой страны, приглашение ссылкой, роли, комнаты до 20 человек.
-  Без платного сервера, через открытые узлы и с шифрованием: [docs/SERVER_ARCHITECTURE.md](docs/SERVER_ARCHITECTURE.md).
-- Студия озвучивания: запись, реплики, персонажи, субтитры, выгрузка WAV, SRT и VTT. Гайды на двух языках.
-- Резервная копия с предпросмотром и автокопия раз в неделю.
+**Читать**
+- Главы с сайтов через расширения Mihon, чтение без интернета после скачивания.
+- Жанры, типы и категории можно искать и исключать, даже если сам сайт так не умеет.
+- Свои файлы: EPUB, FB2, MOBI, DOCX, PDF, CBZ, TXT и другие.
+- Перевод глав на устройстве.
 
-## Запуск из исходников
+**Смотреть**
+- Аниме по сезонам и сериям, свои видео с выбором звуковой дорожки и субтитров.
+- Русские озвучки манги и манхвы с YouTube через официальный плеер.
+- «Продолжить» с того же места.
 
-Нужны Flutter 3.50.4, для Android — JDK 21 и Android SDK 37, для Windows — Visual Studio
-с компонентом «Разработка классических приложений на C++», включая ATL и Windows 11 SDK.
+**Вместе**
+- Комнаты для друзей: читать, смотреть и разговаривать. Приглашение ссылкой.
+
+**Озвучить**
+- Студия: запись по репликам, персонажи, субтитры, выгрузка WAV, SRT и VTT.
+- Чтение вслух без интернета.
+
+**Доступ**
+- ByeDPI, Tor, свой WireGuard или прокси. Действует только внутри KoeShelf, другие программы не затрагивает.
+
+## Нейросеть
+
+По желанию нейросеть узнаёт произведение по названию видео и советует похожее. Нужен свой бесплатный ключ: «Настройки» → «Нейросеть». Без него подбор идёт по жанрам.
+
+## Что важно знать
+
+- Проверено на Windows 11 и в эмуляторе Android. На настоящем телефоне полной проверки ещё не было.
+- Приложение ничего не хранит и не раздаёт. Сайты ведут другие люди, за их содержимое мы не отвечаем.
+- Вход, оплату и проверки «я не робот» приложение не обходит. С YouTube ничего не скачивает.
+- Сайты 18+ скрыты, пока вы сами их не включите.
+
+## Собрать самому
+
+Нужны Flutter 3.50.4, для Android — JDK 21 и Android SDK, для Windows — Visual Studio с C++ и ATL.
 
 ```powershell
 flutter pub get
+powershell -File scripts/link_plugins.ps1
 flutter run
 ```
 
-Если в Windows выключен режим разработчика, после `pub get` выполните:
+Программы для «Доступа» собирает `scripts/access/build.sh`, готовые файлы — `scripts/package_android.ps1 -Public` и `scripts/package_windows.ps1 -Public`. Подробнее: [устройство кода](docs/ARCHITECTURE.md), [окружение](docs/ENVIRONMENT.md), [ключи](docs/API_SETUP.md).
 
-```powershell
-powershell -File scripts/link_plugins.ps1
-```
+## Лицензии
 
-Проверки: `powershell -File scripts/check.ps1`. Сборки:
-
-```powershell
-flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64
-```
-
-```powershell
-powershell -File scripts/package_windows.ps1
-```
-
-Ключи YouTube и нейросети необязательны, см. [docs/API_SETUP.md](docs/API_SETUP.md).
-
-## Подпись APK
-
-Без `android/key.properties` сборка подписывается отладочным ключом: для себя этого достаточно, для
-публикации нет. Свой ключ опишите в этом файле (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`).
-Файл и `*.jks` исключены из Git. В GitHub Actions ключ берётся из секретов `ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
-
-Лицензии библиотек: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Лицензия самого проекта не выбрана.
+Чужие библиотеки и их лицензии перечислены в [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Лицензия самого KoeShelf пока не выбрана.
