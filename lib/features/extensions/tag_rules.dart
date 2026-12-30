@@ -27,6 +27,18 @@ final _terms = RegExp(
   caseSensitive: false,
 );
 
+/// То же для группы внутри группы: в «Метки» → «C» смысл задаёт внешнее название.
+bool excludableIn(String filter, bool outer) => excludable(filter) || outer && !_terms.hasMatch(filter);
+
+/// Все списки и группы, из которых можно исключать, вместе с вложенными.
+Iterable<ExtFilter> excludables(List<ExtFilter> l, [bool outer = false]) sync* {
+  for (final f in l.where((f) => f.type == 'group' || f.type == 'select')) {
+    final own = excludableIn(f.name, outer);
+    if (own) yield f;
+    yield* excludables(f.items, own);
+  }
+}
+
 /// Что человек не хочет видеть на этом сайте. Сам сайт об этом не знает: лишнее убирает программа.
 class TagRules {
   TagRules([Iterable<String> tags = const [], Iterable<String> words = const []])
@@ -84,7 +96,7 @@ class TagRules {
   /// Что сайт исключит сам: [list] уходит ему, [rest] остаётся программе.
   ({List<ExtFilter> list, TagRules rest}) give(List<ExtFilter> filters) {
     final rest = copy(), out = [for (final f in filters) copyFilter(f)];
-    for (final g in out.where((f) => f.type == 'group' && excludable(f.name))) {
+    for (final g in excludables(out)) {
       for (final x in g.items.where((x) => x.type == 'tri' && has(x.name))) {
         x.value = 2;
         rest.drop(x.name);
@@ -96,7 +108,7 @@ class TagRules {
   /// Фильтры, где отмечен один этот пункт: так у сайта можно спросить всё, что надо убрать. null — пункта нет.
   static List<ExtFilter>? only(List<ExtFilter> filters, String tag) {
     final out = [for (final f in filters) copyFilter(f, clean: true)], key = tagKey(tag);
-    for (final f in out.where((f) => excludable(f.name))) {
+    for (final f in excludables(out)) {
       if (f.type == 'select') {
         final i = f.values.indexWhere((v) => tagKey(v) == key);
         if (i < 0 || i == f.base) continue;

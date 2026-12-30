@@ -170,6 +170,43 @@ void main() {
     await close(t);
   });
 
+  testWidgets('метки разложены по буквам: второй раз — исключить, счётчик виден снаружи', (t) async {
+    final e = FakeEngine(sources: const [ru])
+      ..filterList = () => [
+        ExtFilter(
+          'group',
+          'Tags',
+          items: [
+            ExtFilter('group', 'D', items: [ExtFilter('check', 'Drama', value: false)]),
+          ],
+        ),
+      ];
+    final l = e.catalog.toList();
+    e.tags = {
+      for (final m in l) m.url: [m == l[0] ? 'Drama' : 'Comedy'],
+    };
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    await t.tap(find.text('Фильтры'));
+    await settle(t);
+    await t.tap(find.text('Метки'));
+    await settle(t);
+    await t.tap(find.text('D'));
+    await settle(t);
+    for (var i = 0; i < 2; i++) {
+      await t.tap(find.widgetWithText(FilterChip, 'Драма'));
+      await settle(t);
+    }
+    expect(find.text('Метки: 1'), findsOneWidget);
+    await t.tap(find.text('Показать'));
+    await settle(t);
+    expect(find.text(l[0].title), findsNothing);
+    expect(find.text(l[1].title), findsWidgets);
+    await close(t);
+  });
+
   testWidgets('сайт обещал исключить, но не исключил: программа замечает и убирает сама', (t) async {
     final e = FakeEngine(sources: const [ru])
       ..filterList = () => [

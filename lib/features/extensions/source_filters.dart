@@ -252,13 +252,18 @@ class _SheetState extends State<_Sheet> {
     children: children,
   );
 
-  Widget _group(ExtFilter f) {
-    final names = filterLabels([for (final x in f.items) x.name]), own = excludable(f.name);
+  Widget _group(ExtFilter f, bool outer) {
+    final names = filterLabels([for (final x in f.items) x.name]), own = excludableIn(f.name, outer);
     final three = own || f.items.any((x) => x.type == 'tri');
     if (f.items.any((x) => x.type != 'check' && x.type != 'tri')) {
-      return _tile(f.name, changedFilters(f.items), [
+      final hidden = {
+        for (final g in excludables([f], outer))
+          for (final x in g.items)
+            if ((x.type == 'check' || x.type == 'tri') && rules.has(x.name)) x.name,
+      };
+      return _tile(f.name, changedFilters(f.items) + hidden.length, [
         for (final x in f.items)
-          if (!neverTag(x.name)) _one(x),
+          if (!neverTag(x.name)) _one(x, own),
       ]);
     }
     return _tile(
@@ -376,11 +381,11 @@ class _SheetState extends State<_Sheet> {
     ],
   );
 
-  Widget _one(ExtFilter f) {
+  Widget _one(ExtFilter f, [bool outer = false]) {
     final t = Theme.of(context);
     return switch (f.type) {
       'line' => const Divider(),
-      'select' when f.values.length > 2 && excludable(f.name) => _pick(f),
+      'select' when f.values.length > 2 && excludableIn(f.name, outer) => _pick(f),
       'select' => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: DropdownButtonFormField<int>(
@@ -456,7 +461,7 @@ class _SheetState extends State<_Sheet> {
           ),
         ],
       ),
-      'group' => _group(f),
+      'group' => _group(f, outer),
       _ => Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(f.name, style: t.textTheme.bodySmall),

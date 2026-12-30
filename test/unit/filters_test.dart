@@ -115,6 +115,28 @@ void main() {
     expect(excludable('Theme') && !excludable('Tags mode'), isTrue);
   });
 
+  test('метки по буквам: исключение видит вложенные группы, условия поиска — нет', () {
+    final l = [
+      ExtFilter(
+        'group',
+        'Tags',
+        items: [
+          ExtFilter(
+            'group',
+            'C',
+            items: [ExtFilter('tri', 'Crime', value: 0), ExtFilter('tri', 'Comedy', value: 0)],
+          ),
+          ExtFilter('select', 'Search mode', value: 0, values: ['And', 'Or', 'Crime']),
+        ],
+      ),
+    ];
+    expect([for (final f in excludables(l)) f.name], ['Tags', 'C']);
+    final g = TagRules(['Комедия']).give(l);
+    expect(g.rest.isEmpty, isTrue);
+    expect(g.list.single.items.first.items.last.value, 2);
+    expect(TagRules.only(l, 'Comedy')!.single.items.first.items.last.value, 1);
+  });
+
   test('исключение по типу: сайт про тип промолчал — так и сказано', () {
     final r = TagRules(['Manhwa']);
     expect(r.hides('Тест', ['Манхва', 'Драма']), isTrue);
