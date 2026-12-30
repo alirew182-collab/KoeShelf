@@ -18,9 +18,9 @@
 
 | Устройство | Файл |
 |---|---|
-| Android, большинство телефонов | [APK arm64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-android-arm64-debugkey.apk) |
-| Android, старые телефоны | [APK armv7](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-android-armv7-debugkey.apk) |
-| Windows 10 / 11 | [ZIP x64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.1/KoeShelf-1.4.1-windows-x64.zip) |
+| Android, большинство телефонов | [APK arm64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.2/KoeShelf-1.4.2-android-arm64-debugkey.apk) |
+| Android, старые телефоны | [APK armv7](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.2/KoeShelf-1.4.2-android-armv7-debugkey.apk) |
+| Windows 10 / 11 | [ZIP x64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.2/KoeShelf-1.4.2-windows-x64.zip) |
 
 На Windows распакуйте архив и запустите `koeshelf.exe`. На Android разрешите установку из этого источника: приложения нет в Google Play, и подпись у него отладочная.
 
