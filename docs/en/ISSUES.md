@@ -8,7 +8,7 @@ Who found it: SEC — security review, QA — tester, CR — product critic, DEV
 
 Statuses: OPEN → IN_PROGRESS → READY_FOR_REVIEW → VERIFIED. If the second check failed: REOPENED. DEFERRED means postponed on purpose, with the reason in the fix. Only the person who checked sets VERIFIED, not the author of the fix.
 
-Now: BLOCKED — 1, DEFERRED — 5, FIXED — 119, OPEN — 25, READY_FOR_REVIEW — 79, VERIFIED — 230.
+Now: BLOCKED — 1, DEFERRED — 5, FIXED — 119, OPEN — 26, READY_FOR_REVIEW — 79, VERIFIED — 230.
 
 ## P0. Blocks startup or damages data
 
@@ -3385,6 +3385,14 @@ Now: BLOCKED — 1, DEFERRED — 5, FIXED — 119, OPEN — 25, READY_FOR_REVIEW
 - **How to reproduce and what happened:** about 25 sites of 386
 - **Expected:** everything is checked
 - **Fix and evidence:** Otherwise such sites would be empty
+
+### QA-224. On a computer without a sound device the program may close after a second studio project
+
+- **Status:** OPEN
+- **Platform, module:** Windows; studio
+- **How to reproduce and what happened:** the test program on a server without sound: open and close a project, open and close a second one — 0xC0000005 in libmpv-2.dll
+- **Expected:** it works without sound
+- **Fix and evidence:** mpv contacts a Windows sound library that the system has already unloaded. In the tests CoIncrementMTAUsage helps. The crash was not triggered in the app itself: its window turns COM on differently. Check on a computer without sound and add the same call to windows/runner/main.cpp
 
 ## P4. Cosmetic
 
