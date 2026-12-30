@@ -32,7 +32,8 @@ Future<(ServerSocket, List<String>)> socks(int to, {String? user}) async {
         if (step == 2 && got.length > 6 && got[3] == 3 && got.length >= 7 + got[4]) {
           asked.add(utf8.decode(got.sublist(5, 5 + got[4])));
           final f = await Socket.connect('127.0.0.1', to);
-          f.listen(c.add, onDone: c.destroy, onError: (Object _) {});
+          // Именно close: destroy выбросил бы ещё не отправленный хвост.
+          f.listen(c.add, onDone: c.close, onError: (Object _) {});
           far = f;
           c.add([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]);
         }
