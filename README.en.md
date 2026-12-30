@@ -1,4 +1,9 @@
-<p align="center"><img src="docs/images/banner.png" alt="KoeShelf"></p>
+<p align="center"><img src="docs/images/en/banner.png" alt="KoeShelf"></p>
+
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-2b2f36?style=for-the-badge" alt="Читать на русском"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-E8A14D?style=for-the-badge" alt="Read in English"></a>
+</p>
 
 <p align="center">
   <a href="https://github.com/alirew182-collab/KoeShelf/releases/latest"><img src="https://img.shields.io/github/v/release/alirew182-collab/KoeShelf?style=flat-square&label=version&color=E8A14D" alt=""></a>
@@ -7,9 +12,7 @@
   <img src="https://img.shields.io/badge/Flutter-3.50.4-02569B?style=flat-square" alt="Flutter">
 </p>
 
-<p align="center"><a href="README.md">Русский</a> · <b>English</b></p>
-
-Manga, manhwa, manhua, light novels, anime and voice-overs in one app. No sign-up, no ads, no server of our own: your library stays on your device.
+Manga, manhwa, manhua, light novels, anime and narrations in one app. No sign-up, no ads, no server of our own: your library stays on your device.
 
 ## Download
 
@@ -21,15 +24,15 @@ Manga, manhwa, manhua, light novels, anime and voice-overs in one app. No sign-u
 
 On Windows, unpack the archive and run `koeshelf.exe`. On Android, allow installs from this source: the app is not on Google Play and is signed with a debug key.
 
-All earlier versions are in [releases](https://github.com/alirew182-collab/KoeShelf/releases). What changed: [CHANGELOG](docs/CHANGELOG.md) (in Russian).
+All earlier versions are in [releases](https://github.com/alirew182-collab/KoeShelf/releases). What changed: [CHANGELOG](docs/en/CHANGELOG.md).
 
 ## Screenshots
 
 | Home | Filters: include and exclude |
 |---|---|
-| ![](docs/images/home.png) | ![](docs/images/filters.png) |
-| **Access, dark theme** | **Voice-over studio** |
-| ![](docs/images/access.png) | ![](docs/images/studio.png) |
+| ![](docs/images/en/home.png) | ![](docs/images/en/filters.png) |
+| **Access, dark theme** | **Narration studio** |
+| ![](docs/images/en/access.png) | ![](docs/images/en/studio.png) |
 
 Covers are blurred on purpose.
 
@@ -43,7 +46,7 @@ Covers are blurred on purpose.
 
 **Watch**
 - Anime by season and episode, your own videos with audio track and subtitle choice.
-- Voice-over channels from YouTube in the official player.
+- Narration channels from YouTube in the official player.
 - Continue from where you stopped.
 
 **Together**
@@ -77,7 +80,7 @@ powershell -File scripts/link_plugins.ps1
 flutter run
 ```
 
-`scripts/access/build.sh` builds the Access tools; `scripts/package_android.ps1 -Public` and `scripts/package_windows.ps1 -Public` make the release files. More, in Russian: [architecture](docs/ARCHITECTURE.md), [environment](docs/ENVIRONMENT.md), [keys](docs/API_SETUP.md).
+`scripts/access/build.sh` builds the Access tools; `scripts/package_android.ps1 -Public` and `scripts/package_windows.ps1 -Public` make the release files. More: [architecture](docs/en/ARCHITECTURE.md), [environment](docs/en/ENVIRONMENT.md), [keys](docs/en/API_SETUP.md).
 
 ## Licences
 

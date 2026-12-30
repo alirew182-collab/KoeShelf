@@ -17,9 +17,13 @@ env:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Тесты проверяют и поведение самой Windows-версии, поэтому идут на Windows.
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      LIBMPV: ${{ github.workspace }}\build\mpv\libmpv-2.dll
     steps:
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
@@ -28,6 +32,14 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze --no-pub --no-fatal-infos
+      # Та же библиотека, что ставит media_kit при сборке; сумма сверяется.
+      - name: libmpv
+        shell: bash
+        run: |
+          mkdir -p build/mpv && cd build/mpv
+          curl -fsSL --retry 3 -o mpv.7z https://github.com/media-kit/libmpv-win32-video-build/releases/download/2023-09-24/mpv-dev-x86_64-20230924-git-652a1dd.7z
+          7z e -y mpv.7z libmpv-2.dll -r
+          echo "d5f0694b08c124e785d858d00082f3e3b158dd9138bfc48c0382bf1eb443a5fc *libmpv-2.dll" | sha256sum -c
       - run: flutter test --no-pub
 
 # Сборки делаются на своём компьютере: им нужны программы «Доступа» из scripts/access/build.sh.

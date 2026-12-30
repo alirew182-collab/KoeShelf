@@ -1,13 +1,16 @@
 <p align="center"><img src="docs/images/banner.png" alt="KoeShelf"></p>
 
 <p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-E8A14D?style=for-the-badge" alt="Читать на русском"></a>
+  <a href="README.en.md"><img src="https://img.shields.io/badge/English-2b2f36?style=for-the-badge" alt="Read in English"></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/alirew182-collab/KoeShelf/releases/latest"><img src="https://img.shields.io/github/v/release/alirew182-collab/KoeShelf?style=flat-square&label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&color=E8A14D" alt=""></a>
   <img src="https://img.shields.io/badge/Android-APK-3DDC84?style=flat-square" alt="Android">
   <img src="https://img.shields.io/badge/Windows-x64-0078D4?style=flat-square" alt="Windows">
   <img src="https://img.shields.io/badge/Flutter-3.50.4-02569B?style=flat-square" alt="Flutter">
 </p>
-
-<p align="center"><b>Русский</b> · <a href="README.en.md">English</a></p>
 
 Манга, манхва, маньхуа, ранобэ, аниме и озвучки в одном приложении. Без регистрации, рекламы и своего сервера: библиотека хранится у вас на устройстве.
 
