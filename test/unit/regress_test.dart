@@ -344,8 +344,7 @@ void main() {
 
   test('12 связь пропала при скачивании трёх глав', () async {
     final db = memoryDb();
-    var down = true;
-    final dio = fakeDio(FakeAdapter((_, _) => down ? throw const SocketException('нет сети') : jsonBody({})));
+    final dio = fakeDio(FakeAdapter((_, _) => throw const SocketException('нет сети')));
     final c = ProviderContainer(
       overrides: [
         dbProvider.overrideWithValue(db),

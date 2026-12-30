@@ -776,7 +776,7 @@ void main() {
     expect(find.text('Тест манга 2'), findsWidgets);
     final id = await live(t, () => r.open(e.catalog[1]));
     final l = await live(t, () => a.container.read(worksProvider).query(const CatalogFilter(), limit: 200));
-    expect((l as List<WorkCard>).map((c) => c.work.id), isNot(contains(id)));
+    expect(l.map((c) => c.work.id), isNot(contains(id)));
     await close(t);
   });
 

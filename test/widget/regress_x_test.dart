@@ -36,7 +36,7 @@ void main() {
     await settle(t, 25);
   }
 
-  for (final (w, scale) in [(360.0, 1.0), (393.0, 1.0), (412.0, 1.0)]) {
+  for (final w in [360.0, 393.0, 412.0]) {
     testWidgets('X1 назад в ленте, ширина $w', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       await open(t, 'cbz', zip({for (var i = 1; i <= 5; i++) '$i.png': png}), {

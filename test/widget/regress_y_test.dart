@@ -81,6 +81,7 @@ void main() {
     } catch (_) {}
   });
 
+  // ignore: unused_element
   Future<TestApp> read(
     WidgetTester t,
     String kind,

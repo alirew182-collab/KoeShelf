@@ -21,6 +21,7 @@ void main() {
       dir.deleteSync(recursive: true);
     } catch (_) {}
   });
+  // ignore: unused_element
   Future<void> open(WidgetTester t, String kind, List<int> bytes, Map<String, String> s, Size size) async {
     final f = File('${dir.path}/book.$kind')..writeAsBytesSync(bytes);
     final a = await pumpApp(t, settings: s, seeded: false, size: size);
