@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import 'engine.dart';
 import 'source_filters.dart';
+import 'tag_rules.dart';
 import 'source_trouble.dart';
 
 String mangaRoute(int work, String source) => '/manga/$work?source=$source';
@@ -33,7 +35,24 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   List<ExtFilter>? filters, clean;
 
   bool get inside => widget.top.isNotEmpty;
-  int get used => filters == null ? 0 : changedFilters(filters!);
+  int get used => (filters == null ? 0 : changedFilters(filters!)) + rules.count;
+
+  /// Что убирает сама программа. Запоминается для каждого сайта.
+  late var rules = TagRules.read(ref.read(settingsProvider).raw[TagRules.setting], widget.id);
+  Future<void> _keep(TagRules r) {
+    rules = r;
+    final s = ref.read(settingsProvider);
+    return ref
+        .read(settingsProvider.notifier)
+        .set(TagRules.setting, r.write(s.raw[TagRules.setting], widget.id));
+  }
+
+  /// Скрыто, не проверено (сайт не назвал жанры), пустых страниц подряд.
+  int hidden = 0, unsure = 0, dry = 0;
+  final _seen = <String>{};
+
+  /// Подряд много страниц, где всё исключено: дальше ищем только по просьбе.
+  bool get paused => dry >= 4;
 
   /// Слова, по которым показан список: набранное без «Найти» следующую страницу не меняет.
   String asked = '';
@@ -80,7 +99,8 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     setState(() {
       mode = m ?? mode;
       items = [];
-      page = 0;
+      _seen.clear();
+      page = hidden = unsure = dry = 0;
       end = loading = false;
       error = null;
     });
@@ -88,7 +108,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   }
 
   Future<void> _more() async {
-    if (loading || end) return;
+    if (loading || end || paused) return;
     final e = epoch;
     setState(() {
       loading = true;
@@ -105,10 +125,10 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
             filters: mode == ExtList.search ? filters : null,
           );
       if (e != epoch || !mounted) return;
-      final seen = {for (final m in items) m.url};
-      final fresh = r.items.where((m) => seen.add(m.url)).toList();
-      items = [...items, ...fresh];
+      final fresh = r.items.where((m) => _seen.add(m.url)).toList(), had = items.length;
+      if (!await _sift(fresh, e)) return;
       page++;
+      dry = items.length > had ? 0 : dry + 1;
       // Источник, который повторяет последнюю страницу, иначе крутил бы её вечно.
       end = !r.more || fresh.isEmpty;
     } catch (x) {
@@ -117,6 +137,40 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     }
     setState(() => loading = false);
     if (error == null && !end) _fill();
+  }
+
+  /// Показывает работы по мере проверки. false — список за это время сменили.
+  Future<bool> _sift(List<ExtManga> l, int e) async {
+    final engine = ref.read(extensionEngineProvider), r = rules;
+    var misses = 0;
+    for (var i = 0; i < l.length; i += 4) {
+      final part = l.sublist(i, min(i + 4, l.length));
+      final genres = await Future.wait([
+        for (final m in part)
+          if (m.genres.isNotEmpty || r.isEmpty)
+            Future<List<String>?>.value(m.genres)
+          // Уже ясно по названию, или сайт раз за разом не отвечает: не тревожим его.
+          else if (misses > 7 || r.hides(m.title, null) == true)
+            Future<List<String>?>.value()
+          else
+            TagMemory.of(engine, m),
+      ]);
+      if (e != epoch || !mounted) return false;
+      final pass = <ExtManga>[];
+      for (final (k, m) in part.indexed) {
+        if (genres[k] == null) {
+          if (r.hides(m.title, null) == null) misses++;
+        } else {
+          misses = 0;
+        }
+        final no = r.hides(m.title, genres[k]);
+        if (no != true) pass.add(m);
+        if (no == true) hidden++;
+        if (no == null) unsure++;
+      }
+      setState(() => items = [...items, ...pass]);
+    }
+    return true;
   }
 
   /// Большое окно вмещает страницу целиком: прокрутки нет, поэтому догружаем сами.
@@ -139,10 +193,10 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     setState(() => asking = false);
     final base = clean;
     if (base == null) return;
-    if (base.isEmpty) return toast(context, tr('У этого сайта нет фильтров.'));
     final f = await showSourceFilters(
       context,
       filters == null ? base : carryFilters(filters!, base).list,
+      rules.copy(),
       reload: ({bool quiet = false}) async {
         Future<List<ExtFilter>> ask() => ref.read(extensionEngineProvider).filters(widget.id);
         final l = quiet
@@ -153,8 +207,9 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       },
     );
     if (f == null || !mounted) return;
-    filters = changedFilters(f) == 0 ? null : f;
-    _search();
+    filters = changedFilters(f.filters) == 0 ? null : f.filters;
+    await _keep(f.rules);
+    if (mounted) _search();
   }
 
   Future<void> _open(ExtManga m) async {
@@ -269,6 +324,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                       TextButton(
                         onPressed: () {
                           filters = null;
+                          _keep(TagRules());
                           _search();
                         },
                         child: Text(tr('Сбросить')),
@@ -298,6 +354,20 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
             ),
           ),
         ),
+        if (hidden + unsure > 0)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(p, 0, p, 12),
+            sliver: SliverToBoxAdapter(
+              child: Text(
+                [
+                  if (hidden > 0) tr('Скрыто: {0}.', [hidden]),
+                  if (unsure > 0)
+                    tr('Сайт не назвал жанры или тип, поэтому показано как есть: {0}.', [unsure]),
+                ].join(' '),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
+          ),
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: p),
           sliver: SliverGrid.builder(
@@ -318,6 +388,17 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : error != null
                 ? SourceTrouble(error!, s, onRetry: _more, compact: items.isNotEmpty)
+                : paused
+                ? EmptyState(
+                    icon: Icons.filter_alt_off_outlined,
+                    title: tr('Почти всё здесь скрыто вашими фильтрами'),
+                    text: tr('Просмотрено страниц: {0}. Можно искать дальше или исключить меньше.', [page]),
+                    action: tr('Искать дальше'),
+                    onAction: () {
+                      dry = 0;
+                      _more();
+                    },
+                  )
                 : items.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off_rounded,

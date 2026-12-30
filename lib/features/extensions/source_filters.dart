@@ -5,6 +5,7 @@ import '../../core/text/normalize.dart';
 import 'engine.dart';
 import 'filter_names.dart';
 import 'proven.dart';
+import 'tag_rules.dart';
 
 /// Копия фильтров: «Отмена» не должна менять то, что уже применено. [clean] — без выбора человека.
 ExtFilter copyFilter(ExtFilter f, {bool clean = false}) =>
@@ -20,16 +21,18 @@ ExtFilter copyFilter(ExtFilter f, {bool clean = false}) =>
       ..up = clean ? f.baseUp : f.up;
 
 /// Фильтры самого источника. Возвращает новый список или null, если человек передумал.
-Future<List<ExtFilter>?> showSourceFilters(
+/// [rules] — что исключает сама программа, когда сайт этого не умеет.
+Future<({List<ExtFilter> filters, TagRules rules})?> showSourceFilters(
   BuildContext context,
-  List<ExtFilter> filters, {
+  List<ExtFilter> filters,
+  TagRules rules, {
   required Future<List<ExtFilter>?> Function({bool quiet}) reload,
-}) => showModalBottomSheet<List<ExtFilter>>(
+}) => showModalBottomSheet<({List<ExtFilter> filters, TagRules rules})>(
   context: context,
   isScrollControlled: true,
   useRootNavigator: true,
   showDragHandle: true,
-  builder: (_) => _Sheet([for (final f in filters) copyFilter(f)], reload),
+  builder: (_) => _Sheet([for (final f in filters) copyFilter(f)], rules, reload),
 );
 
 /// Вид списка без выбранных значений: по нему видно, что сайт дослал жанры.
@@ -93,16 +96,17 @@ int changedFilters(List<ExtFilter> l) {
 }
 
 class _Sheet extends StatefulWidget {
-  const _Sheet(this.filters, this.reload);
+  const _Sheet(this.filters, this.rules, this.reload);
 
   final Future<List<ExtFilter>?> Function({bool quiet}) reload;
   final List<ExtFilter> filters;
+  final TagRules rules;
   @override
   State<_Sheet> createState() => _SheetState();
 }
 
 class _SheetState extends State<_Sheet> {
-  late var filters = widget.filters;
+  late var filters = widget.filters, rules = widget.rules;
   bool loading = false;
 
   @override
@@ -133,6 +137,7 @@ class _SheetState extends State<_Sheet> {
       loading = true;
       filters = [for (final f in filters) copyFilter(f, clean: true)];
       find.clear();
+      rules = TagRules();
       round++;
     });
     final l = await widget.reload();
@@ -160,83 +165,223 @@ class _SheetState extends State<_Sheet> {
     }
   }
 
-  /// Жанры и метки кнопками: видно сразу много. Первое нажатие — обязательно, второе — без этого.
-  Widget _chip(ExtFilter f, String name) {
-    final c = Theme.of(context).colorScheme, no = f.type == 'tri' && f.value == 2;
+  /// Кнопка с тремя состояниями: всё равно, обязательно, без этого.
+  Widget _chip(String name, int state, VoidCallback next) {
+    final c = Theme.of(context).colorScheme, no = state == 2;
     return FilterChip(
       label: Text(
         name,
         style: no ? TextStyle(color: c.error, decoration: TextDecoration.lineThrough) : null,
       ),
       tooltip: no ? tr('без этого') : null,
-      selected: f.value == true || f.value == 1,
-      onSelected: (_) =>
-          setState(() => f.value = f.type == 'check' ? f.value != true : (((f.value as int?) ?? 0) + 1) % 3),
+      selected: state == 1,
+      onSelected: (_) => setState(next),
     );
   }
 
-  Widget _group(ExtFilter f) {
-    final used = changedFilters(f.items), names = filterLabels([for (final x in f.items) x.name]);
-    final label = {for (final (i, x) in f.items.indexed) x: names[i]};
-    final small = f.items.every((x) => x.type == 'check' || x.type == 'tri');
-    final q = normalize(find[f.name] ?? '');
-    bool on(ExtFilter x) => x.value == true || x.value == 1 || x.value == 2;
-    // Выбранное всегда на виду, даже если список длинный.
-    final can = f.items.where((x) => !neverTag(x.name)).toList();
-    final shown = f.items.length <= _few
+  /// Состояние пункта группы. [own] — исключает программа, если сайт умеет только отмечать.
+  int _state(ExtFilter x, bool own) => x.type == 'tri'
+      ? (x.value as int?) ?? 0
+      : x.value == true
+      ? 1
+      : own && rules.has(x.name)
+      ? 2
+      : 0;
+
+  void _turn(ExtFilter x, bool own) {
+    if (x.type == 'tri') {
+      x.value = (((x.value as int?) ?? 0) + 1) % 3;
+      return;
+    }
+    final was = _state(x, own);
+    x.value = was == 0;
+    was == 1 && own ? rules.add(x.name) : rules.drop(x.name);
+  }
+
+  /// Много кнопок сразу: подсказка, поиск в длинном списке, выбранное всегда на виду.
+  List<Widget> _chips(
+    String id,
+    String hint,
+    List<({String site, String label, int state, VoidCallback next})> all,
+  ) {
+    final q = normalize(find[id] ?? ''), small = Theme.of(context).textTheme.bodySmall;
+    final can = all.where((x) => !neverTag(x.site)).toList();
+    final shown = can.length <= _few
         ? can
-        : [...can.where(on), ...can.where((x) => !on(x) && normalize('${x.name} ${label[x]}').contains(q))];
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 12),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      title: Text(used == 0 ? filterLabel(f.name) : '${filterLabel(f.name)}: $used'),
-      children: small
-          ? [
-              if (f.items.any((x) => x.type == 'tri'))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    tr('Нажмите один раз — обязательно, второй — исключить.'),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-              if (f.items.length > _few) ...[
-                TextFormField(
-                  key: ValueKey('find $round ${f.name}'),
-                  initialValue: find[f.name],
-                  decoration: InputDecoration(
-                    prefixIcon: const Icon(Icons.search_rounded),
-                    hintText: tr('Найти в списке'),
-                    isDense: true,
-                  ),
-                  onChanged: (v) => setState(() => find[f.name] = v),
-                ),
-                const SizedBox(height: 12),
-              ],
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [for (final x in shown.take(_few)) _chip(x, label[x]!)],
-              ),
-              if (shown.isEmpty) Text(tr('Ничего не нашлось')),
-              if (shown.length > _few)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    tr('Ещё {0}: найдите по названию.', [shown.length - _few]),
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-            ]
-          : [for (final x in can) _one(x)],
+        : [
+            ...can.where((x) => x.state != 0),
+            ...can.where((x) => x.state == 0 && normalize('${x.site} ${x.label}').contains(q)),
+          ];
+    return [
+      if (hint.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(hint, style: small),
+        ),
+      if (can.length > _few) ...[
+        TextFormField(
+          key: ValueKey('find $round $id'),
+          initialValue: find[id],
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search_rounded),
+            hintText: tr('Найти в списке'),
+            isDense: true,
+          ),
+          onChanged: (v) => setState(() => find[id] = v),
+        ),
+        const SizedBox(height: 12),
+      ],
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [for (final x in shown.take(_few)) _chip(x.label, x.state, x.next)],
+      ),
+      if (shown.isEmpty) Text(tr('Ничего не нашлось')),
+      if (shown.length > _few)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(tr('Ещё {0}: найдите по названию.', [shown.length - _few]), style: small),
+        ),
+    ];
+  }
+
+  Widget _tile(String name, int used, List<Widget> children) => ExpansionTile(
+    tilePadding: EdgeInsets.zero,
+    childrenPadding: const EdgeInsets.only(bottom: 12),
+    expandedCrossAxisAlignment: CrossAxisAlignment.start,
+    title: Text(used == 0 ? filterLabel(name) : '${filterLabel(name)}: $used'),
+    children: children,
+  );
+
+  Widget _group(ExtFilter f) {
+    final names = filterLabels([for (final x in f.items) x.name]), own = excludable(f.name);
+    final three = own || f.items.any((x) => x.type == 'tri');
+    if (f.items.any((x) => x.type != 'check' && x.type != 'tri')) {
+      return _tile(f.name, changedFilters(f.items), [
+        for (final x in f.items)
+          if (!neverTag(x.name)) _one(x),
+      ]);
+    }
+    return _tile(
+      f.name,
+      changedFilters(f.items) + f.items.where((x) => x.type == 'check' && _state(x, own) == 2).length,
+      _chips(f.name, three ? tr('Нажмите один раз — обязательно, второй — исключить.') : '', [
+        for (final (i, x) in f.items.indexed)
+          (site: x.name, label: names[i], state: _state(x, own), next: () => _turn(x, own)),
+      ]),
     );
   }
+
+  /// Сайт ищет по одному пункту из списка, а исключить программа может сколько угодно.
+  Widget _pick(ExtFilter f) {
+    final names = filterLabels(f.values, options: true);
+    int state(int i) => i == f.value
+        ? 1
+        : rules.has(f.values[i])
+        ? 2
+        : 0;
+    final all = [
+      for (final (i, v) in f.values.indexed)
+        if (i != f.base)
+          (
+            site: v,
+            label: names[i],
+            state: state(i),
+            next: () {
+              final was = state(i);
+              if (was == 0) {
+                f.value = i;
+              } else if (was == 1) {
+                f.value = f.base;
+                rules.add(v);
+              } else {
+                rules.drop(v);
+              }
+            },
+          ),
+    ];
+    return _tile(
+      f.name,
+      all.where((x) => x.state != 0).length,
+      _chips(
+        f.name,
+        tr('Нажмите один раз — только это, второй — исключить. Исключить можно сколько угодно.'),
+        all,
+      ),
+    );
+  }
+
+  final _word = TextEditingController();
+
+  @override
+  void dispose() {
+    _word.dispose();
+    super.dispose();
+  }
+
+  void _addWord() {
+    final w = _word.text.trim();
+    if (w.isEmpty) return;
+    setState(() {
+      if (!rules.words.any((x) => normalize(x) == normalize(w))) rules.words.add(w);
+      _word.clear();
+    });
+  }
+
+  /// Всё, что исключает программа, одним списком: видно, что убрать, даже если пункта на сайте уже нет.
+  Widget _mine() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      TextField(
+        controller: _word,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _addWord(),
+        decoration: InputDecoration(
+          labelText: tr('Не показывать'),
+          hintText: tr('Жанр или слово из названия'),
+          suffixIcon: IconButton(
+            tooltip: tr('Добавить'),
+            icon: const Icon(Icons.add_rounded),
+            onPressed: _addWord,
+          ),
+        ),
+      ),
+      if (!rules.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final l in [rules.tags, rules.words])
+                for (final x in [...l])
+                  InputChip(
+                    label: Text(l == rules.tags ? filterLabel(x) : x),
+                    deleteButtonTooltipMessage: tr('Убрать'),
+                    onDeleted: () => setState(() => l.remove(x)),
+                  ),
+            ],
+          ),
+        ),
+      if (!rules.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(
+            tr(
+              'Если сайт не умеет исключать сам, программа проверит жанры каждой работы. Список появится медленнее.',
+            ),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+      const SizedBox(height: 8),
+    ],
+  );
 
   Widget _one(ExtFilter f) {
     final t = Theme.of(context);
     return switch (f.type) {
       'line' => const Divider(),
+      'select' when f.values.length > 2 && excludable(f.name) => _pick(f),
       'select' => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: DropdownButtonFormField<int>(
@@ -333,6 +478,7 @@ class _SheetState extends State<_Sheet> {
             controller: scroll,
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             children: [
+              _mine(),
               for (final (key, f) in _keyed())
                 if (!asksReset(f) && !neverTag(f.name)) KeyedSubtree(key: ValueKey(key), child: _one(f)),
               if (filters.any(asksReset))
@@ -355,7 +501,11 @@ class _SheetState extends State<_Sheet> {
               const SizedBox(width: 12),
               Expanded(
                 child: FilledButton(
-                  onPressed: () => Navigator.pop(context, filters),
+                  onPressed: () {
+                    // Слово дописали, но не нажали «плюс»: оно тоже считается.
+                    _addWord();
+                    Navigator.pop(context, (filters: filters, rules: rules));
+                  },
                   child: Text(tr('Показать')),
                 ),
               ),

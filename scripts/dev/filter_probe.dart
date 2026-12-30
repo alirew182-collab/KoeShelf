@@ -1,5 +1,6 @@
 // Проверка фильтров одного сайта: жанр и тип действительно меняют список. Названия работ в отчёт не идут.
 import 'package:koeshelf/features/extensions/engine.dart';
+import 'package:koeshelf/features/extensions/tag_rules.dart';
 import 'package:koeshelf/core/errors.dart';
 
 final _genre = RegExp(
@@ -96,6 +97,16 @@ Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) asyn
       }
       if (r[key] == 'работает') break;
     }
+  }
+  // Исключение силами программы: у работ, найденных по жанру, этот жанр должен узнаваться в карточке.
+  if (r['genre'] == 'работает') {
+    final f = await e.filters(source), what = _pick(f, _genre, _common)!;
+    final l = (await e.list(source, ExtList.search, filters: f)).items.take(4).toList();
+    final rules = TagRules()..add(what.substring(what.indexOf(' / ') + 3));
+    final got = [for (final m in l) rules.hides(m.title, await TagMemory.of(e, m))];
+    r['hide'] = '${got.where((x) => x == true).length}/${got.length}';
+    r['hide-unsure'] = got.where((x) => x == null).length;
+    r['hide-can'] = excludable(what.substring(0, what.indexOf(' / ')));
   }
   return r;
 }

@@ -2555,5 +2555,14 @@
   "По алфавиту": "Alphabetical",
   "Недавно обновлённые": "Recently updated",
   "Сайт пока не прислал жанры.": "The site has not sent its genres yet.",
-  "Спросить ещё раз": "Ask again"
+  "Спросить ещё раз": "Ask again",
+  "Скрыто: {0}.": "Hidden: {0}.",
+  "Сайт не назвал жанры или тип, поэтому показано как есть: {0}.": "Shown as is because the site did not name their genres or type: {0}.",
+  "Почти всё здесь скрыто вашими фильтрами": "Your filters hide almost everything here",
+  "Просмотрено страниц: {0}. Можно искать дальше или исключить меньше.": "Pages checked: {0}. Keep looking or exclude less.",
+  "Искать дальше": "Keep looking",
+  "Нажмите один раз — только это, второй — исключить. Исключить можно сколько угодно.": "Tap once for only this, twice to exclude it. You can exclude as many as you like.",
+  "Не показывать": "Do not show",
+  "Жанр или слово из названия": "A genre or a word from the title",
+  "Если сайт не умеет исключать сам, программа проверит жанры каждой работы. Список появится медленнее.": "If the site cannot exclude, the app checks the genres of every title. The list will appear more slowly."
 }

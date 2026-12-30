@@ -113,6 +113,59 @@ void main() {
     await close(t);
   });
 
+  testWidgets('сайт не умеет исключать: программа сама убирает жанры, тип и слова и помнит это', (t) async {
+    final e = FakeEngine(sources: const [ru])
+      ..filterList = () => [
+        ExtFilter('select', 'Genre', value: 0, values: ['All', 'Action (12)', 'Drama']),
+        ExtFilter('group', 'Tags', items: [ExtFilter('check', 'Harem', value: false)]),
+        ExtFilter('select', 'Order by', value: 0, values: ['Popular', 'A-Z', 'New']),
+      ];
+    final l = e.catalog.take(3).toList();
+    e.tags = {
+      l[0].url: ['Боевик'],
+      l[1].url: ['Комедия'],
+      if (l.length > 2) l[2].url: [],
+    };
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.text(l[0].title), findsWidgets);
+    expect(
+      e.asked.where((x) => x.contains('details')),
+      isEmpty,
+      reason: 'без исключений карточки не спрашиваем',
+    );
+    await t.tap(find.text('Фильтры'));
+    await settle(t);
+    await t.tap(find.text('Жанры'));
+    await settle(t);
+    final chip = find.widgetWithText(FilterChip, 'Боевик (12)');
+    await t.tap(chip);
+    await settle(t);
+    await t.tap(chip);
+    await settle(t);
+    // «Порядок» остаётся обычным списком: исключать там нечего.
+    expect(find.text('Порядок'), findsWidgets);
+    await t.tap(find.text('Показать'));
+    await settle(t);
+    expect(find.text(l[0].title), findsNothing);
+    expect(find.text(l[1].title), findsWidgets);
+    expect(find.textContaining('Скрыто: 1.'), findsOneWidget);
+    expect(find.text('Фильтры: 1'), findsOneWidget);
+    // Другой вход на тот же сайт: исключение на месте.
+    go(t, '/');
+    await settle(t);
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.text(l[0].title), findsNothing);
+    await t.tap(find.text('Сбросить'));
+    await settle(t);
+    expect(find.text(l[0].title), findsWidgets);
+    expect(a.container.read(settingsProvider).raw['site_hide'], isNull);
+    await close(t);
+  });
+
   testWidgets('жанры, которых сразу нет, приходят сами; выбор не сбивается; в длинном списке есть поиск', (
     t,
   ) async {
@@ -142,16 +195,16 @@ void main() {
     await settle(t);
     expect(find.text('Жанры загружаются с сайта…'), findsOneWidget);
     expect(find.textContaining('Нажмите «Сбросить»'), findsNothing);
-    await t.tap(find.text('Все'));
+    await t.tap(find.text('Тест тип'));
     await settle(t);
-    await t.tap(find.text('Манхва').last);
+    await t.tap(find.widgetWithText(FilterChip, 'Манхва'));
     await settle(t);
     late = true;
     for (var i = 0; i < 6 && find.text('Тест жанры').evaluate().isEmpty; i++) {
       await t.pump(const Duration(seconds: 1));
     }
     await settle(t);
-    expect(find.text('Манхва'), findsOneWidget, reason: 'выбранное до прихода жанров на месте');
+    expect(find.text('Тест тип: 1'), findsOneWidget, reason: 'выбранное до прихода жанров на месте');
     await t.tap(find.text('Тест жанры'));
     await settle(t);
     expect(find.text('Метка 250'), findsNothing);

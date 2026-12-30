@@ -97,6 +97,9 @@ class FakeEngine implements ExtensionEngine {
       if (installed.contains(s.id)) ExtSource.of({...s.toJson(), 'pkg': 'test.${s.id}'}),
   ];
 
+  /// Жанры, которые сайт называет только в карточке; список их не отдаёт.
+  Map<String, List<String>> tags = const {};
+
   /// Свои фильтры теста и то, что в итоге ушло на сайт.
   List<ExtFilter> Function()? filterList;
   List<ExtFilter>? sent;
@@ -167,7 +170,14 @@ class FakeEngine implements ExtensionEngine {
       items: [
         for (final m in catalog)
           if (m.title.toLowerCase().contains(query.toLowerCase()))
-            ExtManga(source, m.url, m.title, about: m.about, genres: m.genres, status: m.status),
+            ExtManga(
+              source,
+              m.url,
+              m.title,
+              about: m.about,
+              genres: tags.containsKey(m.url) ? const [] : m.genres,
+              status: m.status,
+            ),
       ],
       more: false,
     );
@@ -176,6 +186,10 @@ class FakeEngine implements ExtensionEngine {
   @override
   Future<ExtManga> details(String source, String url, String title) async {
     _check(source, 'details');
+    if (tags[url] case final g?) {
+      final m = catalog.firstWhere((m) => m.url == url);
+      return ExtManga(source, url, m.title, genres: g);
+    }
     return catalog.firstWhere((m) => m.url == url);
   }
 

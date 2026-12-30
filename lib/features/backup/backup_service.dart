@@ -58,6 +58,8 @@ class BackupService {
     'onboarded',
     // Согласие даёт человек, а не чужой файл.
     'adult_ok',
+    // По исключённым жанрам видно, что человек читает.
+    'site_hide',
     'ai_on',
     'ai_text_ok',
     'reader_translate',
