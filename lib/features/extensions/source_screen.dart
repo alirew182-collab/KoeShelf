@@ -62,7 +62,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   final _out = <String>{};
 
   /// Много страниц, где почти всё исключено: дальше ищем только по просьбе.
-  bool get paused => !end && (dry >= 4 || asks >= 120);
+  bool get paused => !end && (dry >= 4 || asks >= 120 || strict && blocked);
 
   /// Что ушло сайту и что осталось проверить самим.
   List<ExtFilter>? sent;
@@ -121,6 +121,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       items = [];
       _seen.clear();
       _out.clear();
+      _parts = null;
       page = hidden = unsure = failed = dry = asks = misses = 0;
       end = loading = false;
       error = null;
@@ -155,25 +156,52 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     if (error == null && !end) _fill();
   }
 
+  /// Разделы, которые сайт отдаёт честно. null — ещё не проверяли.
+  Set<String>? _parts;
+
   /// Карточка не всегда называет свой раздел. Поэтому спрашиваем у сайта и сами исключённые разделы.
   Future<void> _subtract(List<ExtManga> fresh) async {
-    final tags = rules.tags.take(6).toList(), n = page + 1, engine = ref.read(extensionEngineProvider);
+    final tags = (_parts ?? rules.tags.take(6)).toList(), n = page + 1, e = epoch, words = asked;
     if (tags.isEmpty || fresh.isEmpty || blocked) return;
-    final words = asked;
+    final repo = ref.read(extensionsProvider);
+    Future<Set<String>?> urls(List<ExtFilter> f) async {
+      asks++;
+      try {
+        final r = await repo
+            .list(widget.id, ExtList.search, page: n, query: words, filters: f)
+            .timeout(const Duration(seconds: 20));
+        return {for (final m in r.items) m.url};
+      } catch (_) {
+        return null;
+      }
+    }
+
     try {
-      final base = clean ??= await engine.filters(widget.id);
-      await Future.wait([
-        for (final t in tags)
-          if (TagRules.only(base, t) case final f?)
-            engine
-                .list(widget.id, ExtList.search, page: n, query: words, filters: f)
-                .timeout(const Duration(seconds: 20))
-                .then((r) {
-                  final l = {for (final m in r.items) m.url};
-                  // Совпало всё — сайт фильтр не понял и прислал обычный список.
-                  if (!fresh.every((m) => l.contains(m.url))) _out.addAll(l);
-                }, onError: (_) {}),
+      final engine = ref.read(extensionEngineProvider);
+      var base = clean ??= await engine.filters(widget.id);
+      // Жанры приходят позже: первый ответ мог быть без них.
+      if (tags.any((t) => TagRules.only(base, t) == null)) base = clean = await engine.filters(widget.id);
+      final only = {for (final t in tags) t: ?TagRules.only(base, t)};
+      if (only.isEmpty) return;
+      final got = await Future.wait([
+        // Обычный список рядом: сайт, который пункта не понял, пришлёт на просьбу почти то же самое.
+        _parts == null ? urls([for (final f in base) copyFilter(f, clean: true)]) : Future.value(null),
+        for (final f in only.values) urls(f),
       ]);
+      if (e != epoch || !mounted) return;
+      if (_parts == null) {
+        final plain = got[0];
+        if (plain == null) return;
+        _parts = {
+          for (final (i, t) in only.keys.indexed)
+            if (got[i + 1] case final l?
+                when l.where(plain.contains).length < .8 * max(l.length, plain.length))
+              t,
+        };
+      }
+      for (final (i, t) in only.keys.indexed) {
+        if (_parts!.contains(t)) _out.addAll(got[i + 1] ?? const {});
+      }
       // Сайт обещал исключить сам, а исключённое осталось: дальше проверяем всё.
       if (fresh.any((m) => _out.contains(m.url))) rest = rules;
     } catch (_) {
@@ -196,6 +224,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
               r.hides(m.title, null) != true &&
               (!blocked || TagMemory.has(m)),
       ];
+      final known = [for (final m in part) TagMemory.has(m)];
       asks += part.indexed.where((x) => ask[x.$1] && !TagMemory.has(x.$2)).length;
       final genres = await Future.wait([
         for (final (k, m) in part.indexed)
@@ -204,7 +233,8 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       if (e != epoch || !mounted) return false;
       final pass = <ExtManga>[];
       for (final (k, m) in part.indexed) {
-        if (ask[k]) misses = genres[k] == null ? misses + 1 : 0;
+        // Ответ из памяти не значит, что сайт снова отвечает.
+        if (ask[k] && !known[k]) misses = genres[k] == null ? misses + 1 : 0;
         final no = _out.contains(m.url) ? true : r.hides(m.title, genres[k]);
         // Запретное скрываем молча и всегда: к выбору человека это не относится.
         if (TagRules().hides(m.title, genres[k]) == true) continue;
@@ -464,21 +494,37 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                 ? SourceTrouble(error!, s, onRetry: _more, compact: items.isNotEmpty)
                 : paused
                 ? EmptyState(
-                    icon: Icons.filter_alt_off_outlined,
-                    title: tr('Почти всё здесь скрыто вашими фильтрами'),
-                    text: tr('Просмотрено страниц: {0}. Можно искать дальше или исключить меньше.', [page]),
+                    icon: blocked ? Icons.cloud_off_outlined : Icons.filter_alt_off_outlined,
+                    title: blocked
+                        ? tr('Сайт перестал отвечать на проверку')
+                        : dry >= 4 && hidden > 0
+                        ? tr('Почти всё здесь скрыто вашими фильтрами')
+                        : tr('Показать ещё?'),
+                    text: blocked
+                        ? tr('Непроверенное с сайтов 18+ мы не показываем. Подождите минуту и продолжите.')
+                        : dry >= 4 && hidden > 0
+                        ? tr('Просмотрено страниц: {0}. Можно искать дальше или исключить меньше.', [page])
+                        : tr(
+                            'Программа проверила много работ подряд и остановилась, чтобы не нагружать сайт.',
+                          ),
                     action: tr('Искать дальше'),
                     onAction: () {
-                      dry = asks = 0;
+                      dry = asks = misses = 0;
                       _more();
                     },
                   )
                 : items.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off_rounded,
-                    title: hidden > 0 ? tr('Всё найденное скрыто вашими фильтрами') : tr('Ничего не нашлось'),
+                    title: hidden > 0
+                        ? tr('Всё найденное скрыто вашими фильтрами')
+                        : failed > 0
+                        ? tr('Не удалось проверить найденное')
+                        : tr('Ничего не нашлось'),
                     text: hidden > 0
                         ? tr('Откройте «Фильтры» и уберите что-нибудь из исключённого.')
+                        : failed > 0
+                        ? tr('Сайт не ответил. Проверьте интернет и попробуйте ещё раз.')
                         : tr('Попробуйте название на другом языке или часть названия.'),
                   )
                 : const SizedBox.shrink(),

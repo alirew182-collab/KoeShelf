@@ -459,8 +459,22 @@ class ExtensionsRepository extends ChangeNotifier {
     List<ExtFilter>? filters,
   }) async {
     final f = filters == null ? null : await _fresh(source, filters);
-    return _watch(source, () => engine.list(source, mode, page: page, query: query, filters: f), whole: true);
+    final r = await _watch(
+      source,
+      () => engine.list(source, mode, page: page, query: query, filters: f),
+      whole: true,
+    );
+    // Что запретно уже по названию или жанрам из списка, не попадает ни на один экран.
+    return (
+      items: [
+        for (final m in r.items)
+          if (!_never(m)) m,
+      ],
+      more: r.more,
+    );
   }
+
+  static bool _never(ExtManga m) => TagRules().hides(m.title, m.genres) == true;
 
   /// Выбор уходит на сайт по номерам пунктов, поэтому сначала сверяем его с тем, что есть на сайте сейчас.
   Future<List<ExtFilter>> _fresh(String source, List<ExtFilter> chosen) async {
@@ -528,6 +542,7 @@ class ExtensionsRepository extends ChangeNotifier {
     } catch (_) {
       // Описание не пришло — карточка откроется с тем, что было в списке.
     }
+    if (_never(m) || _never(d)) throw extError('never', '');
     final title = d.title.trim().isEmpty ? m.title : d.title;
     final same = await _same(title, key);
     if (same != null) {
@@ -573,6 +588,7 @@ class ExtensionsRepository extends ChangeNotifier {
 
   /// Читать это произведение из этого источника. Прежняя связь с тем же источником заменяется.
   Future<void> link(int workId, ExtManga m) => db.transaction(() async {
+    if (_never(m)) throw extError('never', '');
     final key = 'ext:${m.source}';
     await (db.delete(db.workExternalIds)..where((t) => t.workId.equals(workId) & t.source.equals(key))).go();
     await db

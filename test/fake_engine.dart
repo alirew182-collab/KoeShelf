@@ -105,6 +105,9 @@ class FakeEngine implements ExtensionEngine {
   List<ExtFilter> Function()? filterList;
   List<ExtFilter>? sent;
   final sentAll = <List<ExtFilter>>[];
+
+  /// Ответ на список с фильтрами. null — обычный список, как у сайта, который фильтр не понял.
+  List<ExtManga>? Function(List<ExtFilter> f)? only;
   @override
   Future<List<ExtFilter>> filters(String source) async =>
       filterList?.call() ??
@@ -169,6 +172,9 @@ class FakeEngine implements ExtensionEngine {
     _check(source, 'list');
     sent = filters;
     if (filters != null) sentAll.add(filters);
+    if (filters != null) {
+      if (only?.call(filters) case final l?) return (items: l, more: false);
+    }
     return (
       items: [
         for (final m in catalog)

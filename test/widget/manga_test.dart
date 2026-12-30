@@ -232,6 +232,32 @@ void main() {
     await close(t);
   });
 
+  testWidgets('карточка раздел не называет: вычитается список раздела; непонятый фильтр не прячет лишнего', (
+    t,
+  ) async {
+    final e = FakeEngine(sources: const [ru])
+      ..filterList = () => [
+        ExtFilter('group', 'Categories', items: [ExtFilter('check', 'Drama', value: false)]),
+      ];
+    final l = e.catalog.toList();
+    e.tags = {
+      for (final m in l) m.url: ['Цветное'],
+    };
+    e.only = (f) => f.single.items.single.value == true ? [l[0]] : null;
+    final a = await pumpApp(t, engine: e, settings: {'site_hide': '{"11":{"t":["Drama"],"w":[]}}'});
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.text(l[0].title), findsNothing);
+    expect(find.text(l[1].title), findsWidgets);
+    // Сайт пункта не понял: на просьбу пришло то же, что и без неё.
+    e.only = null;
+    await t.tap(find.text('Популярное'));
+    await settle(t);
+    expect(find.text(l[0].title), findsWidgets);
+    await close(t);
+  });
+
   testWidgets('сайт обещал исключить, но не исключил: программа замечает и убирает сама', (t) async {
     final e = FakeEngine(sources: const [ru])
       ..filterList = () => [

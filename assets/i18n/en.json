@@ -2587,5 +2587,11 @@
   "Готовка": "Cooking",
   "Армия": "Military",
   "По точности совпадения": "Relevance",
-  "Не удалось проверить, поэтому не показано: {0}.": "Could not check, so not shown: {0}."
+  "Не удалось проверить, поэтому не показано: {0}.": "Could not check, so not shown: {0}.",
+  "Сайт перестал отвечать на проверку": "The site stopped answering checks",
+  "Показать ещё?": "Show more?",
+  "Непроверенное с сайтов 18+ мы не показываем. Подождите минуту и продолжите.": "We do not show unchecked titles from 18+ sites. Wait a minute and continue.",
+  "Программа проверила много работ подряд и остановилась, чтобы не нагружать сайт.": "The app checked many titles in a row and paused to avoid overloading the site.",
+  "Не удалось проверить найденное": "Could not check the results",
+  "Сайт не ответил. Проверьте интернет и попробуйте ещё раз.": "The site did not answer. Check your internet and try again."
 }
