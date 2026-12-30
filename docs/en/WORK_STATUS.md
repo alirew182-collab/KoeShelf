@@ -10,7 +10,7 @@ Full run for 1.4.4: 932 passed, 12 skipped (live checks), 0 failed.
 | Stage | State |
 |---|---|
 | 0. Audit | Done: [AUDIT.md](AUDIT.md) |
-| 1. Mihon sources | Done. Counting 18+, 1247 sites on Windows and 1317 on Android opened without signing in, plus 66 on each through Access. Genres and type were checked live on Windows. Android means the emulator. See [MIHON_INTEGRATION.md](MIHON_INTEGRATION.md) |
+| 1. Mihon sources | Done. Counting 18+, 1234 sites on Windows (30 December 2026) and 1317 on Android (29 December 2026) opened without signing in, plus 69 and 66 through Access. Genres and type were checked live on Windows. Android means the emulator. See [MIHON_INTEGRATION.md](MIHON_INTEGRATION.md) |
 | 2. Interface | Reviewed from screenshots, the critic's remarks fixed. See [SIMPLICITY_AUDIT.md](SIMPLICITY_AUDIT.md) |
 | 3. Rooms | Done, tests passed. You can start from a title page. See [SHARED_READING.md](SHARED_READING.md) |
 | 4. Shared browser | Checked in two windows on one computer. Screen sharing only from Windows |
