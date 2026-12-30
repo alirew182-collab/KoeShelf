@@ -154,7 +154,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
 
   /// Карточка не всегда называет свой раздел. Поэтому спрашиваем у сайта и сами исключённые разделы.
   Future<void> _subtract(List<ExtManga> fresh) async {
-    final tags = rest.tags.take(6).toList(), n = page + 1, engine = ref.read(extensionEngineProvider);
+    final tags = rules.tags.take(6).toList(), n = page + 1, engine = ref.read(extensionEngineProvider);
     if (tags.isEmpty || fresh.isEmpty || blocked) return;
     final words = asked;
     try {
@@ -171,6 +171,8 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                   if (!fresh.every((m) => l.contains(m.url))) _out.addAll(l);
                 }, onError: (_) {}),
       ]);
+      // Сайт обещал исключить сам, а исключённое осталось: дальше проверяем всё.
+      if (fresh.any((m) => _out.contains(m.url))) rest = rules;
     } catch (_) {
       // Останется проверка по карточкам.
     }
@@ -178,8 +180,10 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
 
   /// Показывает работы по мере проверки. false — список за это время сменили.
   Future<bool> _sift(List<ExtManga> l, int e) async {
-    final engine = ref.read(extensionEngineProvider), r = rest;
+    final engine = ref.read(extensionEngineProvider);
     for (var i = 0; i < l.length; i += 4) {
+      // Не каждый сайт исключает честно: первые восемь работ сверяем всегда.
+      final r = page == 0 && i < 8 ? rules : rest;
       final part = l.sublist(i, min(i + 4, l.length));
       // Жанры не нужны, если исключать нечего или всё ясно по названию.
       final ask = [
@@ -201,7 +205,8 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
         final no = _out.contains(m.url) ? true : r.hides(m.title, genres[k]);
         if (no != true) pass.add(m);
         if (no == true) hidden++;
-        if (no == null) genres[k] == null ? failed++ : unsure++;
+        if (no == true) rest = rules;
+        if (no == null && rest.hides(m.title, genres[k]) == null) genres[k] == null ? failed++ : unsure++;
       }
       setState(() => items = [...items, ...pass]);
     }

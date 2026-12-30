@@ -107,6 +107,14 @@ void main() {
     expect(l[1].value, 0, reason: 'выбор человека не тронут');
   });
 
+  test('названия фильтров MangaDex, турецкие и с ошибкой сайта — на языке программы', () {
+    expect(filterLabel('Original language'), 'Язык оригинала');
+    expect(filterLabel('Yetişkin İçerik'), 'Материалы 18+');
+    expect(filterLabel('Колличество глав'), 'Количество глав');
+    expect(filterLabel('Relevance', option: true), 'По точности совпадения');
+    expect(excludable('Theme') && !excludable('Tags mode'), isTrue);
+  });
+
   test('исключение по типу: сайт про тип промолчал — так и сказано', () {
     final r = TagRules(['Manhwa']);
     expect(r.hides('Тест', ['Манхва', 'Драма']), isTrue);

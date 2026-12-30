@@ -227,6 +227,12 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
       builder: (context, _) {
         final q = normalize(_find.text), want = ref.watch(settingsProvider).mangaLangs;
         bool mine(Ext x) => fitsLangs(r.langsOf(x), want);
+        // У одного сайта бывает полсотни языков: показываем выбранные. Если таких у сайта нет — все.
+        final fit = {for (final s in inLangs(r.sources, want)) s.pkg};
+        final joined = [
+          for (final s in r.sources)
+            if (!fit.contains(s.pkg) || fitsLangs([s.lang], want)) s,
+        ];
         // На виду только сайты, которые у нас открылись без входа. Остальные — под кнопкой или по названию.
         bool shown(Ext x) => _tested(x) || !_main(x);
         final counts = <String, int>{};
@@ -355,7 +361,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   ),
                 ),
               if (r.sources.isNotEmpty) SectionHeader(tr('Подключены')),
-              for (final s in r.sources)
+              for (final s in joined)
                 ListTile(
                   contentPadding: EdgeInsets.symmetric(horizontal: p),
                   leading: Icon(
@@ -381,6 +387,16 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                     onPressed: () => context.push(sourceSettingsRoute(s)),
                   ),
                   onTap: () => context.push('/source/${s.id}'),
+                ),
+              if (joined.length < r.sources.length)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(p, 4, p, 12),
+                  child: Text(
+                    tr('Ещё на других языках: {0}. Чтобы увидеть их, добавьте язык выше.', [
+                      r.sources.length - joined.length,
+                    ]),
+                    style: t.textTheme.bodySmall,
+                  ),
                 ),
               if (repos.isEmpty && !loading && ready)
                 Padding(

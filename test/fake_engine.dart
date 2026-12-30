@@ -104,6 +104,7 @@ class FakeEngine implements ExtensionEngine {
   /// Свои фильтры теста и то, что в итоге ушло на сайт.
   List<ExtFilter> Function()? filterList;
   List<ExtFilter>? sent;
+  final sentAll = <List<ExtFilter>>[];
   @override
   Future<List<ExtFilter>> filters(String source) async =>
       filterList?.call() ??
@@ -167,6 +168,7 @@ class FakeEngine implements ExtensionEngine {
   }) async {
     _check(source, 'list');
     sent = filters;
+    if (filters != null) sentAll.add(filters);
     return (
       items: [
         for (final m in catalog)

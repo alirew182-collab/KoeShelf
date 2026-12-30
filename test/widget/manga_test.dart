@@ -170,7 +170,7 @@ void main() {
     await close(t);
   });
 
-  testWidgets('сайт умеет исключать: просьба уходит ему, а в «Популярном» убирает программа', (t) async {
+  testWidgets('сайт обещал исключить, но не исключил: программа замечает и убирает сама', (t) async {
     final e = FakeEngine(sources: const [ru])
       ..filterList = () => [
         ExtFilter(
@@ -200,9 +200,11 @@ void main() {
     await settle(t);
     await t.tap(find.text('Показать'));
     await settle(t);
-    expect(e.sent!.single.items.first.value, 2);
+    expect(e.sentAll.first.single.items.first.value, 2);
     expect(find.text('Фильтры: 1'), findsOneWidget);
-    expect(e.asked.where((x) => x.contains('details')), isEmpty, reason: 'сайт исключил сам');
+    expect(find.text(l[0].title), findsNothing, reason: 'сайт прислал исключённое');
+    expect(find.text(l[1].title), findsWidgets);
+    expect(find.text('Скрыто: 1.'), findsOneWidget);
     await t.tap(find.text('Популярное'));
     await settle(t);
     expect(find.text('Фильтры: 1'), findsOneWidget);

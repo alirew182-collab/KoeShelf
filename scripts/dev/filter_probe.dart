@@ -119,5 +119,23 @@ Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) asyn
           )).items.where((m) => l.any((x) => x.url == m.url)).length;
     r['hide-can'] = excludable(what.substring(0, what.indexOf(' / ')));
   }
+  // Исключение силами сайта: работы исключённого раздела не должны остаться в списке.
+  for (final key in ['genre', 'type']) {
+    final what = r['$key-what'] as String?;
+    if (what == null || r[key] != 'работает') continue;
+    final rules = TagRules()..add(what.substring(what.indexOf(' / ') + 3));
+    final give = rules.give(await e.filters(source));
+    if (!give.rest.isEmpty) continue;
+    try {
+      final only = TagRules.only(await e.filters(source), what.substring(what.indexOf(' / ') + 3))!;
+      final bad = {for (final m in (await e.list(source, ExtList.search, filters: only)).items) m.url};
+      final l = (await e.list(source, ExtList.search, filters: give.list)).items;
+      r['$key-own'] = '${l.where((m) => bad.contains(m.url)).length}/${l.length}';
+      final said = [for (final m in l.take(6)) rules.hides(m.title, await TagMemory.of(e, m))];
+      r['$key-own-cards'] = '${said.where((x) => x == true).length}/${said.length}';
+    } catch (x) {
+      r['$key-own'] = 'ошибка ${'$x'.split('\n').first}';
+    }
+  }
   return r;
 }

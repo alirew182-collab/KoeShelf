@@ -35,7 +35,7 @@ final _plain = {
 };
 
 /// Латиница без ударений: «acción» и «accion» — одно слово.
-String foldMarks(String s) => s.split('').map((c) => _plain[c] ?? c).join();
+String foldMarks(String s) => s.split('').map((c) => _plain[c] ?? (c == '\u0307' ? '' : c)).join();
 
 String? _known(String s) => switch (s) {
   'жанры' ||
@@ -48,11 +48,32 @@ String? _known(String s) => switch (s) {
   '题材' ||
   '類型' ||
   'genres filter' ||
-  'жанр' => tr('Жанры'),
-  'метки' || 'tags' || 'tag' || 'теги' || 'etiquetas' => tr('Метки'),
-  'тип' || 'type' || 'types' || 'tipo' || 'tipe' || 'tipos' => tr('Тип'),
+  'жанр' ||
+  'turler' ||
+  'tur' ||
+  'ジャンル' ||
+  '장르' ||
+  'แนว' ||
+  'жанри' ||
+  'التصنيفات' => tr('Жанры'),
+  'метки' || 'tags' || 'tag' || 'теги' || 'etiquetas' || '标签' => tr('Метки'),
+  'тип' || 'type' || 'types' || 'tipo' || 'tipe' || 'tipos' || 'النوع' || 'ประเภท' => tr('Тип'),
   'формат' || 'format' || 'formats' || 'formato' => tr('Формат'),
-  'состояние' || 'status' || 'estado' || 'statut' || 'الحالة' || 'статус' || 'durum' => tr('Состояние'),
+  'состояние' ||
+  'status' ||
+  'estado' ||
+  'statut' ||
+  'الحالة' ||
+  'статус' ||
+  'durum' ||
+  'trang thai' ||
+  'tinh trang' ||
+  '进度' ||
+  '状态' ||
+  'สถานะ' ||
+  '상태' ||
+  'статус тайтла' ||
+  'статус выхода' => tr('Состояние'),
   'порядок' ||
   'order by' ||
   'sort by' ||
@@ -64,20 +85,56 @@ String? _known(String s) => switch (s) {
   '排序' ||
   'sort order' ||
   'сортировка' ||
-  'сортировать по' => tr('Порядок'),
-  'автор' || 'author' || 'autor' || 'authors' || 'auteur' => tr('Автор'),
-  'художник' || 'artist' || 'artista' || 'artists' || 'artiste' => tr('Художник'),
+  'сортировать по' ||
+  'siralama' ||
+  'sirala' ||
+  'sap xep' ||
+  'sap xep theo' ||
+  'ordina per' ||
+  '并び替え' ||
+  '並び替え' ||
+  '정렬' ||
+  'الترتيب' => tr('Порядок'),
+  'автор' || 'author' || 'autor' || 'authors' || 'auteur' || 'yazar' => tr('Автор'),
+  'художник' || 'artist' || 'artista' || 'artists' || 'artiste' || 'cizer' => tr('Художник'),
   'год выхода' ||
   'year of released' ||
   'year' ||
   'ano' ||
   'ano de lanzamiento' ||
-  'год выпуска' => tr('Год выхода'),
-  'категория' || 'category' || 'categories' || 'categoria' || 'categorias' || 'категории' => tr('Категория'),
+  'год выпуска' ||
+  'yayin yili' ||
+  'ano de lancamento' => tr('Год выхода'),
+  'категория' ||
+  'category' ||
+  'categories' ||
+  'categoria' ||
+  'categorias' ||
+  'категории' ||
+  '分类' ||
+  'kategori' ||
+  'kategoriler' ||
+  'категорії' => tr('Категория'),
   'язык' || 'language' || 'languages' || 'idioma' => tr('Язык'),
-  'аудитория' || 'demographic' || 'demographics' || 'demografia' => tr('Аудитория'),
-  'материалы 18+' || 'adult content' || 'contenido adulto' || 'conteudo adulto' => tr('Материалы 18+'),
-  'как сочетать жанры' || 'genre condition' || 'genre matching' => tr('Как сочетать жанры'),
+  'аудитория' ||
+  'demographic' ||
+  'demographics' ||
+  'demografia' ||
+  'publication demographic' ||
+  'демография' => tr('Аудитория'),
+  'материалы 18+' ||
+  'adult content' ||
+  'contenido adulto' ||
+  'conteudo adulto' ||
+  'yetiskin icerik' => tr('Материалы 18+'),
+  'как сочетать жанры' ||
+  'genre condition' ||
+  'genre matching' ||
+  'tur kosulu' ||
+  'condicion de genero' ||
+  'operador dos generos' ||
+  'tags mode' ||
+  'included tags mode' => tr('Как сочетать жанры'),
   'все' || 'all' || 'todos' || 'todo' || 'tous' || 'semua' || 'any' || '<select>' => tr('Все'),
   'манга' || 'manga' => tr('Манга'),
   'манхва' || 'manhwa' => tr('Манхва'),
@@ -119,6 +176,34 @@ String? _known(String s) => switch (s) {
   'сёдзё' || 'shoujo' || 'shojo' => tr('Сёдзё'),
   'сэйнэн' || 'seinen' => tr('Сэйнэн'),
   'дзёсэй' || 'josei' => tr('Дзёсэй'),
+  'темы' || 'theme' || 'themes' || 'tema' || 'temas' => tr('Темы'),
+  'содержание' || 'content' => tr('Содержание'),
+  'возрастной рейтинг' ||
+  'content rating' ||
+  'возрастное ограничение' ||
+  'возрастная рекомендация' => tr('Возрастной рейтинг'),
+  'язык оригинала' || 'original language' => tr('Язык оригинала'),
+  'автор или художник' || 'author or artist' => tr('Автор или художник'),
+  'только с главами' || 'has available chapters' => tr('Только с главами'),
+  'время добавления' || 'created within last' => tr('Время добавления'),
+  'криминал' || 'crime' || 'crimen' => tr('Криминал'),
+  'страна' || '地区' || 'ulke' || 'origin' || 'country' => tr('Страна'),
+  'издательство' || 'publisher' => tr('Издательство'),
+  'меньше глав не показывать' || 'minimum chapters' => tr('Меньше глав не показывать'),
+  'количество глав' || 'колличество глав' => tr('Количество глав'),
+  'персонажи' || 'characters' || 'character' => tr('Персонажи'),
+  'пародии' || 'parodies' || 'parodia' || 'parody' => tr('Пародии'),
+  'медицина' || 'medical' => tr('Медицина'),
+  'философия' || 'philosophical' => tr('Философия'),
+  'супергерои' || 'superhero' => tr('Супергерои'),
+  'готовка' || 'cooking' => tr('Готовка'),
+  'армия' || 'military' => tr('Армия'),
+  'полиция' || 'police' => tr('Полиция'),
+  'выживание' || 'survival' => tr('Выживание'),
+  'магия' || 'magic' => tr('Магия'),
+  'монстры' || 'monsters' => tr('Монстры'),
+  'реинкарнация' || 'reincarnation' => tr('Реинкарнация'),
+  'видеоигры' || 'video games' => tr('Видеоигры'),
   _ => null,
 };
 
@@ -140,6 +225,7 @@ String? _order(String s) => switch (s) {
   'latest update' ||
   'latest updates' ||
   'recently updated' => tr('Недавно обновлённые'),
+  'по точности совпадения' || 'relevance' => tr('По точности совпадения'),
   'по оценке' || 'rating' || 'score' || 'top rated' => tr('По оценке'),
   _ => null,
 };
