@@ -1,5 +1,7 @@
 # Independent review of KoeShelf
 
+[Русский](../CRITIC_REVIEW.md) · **English**
+
 27 December 2026. All remarks were confirmed by **reading the code**; the app was not run. The reproduction steps below are what the code implies; where the result depends on the environment, this is stated. Line numbers were matched on 27 December at about 11:00 while the code was being edited: if they have shifted, search by method name. Paths are from `lib/`.
 
 ## Remarks

@@ -1,5 +1,7 @@
 # Audit of functions
 
+[Русский](../AUDIT.md) · **English**
+
 Date: 28 December 2026, version 1.2.0 in progress. The earlier code review is [PROJECT_AUDIT.md](PROJECT_AUDIT.md), remarks are in [ISSUES.md](ISSUES.md).
 
 "Works" means confirmed by the named check on Windows. No function was run on a phone or tablet. Three independent agents checked 1.2.0: critic, security, tester. They read the code and screenshots and did not run the program. Their findings are in [QA_REPORT.md](QA_REPORT.md). "—" means there was nothing to fix because the function is new.

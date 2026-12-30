@@ -1,5 +1,7 @@
 # KoeShelf
 
+**Русский** · [English](docs/en/PROJECT_RULES.md)
+
 Чтение, аниме, озвучки, комнаты и студия. Android и Windows, без общего сервера, бюджет 0.
 Русский по умолчанию, английский — полный режим: каждая подпись через `tr()` и `assets/i18n/en.json`.
 
@@ -17,7 +19,7 @@ Flutter, Riverpod, go_router, Drift/SQLite, Dio, media_kit, YouTube IFrame API.
 - Проверка: `flutter analyze --no-pub`, `ft` (обёртка над `flutter test`), формат `dart format lib test`.
 - Не запускай два `flutter test` одновременно: они блокируют `sqlite3.dll`.
 - Живая проверка сервисов: `KOESHELF_LIVE=1 ft test/live`.
-- APK собирай без `--no-pub`: `powershell -File scripts/package_android.ps1`, Windows — `scripts/package_windows.ps1`.
+- APK собирай без `--no-pub`: `powershell -File scripts/package_android.ps1`, Windows — `scripts/package_windows.ps1`. Для публикации добавь `-Public`: сборка без ключей.
 - Источники Mihon вживую: тестовый сайт и расширение в `scripts/dev/test_extension`, проверка `test/live/extensions_test.dart`.
 
 ## Ограничения
@@ -35,6 +37,7 @@ Flutter, Riverpod, go_router, Drift/SQLite, Dio, media_kit, YouTube IFrame API.
 - Обычный режим без технических слов, редкое — в «Дополнительно». Частое действие — 1–3 шага.
 - Ошибка объясняет, что случилось, почему и что делать дальше. Разрешения — в момент использования.
 - После этапа: сборка, тесты, локальный коммит, `WORK_STATUS.md`. В чужой репозиторий не отправлять.
+- Документы ведутся на двух языках: `docs/X.md` и `docs/en/X.md` меняются вместе.
 
 ## Экономия контекста
 Сначала поиск, потом чтение нужных строк. Не читать `build/`, `.dart_tool/`, `*.g.dart`.

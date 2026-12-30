@@ -1,5 +1,7 @@
 # My servers: how they work
 
+[Русский](../SERVER_ARCHITECTURE.md) · **English**
+
 A server is a place for friends, with rooms. A room is for reading, watching or talking together inside a server. Code: `lib/features/spaces/`; the room core is `server/lib/rooms.dart`.
 
 ## Why there is no server of our own on the internet

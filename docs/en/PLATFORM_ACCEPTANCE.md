@@ -1,5 +1,7 @@
 # Checks by platform
 
+[Русский](../PLATFORM_ACCEPTANCE.md) · **English**
+
 Results: PASS — checked and works, FAIL — checked and does not work, NOT_TESTED — not checked, BLOCKED — cannot be checked, NOT_APPLICABLE — does not apply. "Test" means an automated test on Windows, not the live app. Dates: 27–28 December 2026.
 
 ## Windows 11 (the computer used for development)

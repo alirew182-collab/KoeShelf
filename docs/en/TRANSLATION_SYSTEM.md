@@ -1,5 +1,7 @@
 # Translation and recognition
 
+[Русский](../TRANSLATION_SYSTEM.md) · **English**
+
 ## Translators
 
 | | On the device | AI |

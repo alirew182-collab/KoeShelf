@@ -1,5 +1,7 @@
 # Progress
 
+[Русский](../PROGRESS.md) · **English**
+
 | Date | What was done |
 |---|---|
 | 26.12.2026 | The foundation: catalog, channels, recognition, library, reader, downloads, players |

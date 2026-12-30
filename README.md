@@ -80,7 +80,7 @@ powershell -File scripts/link_plugins.ps1
 flutter run
 ```
 
-Программы для «Доступа» собирает `scripts/access/build.sh`, готовые файлы — `scripts/package_android.ps1 -Public` и `scripts/package_windows.ps1 -Public`. Подробнее: [устройство кода](docs/ARCHITECTURE.md), [окружение](docs/ENVIRONMENT.md), [ключи](docs/API_SETUP.md).
+Программы для «Доступа» собирает `scripts/access/build.sh`, готовые файлы — `scripts/package_android.ps1 -Public` и `scripts/package_windows.ps1 -Public`. Подробнее: [устройство кода](docs/ARCHITECTURE.md), [окружение](docs/ENVIRONMENT.md), [ключи](docs/API_SETUP.md), [все документы](docs/README.md).
 
 ## Лицензии
 

@@ -1,5 +1,7 @@
 # Work status
 
+[Русский](../WORK_STATUS.md) · **English**
+
 Version 1.4.1 of 30 December 2026, files in `dist/1.4.1/`. Earlier versions are next to it, each in its own folder. They contain the AI key: only builds made with `-Public` may be given out.
 Full run for 1.4.1: 930 passed, 12 skipped (live checks), 0 failed.
 
@@ -83,6 +85,8 @@ The text is in [SPEC_ACCESS.md](SPEC_ACCESS.md).
 - The APK is signed with a debug key: we do not have our own yet (SEC-17).
 - After moving a server you must disconnect the old device yourself (QA-34).
 - Download page: https://github.com/alirew182-collab/KoeShelf/releases, every version since 1.0.0.
+- The project page, release notes and all documents exist in Russian and English. Code comments and commit messages are in Russian.
+- The GitHub check: formatting and analysis on Ubuntu, tests on Windows in three parts. It skips live checks of services.
 
 ## Not checked
 - Android phones and tablets.

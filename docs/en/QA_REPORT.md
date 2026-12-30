@@ -1,5 +1,7 @@
 # Check report
 
+[Русский](../QA_REPORT.md) · **English**
+
 Three independent roles did the checking: a product critic, a security reviewer and a tester. They worked separately from the developer and set the VERIFIED and REOPENED statuses in [ISSUES.md](ISSUES.md) themselves. They are software agents, not living people. The developer's check of their own fixes is not considered independent here and has the status READY_FOR_REVIEW.
 
 ## Full check of 1.2.0, 28 December 2026

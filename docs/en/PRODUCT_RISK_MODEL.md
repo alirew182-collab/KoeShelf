@@ -1,5 +1,7 @@
 # What could go wrong and what was done
 
+[Русский](../PRODUCT_RISK_MODEL.md) · **English**
+
 | Scenario | Consequences | Likelihood | How it is prevented | How it was checked |
 |---|---|---|---|---|
 | A database update is interrupted | The library does not open | Low | Steps in a transaction, a copy before the update | `regress_test` 01–03 |

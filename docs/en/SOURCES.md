@@ -1,5 +1,7 @@
 # Sources and libraries
 
+[Русский](../SOURCES.md) · **English**
+
 Checked on 27 December 2026. The app's libraries with versions and licences are in [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
 
 ## Projects named in the brief

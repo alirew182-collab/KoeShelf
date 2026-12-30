@@ -1,5 +1,7 @@
 # Окружение
 
+**Русский** · [English](en/ENVIRONMENT.md)
+
 Windows 11 Home x64, 16 ГБ RAM, RTX 5060 Laptop.
 
 | Компонент | Состояние |

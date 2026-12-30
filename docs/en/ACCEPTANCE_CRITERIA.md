@@ -1,5 +1,7 @@
 # When the work is accepted
 
+[Русский](../ACCEPTANCE_CRITERIA.md) · **English**
+
 The developer does not accept their own work. VERIFIED is given by the critic, the tester or the security reviewer.
 
 ## Simplicity (the owner's main requirement)

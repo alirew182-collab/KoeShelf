@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:archive/archive.dart';
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart' hide Uint8List;
@@ -235,11 +236,10 @@ void main() {
     final s = c.read(studioProvider);
     final id = await s.create('Тест', dub: Dub(video: r'C:\Users\Тест Имя\Videos\a.mp4'));
     final z = await s.pack(id, '${dir.path}/p.zip');
-    final raw = latin1.decode(z.readAsBytesSync());
-    final x = await Process.run('unzip', ['-p', z.path, 'project.json'], stdoutEncoding: utf8);
-    // ignore: avoid_print
-    print('${raw.length} ${x.stdout}');
-    expect('${x.stdout}', isNot(contains('Users')));
+    final inner = ZipDecoder().decodeBytes(z.readAsBytesSync()).findFile('project.json')!;
+    final text = utf8.decode(inner.readBytes()!);
+    expect(text, contains('a.mp4'));
+    expect(text, isNot(contains('Users')));
   });
 
   test('08 поле «Начало» и «Расставить подряд»', () {

@@ -1,5 +1,7 @@
 # Mihon sources in the Read section
 
+[Русский](../MIHON_INTEGRATION.md) · **English**
+
 As of 29 December 2026. Mihon is an Android app under the Apache-2.0 licence. Its extensions are separate APKs, each able to read one or more sites.
 
 ## How it works here

@@ -1,5 +1,7 @@
 # YouTube Data API key
 
+[Русский](../API_SETUP.md) · **English**
+
 The key is free and optional. It is stored only in the app's database on your device and is not included in backups.
 
 | | Without a key | With a key |

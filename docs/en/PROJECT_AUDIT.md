@@ -1,5 +1,7 @@
 # KoeShelf audit
 
+[Русский](../PROJECT_AUDIT.md) · **English**
+
 Date: 27 December 2026. Method: reading all of our own code in `lib/`. The app, the build, the analyser and the tests were **not run** during the audit. The code was changing at the time (interface translation, database schema v4), so line numbers may have shifted slightly. Unfinished translation was not counted as a defect. Details and ways to check remarks K1–K27 are in `CRITIC_REVIEW.md`.
 
 > This is a snapshot **before** the improvements. What was fixed is in `CRITIC_REVIEW.md` (recheck of K1–K27); what exists now is in `PROJECT_STATE.md`.

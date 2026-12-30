@@ -1,5 +1,7 @@
 # Reading and browsing together
 
+[Русский](../SHARED_READING.md) · **English**
+
 ## What is transferred
 
 The chapter, the page and the fraction within the page. It is a fraction, not pixels, so the place matches on screens of different sizes. Files and chapters are not transferred: everyone opens them on their own device. A chapter from a connected source opens if your friend has the same source. If they do not, the app says which one is needed.

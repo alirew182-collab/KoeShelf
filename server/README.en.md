@@ -1,5 +1,7 @@
 # KoeShelf room server
 
+[Русский](README.md) · **English**
+
 It passes the place and commands to participants. Files, videos and texts do not go through it, and nothing is written to disk.
 
 Running it on a computer (Dart 3.14 or newer is needed), port 8787:

@@ -31,6 +31,7 @@ import 'package:koeshelf/features/speech/speech.dart';
 import 'package:koeshelf/features/speech/voice_engine.dart';
 import 'package:koeshelf/features/studio/project.dart';
 import 'package:koeshelf/features/studio/wav.dart';
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 
 import '../helpers.dart';
 import 'reader_test.dart' show zip;
@@ -281,6 +282,8 @@ void main() {
     late LocalPlayer p;
     final (c, db) = box(player: () => p);
     p = await LocalPlayer.create(c);
+    // Без звукового устройства (сервер автопроверки) mpv иначе не играет вовсе.
+    await (p.player.platform! as NativePlayer).setProperty('ao', 'null');
     final list = <LocalMediaData>[];
     for (final n in ['a', 'b', 'c']) {
       tone('${dir.path}/$n.wav', 60);

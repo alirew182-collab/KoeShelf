@@ -1,5 +1,7 @@
 # Состояние на 29.12.2026
 
+**Русский** · [English](en/PROJECT_STATE.md)
+
 Ход работ — `PROGRESS.md`, решения — `DECISIONS.md`, находки проверяющих — `ISSUES.md`, что отложено — `WORK_STATUS.md`.
 
 ## Чего хочет владелец

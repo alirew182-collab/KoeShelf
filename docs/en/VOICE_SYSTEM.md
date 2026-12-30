@@ -1,5 +1,7 @@
 # Voices and narration
 
+[Русский](../VOICE_SYSTEM.md) · **English**
+
 The Voice screen (`/voices`): `lib/features/voices/voices_screen.dart`. Voice pack: `voice_pack.dart`.
 
 ## Which voices there are

@@ -1,5 +1,7 @@
 # Decisions
 
+[Русский](../DECISIONS.md) · **English**
+
 | Date | Decision | Why |
 |---|---|---|
 | 26.12.2026 | YouTube without a key, through the built-in browser | The owner decided so |

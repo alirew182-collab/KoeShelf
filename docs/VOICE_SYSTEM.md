@@ -1,5 +1,7 @@
 # Голоса и озвучка
 
+**Русский** · [English](en/VOICE_SYSTEM.md)
+
 Экран «Голос» (`/voices`): `lib/features/voices/voices_screen.dart`. Набор голосов: `voice_pack.dart`.
 
 ## Какие голоса есть

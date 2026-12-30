@@ -1,0 +1,460 @@
+# ID | problem | how to reproduce and what happened | expected | fix and evidence
+QA-01 | An interrupted database update locks you out for good | kill the program during a schema update: duplicate column name at every start | the update continues or rolls back | Update steps run in one transaction and look at what is already there; tests regress 01, 02
+SEC-01 | One message brings down a dedicated server | a ping or content with 7900 nested brackets: Stack Overflow, code 255 | the message is rejected | fields are parsed by a schema, and an error costs the offender their place; the test "harmful messages do not bring down the server" in rooms_test.dart
+QA-02 | Tapping outside the window deletes a voice recording | Record, tap the dimmed area: recorder.cancel() | the recording is saved, or a question | The recording stops and is saved; regress W4
+QA-03 | After a crash the studio erases a surviving recording | kill the program while recording, open the project and leave: rec_* is deleted | an offer to bring the recording back | A "Return to the project" button; regress 05
+QA-04 | Studio projects come back from a backup without sound | back up, delete, restore: the project number is different, the folder is not found | the sound is in place, or a warning | The tester reopened it: projects from the earlier version lost their sound. The folder gets its name on opening and before a backup; qa2_studio N3
+QA-05 | One missing file breaks the export of the whole project | delete a WAV from the project folder, export: PathNotFoundException | a list of lines without sound, and the rest exported | Missing lines are marked, the rest is saved; regress 04
+CR-02 | A room with friends over the internet cannot be created without a terminal | Rooms → "On your own server": Dart and cloudflared are needed | one button | Together → Create a server, Nostr relays, encryption; spaces_test, a live check of three devices on one computer
+CR-03 | The room code is shown in large type, but you cannot join with it | enter 8 characters: "The server cannot be found by the code alone" | joining by code at home, or the code is not shown | The code is no longer shown: people invite by link and QR, and captions do not promise joining by code
+CR-04 | An invitation does not open the app | tap the link: a browser with text opens | the app opens, there is Share | The koeshelf:// scheme, Share through Android; not checked on a phone
+SEC-02 | Message size is checked after receiving | a 100 MB message: memory 210 → 413 MB | the offender is disconnected | compression is off, the connection closes after size and persistent errors; Dart gives no frame limit before the message is assembled, so on the internet a proxy with a limit is needed
+SEC-03 | A server is easy to fill up, and behind a proxy easy to block for everyone | 253 rooms in 50 s; 10 wrong codes close entry for everyone | limits per participant | a creation limit, an empty room lives for a minute, your own key is checked before the counter, TRUST_PROXY, 10 s to join; tests in rooms_test.dart
+SEC-04 | Over http:// the host role can be intercepted | read the token in open Wi-Fi traffic | the key is not visible, or there is a warning | safeServer: without https only the home network; voices_test
+SEC-05 | A removed person comes straight back | join with the same code without a key | entry is closed | the code changes on removal, on your own servers there is a ban by participant key; a test
+SEC-06 | Someone else's backup can cause a folder to be deleted | a record with downloaded: true and another path, then Delete | only the app's files are deleted | Only files from the downloads folder are deleted, and the question shows the path; data_test
+SEC-07 | Network paths in someone else's project | video: \\\\server\\x — existsSync contacts the server | network paths are dropped | The reviewer reopened it: the video path and notation like \/host. Video from someone else's archive is now always dropped, and the path is converted to Windows form before the check; guard_test
+SEC-08 | The host can flood a participant's screen | change content many times a second | no more than once in 3 s, one question | No more than once in 3 s, the next one waits for an answer to the previous question
+QA-06 | Back is covered by auto-scroll at 360 points | a comic as a strip, a 360 screen: buttons overlap | the button can be pressed | At the top only Back, the title, Listen and More; regress W2, X1
+QA-07 | The place is not saved during auto-scroll | turn on auto-scroll and kill the program | the place is saved | Saving every second instead of after stopping; regress W1
+QA-08 | A damaged PDF shows Flutter's error screen | open a damaged PDF | "The file is damaged" | "The PDF does not open"; regress X2
+QA-09 | A chapter the host opened while offline does not reach the guests | a dropped connection, the next chapter, the connection is back | guests move on | regress 13
+QA-10 | You cannot return to a closed room after a dropped connection | "Let nobody in", disappear for more than 45 s | your people come back | the keys of former participants are remembered, the creator is host again (SEC-09 too); a test
+QA-11 | A network failure marks the whole chapter queue as failed | queue chapters, turn the internet off | the queue waits for the network | The queue waits for the network and retries by itself; regress 12
+QA-12 | A bookmark opens someone else's book after moving | the bookmark points to a file number from the old device | the same book, or no bookmark | regress 10
+QA-13 | Restoring leaves the old place in a chapter | page 40 in the backup, 3 on the device | the newer one is taken | regress 11
+QA-14 | A guest with a PDF does not get to the host's page | the PDF is not loaded yet: clamp(0, -1) | the host's page | The PDF joins the room after its pages are loaded; regress W3
+QA-15 | "Voice the rest" loses sound on Undo | press Undo while it works | the sound is in place | The sound finds its line by number; an isolate failure with a pending autosave was also found and fixed; regress 09
+CR-05 | The room disappears if the host minimises the app | Android stops the program in the background | a warning or a service | A warning in the room on Android; there is no background service
+CR-06 | "Close for everyone" and Remove act without a question | press the menu item | a question | A question before closing and removing
+CR-07 | No age labels or children's mode | Catalog → Berserk: no age given | a label and a mode with a code | The manga source does not report an age: the title page says so. There is no children's mode: there is an open browser inside, and the mode would give false confidence
+CR-08 | Empty Subscriptions and Narrations give false advice | 82 channels are connected, no videos: "Subscribe" | the real reason and Retry | The critic reopened it: the reason was only in memory. Now the channel's saved reason is used (channelTroubleProvider)
+CR-09 | The promise "will update in 15 minutes" cannot be checked | a list of red rows without a time | the time of the next attempt | The critic reopened it: the channel's row had no time. Now "We will check again after 15:45"
+CR-10 | There is no Read button on the first screen | open a manga's title page | Read first | The main button by state, above the description; simple_test
+CR-11 | 17 equal sections, some beyond the edge of the screen | a 1280×800 window: Settings is not visible | the main things in view | Five sections, tabs inside; simple_test
+CR-12 | There is no voice centre | no Russian voice: only text with advice | installation in the app | The Voice screen: download, resume, check, listen, remove; voices_test
+CR-13 | Manhwa and manga open the same way | open a manhwa: pages left to right | a strip for manhwa, right to left for manga | Manhwa and manhua as a strip, manga right to left, until the person chooses themselves
+CR-14 | The Russian word for Save in English mode | title page → number of chapters | Save | The caption goes through tr()
+CR-15 | A frame on a comic cannot be placed without a gesture | keyboard, screen reader | buttons | Frame buttons in the line editor and "Add a frame"
+CR-16 | No guides about ordinary use | Guides | reading, your own file, voicing a comic | Seven short answers at the start of Help
+SEC-09 | After a long break the room has no host | a break longer than 45 s | the creator is host again | the test "a host who lost the connection for long"
+SEC-10 | A home server is open to the network and to sites | a connection with a foreign Origin | refusal | A foreign Origin is rejected (test); a device is allowed one room of its own
+SEC-11 | "Next chapter" opens file: and network addresses | rel=next with file:// | only http and https | Neighbouring chapters only on the same site; the browser does not open other schemes
+SEC-12 | openUrl passes any scheme to the system | a file: or intent: address | only http and https | openUrl and YouTube let only http and https through
+SEC-13 | No limit on unpacked size | a 446 KB archive unfolds into 100 MB | refusal with an explanation | 64 MB per file, 300 MB per book
+SEC-14 | Video titles go to the AI before consent | the first start of a build with a key | a question first | The AI is off, with a question before the first request
+QA-16 | A new voice is not visible until a restart | install a voice in the system | visible at once | The list updates after installation; regress 15
+QA-17 | Pressing Record twice starts two recordings | press twice without a countdown | one recording | regress Y1
+QA-18 | A project archive reveals the video path with the user name | project.json: C:\\Users\\Name | only the file name | regress 07
+QA-19 | "Place in a row" undoes the order from the Start field | put line 3 first, place in a row | the order is kept | Ordered by time; regress 08
+QA-20 | A truncated database copy is treated as finished | kill the program while it copies | the copy is redone | A copy of a different size is redone; regress 03
+QA-21 | A message disappears without a connection | send it offline | the text stays in the field | The text stays in the field
+QA-22 | When the microphone is refused, there is no way to the settings | deny the microphone | a hint where to turn it on | A hint for Windows and Android
+QA-23 | Export reads the whole WAV into memory | an hour of stereo is 630 MB | as a stream | Android copies as a stream through the system window; not checked on a phone
+CR-17 | Guides do not match the interface | "A room for a call", "project notes", "Create a project" | captions from the program | Help was rewritten, and a test compares the captions with the program
+CR-19 | Hidden panels cannot be brought back from the keyboard | only a touch toggles the panels | a key | Enter shows and hides, Esc first brings the panels back
+CR-20 | A screen reader does not hear which section is open | the choice is conveyed by colour | selected | selected on the section
+CR-21 | The first screen asks you to choose among 57 channels | a clean installation | first, what the person wants to do | "Where shall we start?" and four answers; channels connect by themselves
+CR-23 | "Hidden genres" is described wrongly | the genre disappears from the catalog too | an honest caption | "We do not show it in the catalog and suggestions"
+CR-24 | Settings speak the developer's language | an API key and a quota next to the theme; no text size | Advanced apart, text size | Ten main rows, the rest under Advanced, text size
+SEC-15 | Your own key lies in the database as plain text | read koeshelf.sqlite | protected storage | On Android the system protects the file, and copying is off. On Windows the keys and spaces.json are readable by the same user: Windows encryption would protect a copy of the disk or a cloud folder. Not done, this is what remains
+SEC-16 | Reading mode gives the page's full address to the picture host | a Referer with parameters | only the site's address | Only the site's address is sent
+SEC-17 | Without key.properties the APK is signed with a debug key | package_android.ps1 | the owner's key | The owner's key is needed: the app neither creates nor stores it
+CR-22 | The fill of the Mine / Suggestions switch is broken | the Narrators section | an even fill | The switch no longer stretches
+SEC-18 | A person removed from a room kept reading it | a modified program asks again and gets the new key | the key only for those who joined | The key is sent after joining; attack N-01
+SEC-19 | The same link worked after removal | remove and join by the earlier link | the link is disabled | Reopened: demoting a moderator and joining with an old build remained. Now all links are disabled; attack N-02
+SEC-20 | A participant moved the room to their device | an announcement with time 0 | the earlier host | The earlier bypasses are closed. What remains: right after the program starts, a member with the right to open rooms and a modified program can move people to themselves. A choice "Open at: …" is needed; until then, with people you barely know, let only moderators open rooms
+SEC-21 | An outsider delayed a removal | 5 junk messages a second | the ban goes out at once | We wait no longer than 2 s, a limit for strangers, your own people first; attack N-04
+SEC-22 | An old move file brought removed people back | move with a file made before the ban | the latest state | The state is taken from the relays, the key is new, refusal without a network; attack N-05
+SEC-23 | Repeating an old request returned a withdrawn role | repeat an event after a restart | the repeat is rejected | Memory for each member and a lower time bound; attack N-06
+SEC-24 | A moderator threw the owner out of a room | kick the owner | refusal | Seniority in the room core; attack N-07
+SEC-25 | A relay could send a 100 MB frame | compression and no limit | the connection is closed | Compression is off, a large frame breaks the connection; what remains: the frame itself does reach memory
+SEC-26 | An announcement from the future | the date 2036 | dropped | No more than two minutes ahead
+SEC-27 | The signature check queue has no limit | 1010 events | a limit | Up to 1500 at once
+SEC-28 | A key change was lost when the program closed | close right after a removal | sent later | The mark is saved
+SEC-29 | Changing the room key was cheap to cause | a removed person knocks | the key does not change | It changes only if the person who left knew it
+SEC-30 | A member took the owner's name | call yourself "Host" | another name | A number is added; attack N-02
+SEC-31 | A link could point to ws://127.0.0.1 | such a link | dropped | Allowed only in tests
+CR-25 | Read opened the prequel, not the first chapter | Berserk | the first chapter | Numbered chapters first; if there is only a one-shot, it says so, with "Find where to read" next to it
+CR-26 | "Read aloud" without a voice led to a dead end | no voice on the device | offer to download one | Voice opens; the same for a single line in the studio
+CR-27 | The publisher's English site without a warning | Solo Leveling | a warning | "Read in English on the publisher's site"
+CR-28 | A friend needed five presses to join | "Join by link" | one window | The link, the name and an explanation together
+CR-29 | The invitation does not say where to get the app | read the invitation | it says so | "Don't have the app? Ask me for the file": there was no public address yet
+CR-30 | You had to think up a name | "Voice a text" | straight to work | The project "My narration", which can be renamed later
+CR-31 | "A room without internet" led to a server on the internet | open the screen | Wi-Fi only | The heading was fixed, your own server is under Advanced
+CR-32 | 11 buttons on an empty shelf | a clean program | an explanation and one button | Filters appear when there is something to filter
+CR-33 | Switches are cut off with large text | very large text | fully visible | The switch becomes a column
+CR-34 | The QR code may not open with the camera | the camera, the koeshelf:// scheme | a fallback | The text under the code says to send a message; not checked on a phone
+CR-35 | The new server window has no Cancel | open the window | there is one | Added
+CR-36 | Icons without captions | Read, Read aloud | captions | Paste, "Open a file", rare things under More in words
+CR-18 | Reader buttons overlap at 360 points | the same as QA-06 | separate buttons | A new top bar
+QA-24 | "Voice a comic" created a project without pages | choose pictures | the pages are visible | The project folder is written at once; qa2_studio N1
+QA-25 | Servers from an earlier build disappeared after updating | a file in the earlier format | the server is in place | The old format is read, and an unreadable server does not hide the others; qa2_spaces T1
+QA-26 | One disk failure turned saving off | lock the file and release it | saving resumes | A warning and a retry after 5 s; qa2_spaces S1
+QA-27 | A request made offline was lost after closing | send, close, bring the network back | it arrives | Sent again at startup, and without a network it says so; qa2_spaces S4
+QA-28 | The host vanished, and you cannot open the room yourself | join twice | the second attempt opens it | A silent room is skipped; qa2_spaces S3
+QA-29 | Editing a restored copy erased the original's sound | delete a line in the copy | the sound is intact | A repeat is recognised by its folder, and shared files are not deleted; qa2_studio N4
+QA-30 | A deleted line was offered as a lost one | delete it in another session | it is not offered | Recordings that were already in the project are remembered; qa2_studio N2
+QA-31 | Cut off at the largest text | 1.5 and 1.3, width 360 | fully visible | Buttons under the title, lines wrap; qa2_font
+QA-32 | "Delete all data" left servers and recordings | delete everything | deleted and named | Reopened: earlier database copies with a key and site sign-ins remained. Now they are deleted, the browser on Windows at the next start; wipe_test. Reopened: the key could be read in the database file. Now secure_delete, database compaction and log cleaning; on Android the browser folder is deleted; T10
+QA-33 | A dropped connection showed technical text | break the connection | clear text | "The connection dropped. Please try again."
+QA-34 | After a move the old device lives on as its own copy | move and do not delete | one device | The app warns; there is no switch yet
+QA-35 | Without internet it asked about the mobile network | no network | "No connection" | Whether there is a network is checked first
+QA-36 | Deleting during a check gave "ready" | delete while checking | "no" | Cancellation is checked before the mark is set
+SEC-32 | Accumulated requests were carried out in reverse order | give and withdraw a role while the owner is offline | the last one applies | Requests are sorted by time, and an old decision about a role does not pass; attack N-15
+SEC-33 | Moving with an old file revived a withdrawn link | withdraw, move with an old file | the link does not work | After a move all invitations are new
+SEC-34 | Junk from a link holder pushed out honest requests | 60 events | the request arrives | The excess waits in a queue, the limit is higher
+SEC-35 | "Delete all data" left a copy with keys | a .broken file | deleted | The file, the draft and copies are deleted; an error is shown; attack N-18
+SEC-36 | A move brought back those the relay kept silent about | no answer about the ban | not a member | Without a key to the new document only confirmed members remain
+SEC-37 | A copy of someone else's topic silenced an honest host | the same topic | the honest one is visible | Each host has their own silence mark
+SEC-38 | A relay's penalty was reset | a huge frame after 20 s | do not connect | The relay is disabled until a restart
+SEC-39 | .broken copies multiplied | start with a damaged file | one copy | The same copy is not created twice
+CR-37 | "We will check again after 17:15" is out of date the next day | open on another day | "at the next update" | The date is shown too: "after 17:15 (27.12)"
+CR-38 | "Recognising titles: 10 of 120" is unclear to a newcomer | first launch | "Preparing narrations" | "Preparing narrations: 10 of 120"
+QA-37 | Actions within one second ran in random order | change a role twice within a second while the owner is offline | the last one applies | Each request is a second younger than the previous one; attack N-15
+SEC-40 | Consent did not say that page text is sent | allow suggestions, open a chapter in another language | separate consent | Its own window and the key ai_text_ok; the text in the settings was corrected
+SEC-41 | An endless page picture filled up memory | a picture stream without an end | a limit of 30 MB and 60 s | One shared download for display and translation, safe_image.dart
+SEC-42 | A small file unfolded into gigabytes | a 32 KB PNG, 11000×11000 | refusal before unfolding | A limit of 40 million pixels; translate_test
+SEC-43 | One paragraph sent megabytes to the AI | a 2 MB paragraph | a request limit | Blocks of up to 4000 characters, a request of up to 4500, a daily allowance for the built-in key
+SEC-44 | An address with a token remained with history off | save_history=0 | no address | The key of a place is a hash; sign-in keys are cut out; clearing removes places too
+SEC-45 | Texts of the pages you read piled up | read with translation | a limit and clearing | Up to 100 MB, not written without history, cleared with history
+SEC-46 | A page made the app contact the home network | a picture with a 192.168.* address | refusal | The name, the address and every redirect are checked
+SEC-47 | "Translate the page (Google)" silently gave away the full address | the browser menu | a question | A question the first time and always when the address has keys; there is no such item for home addresses
+SEC-48 | Consent arrived with someone else's backup | import with settings | a person gives consent | Consent keys are not carried over
+SEC-49 | Refusing translation was not remembered | Cancel on every chapter | one question | The refusal is stored, the Translate button remains
+CR-39 | Translating a site page erased some paragraphs | a Gutenberg book with translation: 9 lines of 30 are empty | the text is in place | An empty translation of a paragraph is not accepted, the original is visible; qa112_translate_test
+CR-40 | Sites without a background of their own: black on black | a Gutenberg book | readable | A white background, as in ordinary browsers
+CR-41 | "Next chapter" opened another language without translation | chapters in your language ran out | a question about translation | The reader itself asks, on every path; qa112_screen_test
+CR-42 | The consent question was not about translation | the first translation | clear text | See SEC-40
+CR-43 | A wrong translation looked like a real one | a chapter with a fancy font | the original is visible | Pressing a line shows it large and in the original; a note about machine translation; whatever was skipped is asked again
+CR-44 | The place was lost when a chapter came out in your language | read the English one, the Russian one comes out | the place is kept | sharedProgress, a started chapter stays in the list
+CR-45 | Help described old buttons | "How to open a site" | correct captions | Fixed, a new topic about reading with translation
+CR-46 | Large text did not affect manga translation | text_scale 1.6 | larger | The lower size grows with the setting, and a line opens in large type
+CR-47 | Listen on a site without a voice gave an error | no downloaded voice | offer a voice | The same question as in the reader
+CR-48 | A caption promised comfortable reading everywhere | the Sites section | honest text | "When "Read comfortably" appears…"
+CR-49 | Unnatural captions | Easy reading, Any translation | living language | Reader view, All teams, narration, dates like Dec 30, 2018
+CR-50 | Translation into Russian was offered for Japanese and other languages | "Chapter language: Japanese" | do not offer it | See QA-41
+CR-51 | One story is shown twice | Home | once | The one at the top is removed from Unfinished
+CR-52 | "with translation" when translation is off | turn translation off | "in English" | The caption depends on the setting
+CR-53 | Next read as a page | the bottom of the reader | "Next chapter" | Renamed
+CR-54 | Tile captions are cut off | the Sites section | visible | Shorter; large text gives one column
+CR-55 | A site's heading is not translated | a book with translation | a translation | Postponed: it is a small nuisance
+QA-38 | An endless "Translating the page…" on a broken page | scroll to a broken one | a refusal and Retry | Coming back to the page tries again; qa112 T1, W2
+QA-39 | Pages without text were all loaded at once | a chapter without text | only the neighbouring ones | A page without text is ready at once; T2, T2b
+QA-40 | Searching a translated page gave an error | a picture without text | search works | W1
+QA-41 | With the chapter language Japanese, translation went into Russian | the "Chapter language" setting | do not offer it | Only Russian and English have a second language; T4
+QA-42 | Listen hung if you turned translation off | Listen and at once Original | a stop | T3
+QA-43 | What you read in another language did not count | read 1–3, Russian ones came out | chapter 4 | T8, T8b
+QA-44 | A bookmark from comfortable reading lost its place | open the bookmark | the same paragraph | Comfortable reading opens at the paragraph
+QA-45 | A page address stayed in the database | history is off | no address | See SEC-44; W4
+QA-46 | Site names are cut off at 1.6 | width 360 | visible | One column
+QA-47 | A slow site: "no text found" too early | a slow load | wait for loading | The time runs after loading, the limit is about 40 s
+QA-48 | Restored tabs move to the top of history | restart | the old time | 1.1.4: Reloading a tab is not a visit
+DEV-01 | A download retry woke up after the storage was closed | the full run, regress 12 | a stop | ChaptersRepository.close
+SEC-50 | Consent to translation turned on sending video titles | allow translation | separate consents | Two independent switches in the settings
+SEC-51 | The book number "sid=77" was taken for a sign-in key | a site with ?sid= | the number is intact | Short numeric values are not cut out
+SEC-52 | DNS substitution between checking and downloading a picture | a name server answers differently each time | a connection to the checked address | Address records are covered. The page does not see the answer, so the harm is small
+SEC-53 | The remainder of SEC-42: several large pictures at once take up to 1.5 GB for a few seconds | a harmful page in comfortable reading | unfold one at a time | 1.1.4: They unfold one at a time, the limit is 25 million pixels
+CR-56 | The translation is visible before the picture | opening a page for the first time on a weak computer | the picture first | 1.1.4: The labels wait for the picture itself
+CR-57 | The translation sometimes slips to a neighbouring line | a Russian chapter into English: about 8 lines in a row | each line in its own bubble | Fixed in 1.1.3: the lines of one bubble are collected whole, the translation is compared with the source line, and someone else's is requested again. Three live chapters without a shift; the critic: 195 lines of four chapters without a shift; the tester: a retry puts lines back in place. What remains is QA-55, QA-56
+QA-49 | Closing the screen with a question open counted as a refusal | the host changed the chapter | not a refusal | askYesNo; qa113_screen_test D1
+QA-50 | Listen waited for a broken page forever | the next page did not load | an error | qa113_test G1
+QA-51 | "Mark as unread" did nothing | read in another language | the mark is removed | M1
+QA-52 | A bookmark at the end of a page opened the beginning | a bookmark on the last paragraph | the same paragraph | K1
+QA-53 | After turning translation off the question was asked again | turn it off in the settings | do not ask | Checked live
+QA-54 | White window screenshots during checks | the first screenshot of a window beyond the screen edge | the window is drawn | The tester's experiment: the first PrintWindow of a window beyond the screen edge or with the display off comes out white, and 0.3 s later it is normal; nobody saw a white window on the screen. life.py now discards the first screenshot. Two screenshots in a row at 21:02 are unexplained, and starting after a reboot was not checked
+CR-58 | One damaged entry in the AI's answer left a whole page untranslated | 3 answers of 20 | the page is translated | Intact entries are kept, what is missing is asked up to two more times; translate_test, ai_test. The tester: no more than 5 requests per portion, no endless retries
+DEV-02 | regress_test got stuck on test 02 in the shared run | twice for the developer | the file finishes | A media_kit debug file with another process's memory address: the tests delete it. The tester found the cause
+CR-59 | A line that arrives in capitals loses the English "I" and names | chapter 12 into English: "i had no relatives left" | "I had…", names capitalised | 1.1.4: Names are taken from other lines of the chapter, "I" is restored, and ordinary case goes to the AI
+CR-60 | A capital in the middle of a sentence split across two bubbles | "The only thing I want to be" / "Is an eminence…" | "is" | 1.1.4: The continuation of a sentence does not start with a capital
+CR-61 | Neighbouring bubbles are mixed up, three bubbles are left untranslated with no explanation | chapter 12, page 5 | each bubble separately | 1.1.4: Two recognition passes: 34 lines instead of 20 on a hard page; a line is cut at a wide gap. Reopened because of CR-76
+QA-55 | A shift is not noticed if the source line is right but the translation is a neighbour's | a stand-in AI | each line in its own bubble | 1.1.4: A repeat of another line's translation and an answer without the source line are asked again
+QA-56 | Two bubbles on one axis with a gap of 1.0–1.57 line heights stick together | an artificial example | two lines | 1.1.4: Joining is stricter, and the test has no false joins
+SEC-54 | Without history, addresses with tokens remained in the browser profile and video places | save_history=0, a video by a link with a token | no traces | A hash key, an address without tokens, history files deleted on exit and at startup
+SEC-55 | A "video" with a list of addresses led the player onto the network | evil.mp4 with #EXTM3U | refusal | The start of the file is checked before opening. Reopened: UTF-16, an extra byte and MPD got round the list of bans. Now only real recordings are let through, and the player for your own files has no network
+SEC-56 | A file:// bookmark from someone else's backup opened a network folder | importing a backup | refusal | A check before the first load and on import
+SEC-57 | A 64 KB CBZ took up gigabytes | a 20000×20000 PNG | refusal | A limit of 50/30 million pixels, books and the studio too
+SEC-58 | After a dropped connection the room received the host's private address | show A, go to B, a break | address A | The address that was shown is remembered
+SEC-59 | A site saved a file by itself and replaced the page with a window | a download without a press | stopped | Downloads are cancelled with a caption, windows only on a press
+SEC-60 | The README said nothing about TRUST_PROXY | a server behind a proxy | stated | The README and a warning in the log
+SEC-61 | Silent connections were not closed | 3000 from one address | a limit | 10 seconds and a limit per address
+SEC-62 | Consent to Google arrived with someone else's backup | importing settings | not carried over | google_ok, save_history, safe_search
+SEC-63 | Repeating old events of a member who left | repeat signed events | dropped | Event numbers are remembered for the whole life of the room
+SEC-65 | Search without protection from adult pages | a child searching | safe search | On from the start, turned off under Privacy
+SEC-66 | "Delete all data" left autostart | autostart, deletion | removed | The entry is deleted
+CR-62 | Search did not find anime or your own files | Fullmetal Alchemist | there is an Anime row | The rows Anime and My files
+CR-63 | "Nothing to continue" with a chapter started | My stuff → History | the chapter is in the list | The Reading row: chapters, books, sites
+CR-64 | Unfinished → All led to an empty shelf | start a chapter | a list | It leads to Continue; what you start goes on the shelf by itself
+CR-65 | One chapter was in the list several times | the English Solo Leveling | one line | Translations inside the line
+CR-66 | Two episode counters, and an old episode threw the count off | open episode 1 after 5 | the count is intact | The count on the shelf; "Have you watched the episode?"
+CR-67 | The screen went dark while reading | read for a minute | it stays on | It goes dark after 10 minutes without movement; not checked on a phone
+CR-68 | The last page led nowhere | keep scrolling | the next chapter | The "Chapter finished" sheet
+CR-69 | New chapters in the second language were not reported | read with translation | a notification | Both languages are checked
+CR-70 | "Download all" without a question | hundreds of chapters | a question with a number | Plus "Download the next 10"
+CR-71 | The chapter number is cut off | a narrow screen | visible | The number comes first. Reopened: the volume took up the space. Now the chapter number is first
+CR-72 | The description did not expand | a long description | it expands | "Read in full"
+CR-73 | "Read: one-shot" as the main button | Berserk | clear | "A short story, 1 chapter" as the second button
+CR-74 | "What shall we listen to?" | empty search | about everything | "What are we looking for?"
+CR-75 | Tile captions of different sizes | a narrow screen | the same | Smaller margins and font
+SEC-64 | The video library mpv 0.36 / FFmpeg 6.0 was built in 2023 | open a harmful video | a fresh build | This is media_kit's latest build; a replacement of our own needs a separate check. Before SEC-55 it could be reached with a fake video
+QA-57 | The weekly backup froze the window with a large shelf | 5000 titles | the window responds | Grouping instead of going through one by one, writing the file in another thread
+QA-58 | After the AI's "please wait" translation stopped altogether | a 429 answer with Retry-After 2 s | it continues by itself | A pause of up to a minute, no more than twice, with a caption
+QA-59 | A call and unplugged headphones did not stop reading aloud | unplug the headphones | silence | pause() stops reading too; not checked on a phone
+QA-60 | "Show all" built thousands of rows at once | 2000 chapters | fast | A long list in its own scrolling window
+QA-61 | Line order: a column on the right was broken by a tall bubble on the left | two on the right, one on the left | in order | Sorting by columns. Reopened: a row was measured by its first bubble. Now by any of them
+QA-62 | The top bar did not fit on a phone | a 360 screen | it fits | Tabs as an icon, Refresh in the menu
+QA-63 | A project longer than 6 hours lost its timing | save and open | the time is intact | A limit of 100 hours
+QA-64 | A full disk was reported as no connection | little space | a clear error | A write error is separated from a network one
+QA-65 | Two versions of a file were glued together | the file was replaced during a break | start again | The full size is compared
+QA-66 | One deleted title stopped the check of the others | 404 | they are checked | It is skipped; a Shikimori failure does not stop MangaDex
+QA-67 | An endless "Translating the page…" after a broken last one | go back a page | it is translated | The queue starts again
+QA-68 | With a full disk a page was not translated | a full disk | it is translated | A write error does not get in the way
+QA-69 | An empty recording broke the whole export | a 0-byte rec | the export goes on | Empty ones are skipped. Reopened: a damaged recording longer than 44 bytes. Now the file itself is checked
+QA-70 | The picture "100%.png" prevented an EPUB from opening | such a book | it opens | The address is taken as it is
+QA-71 | A name with "%" crashed a download | "100% love.mp4" (Russian name) | it downloads | Extra decoding was removed
+QA-72 | A server's compressed answer ended in a refusal | gzip | done | We ask for no compression
+QA-73 | A video's place was not saved with a windows-1251 address | ?q=%EF%F0 | it is saved | The query is taken as it is
+QA-74 | 30 empty entries hid Continue | 30 entries without title pages | visible | Filtering before the limit
+QA-75 | Two "Chapter N" books of one site pushed each other out | two books | both | The address folder is compared
+QA-76 | A new link closed all tabs of the same site | 3 tabs | they remain | One gives way, the one of the same series
+QA-77 | A search with a typo froze on a large library | 25 thousand titles | the window responds | The search runs in another thread
+QA-78 | A newer place in a comic from a backup was not applied | 90 against 5 | 90 | The later one wins
+QA-79 | In English, Continue showed the Russian title | language en | the English one | The title follows the language
+QA-80 | A skipped translation line became the word null | null in the answer | the original | The source line stays
+QA-81 | A damaged setting crashed Home | home_order | it opens | An empty list
+QA-82 | An unclear backup version caused a failure | version as a string | clear text | A check
+QA-83 | Closing /read/1 stopped the reading of /read/12 | two books | not touched | By code only
+QA-84 | The background task updates the database schema without a copy first | an update with a background task | a copy | By code only, postponed
+QA-85 | Anime titles in notifications are Russian in English mode too | language en | English ones | Fixed in 1.1.5, a test in anime_test
+QA-86 | A page open for less than a second may be saved as its neighbour | go back quickly | the exact one | By code only, not reproduced
+SEC-67 | Without history an address remained in the browser's service folders | turn history off, open an address with a token | no traces | The folders shared_proto_db and blob_storage and the DIPS file are cleared at startup
+SEC-68 | An unfinished request body held the connection | 500 requests with an incomplete body | the connection is closed | Requests with a body are closed at once: rooms do not need a body
+SEC-69 | Many pictures just under the limit take 1.1–1.5 GB | a harmful page | less memory | The reviewer considered it acceptable
+CR-76 | Two recognition passes duplicated lines | a chapter with a handwritten font | each line once | The whole bubble is taken from the pass that read more. Compared on 15 real pages
+CR-77 | Scraps of handwritten text are translated into nonsense | a page with a handwritten font | the original stays | There are fewer scraps after CR-76, but there is no reliable sign of a scrap
+CR-78 | After "Read up to this chapter" it is unclear what is next | mark up to chapter 5 | "Next: chapter 6" | Home and history offer the next chapter
+CR-79 | Undo erased the place in a started chapter (QA: N-1) | start chapter 2, mark up to 5, undo | everything as it was | The earlier entries and the shelf count come back
+CR-80 | The last chapter is a dead end with the word "End" | finish the last chapter | clear where to go next | A "To the chapter list" button, and new chapters are checked at once
+CR-81 | In search, anime lies below all the books | a phone, search | anime is visible sooner | On a narrow screen, after the first six books
+CR-82 | Warmer lit up black | a dark page | black stays black | The colour is multiplied, not laid on top
+CR-83 | After all episodes, the button "Find episode 25" | finish 25 of 25 | "Watch again" | —
+QA-87 | Chapters with the same number from different volumes merged | chapter 1 of volume 1 and volume 2 | two lines | A different volume means different chapters
+QA-88 | After going to the next chapter the screen could go dark | finish and go on | the screen stays on | Only the screen that set the hold releases it
+QA-89 | A finger got stuck in the window of a long chapter list | 2000 chapters, 360×740 | the page moves | At the edge of the window the whole page scrolls
+QA-90 | A late translation in the second language was reported as a new chapter | Russian 1–5, English 3 came out | silence | Known numbers are not counted as new
+QA-91 | The frame of a large sound swallowed a line inside it | BOOM and a line inside the frame | both in place | —
+QA-92 | "Chapter 5 read online": two books pushed each other out | two books of one site | both in the list | —
+QA-93 | Continuing from the place did not ask about the watched episode | open an episode from its place | there is a question | Checked by code only
+QA-94 | Restoring 5000 titles froze the window | a large backup | the window responds | A pause of 0.08 s instead of 4.9 in the test
+CR-84 | A shout in a handwritten font broke into pieces, each translated separately | chapter 2, pages 16 and 19 | a whole line or the original | The frames are turned back by the tilt angle, and pieces on the same paper are joined. The critic: partly, not considered blocking
+CR-85 | From misread words the AI made up a confident phrase | chapter 2, pages 5 and 18 | the original | A phrase with a long corrupted word stays in the original. The critic: partly, not considered blocking
+CR-86 | A long word broke without a hyphen | a narrow bubble | the word is whole | A wider label, a smaller font
+CR-87 | Some clumsy or misspelled Russian words in the translation | chapter 2, page 20 | living speech | Depends on the free AI
+CR-88 | Random capitals: "YOU should too" | chapter 12 | ordinary case | Capitals stay for abbreviations and whole shouts. The critic: partly, not considered blocking
+CR-89 | A label covered the start of a neighbour's lines | chapter 12, page 12 | both visible | The border is halfway between the bubbles
+CR-90 | A mark at the end broke off onto its own line | chapter 12, page 5 | together with the word | The word is measured before wrapping
+QA-95 | Correcting digits spoiled real numbers (QE16) | a line with a number | the number is intact | Replacements only inside words
+QA-96 | Undo removed the mark from chapters read after pressing (QE12) | mark, read, undo | the reading is intact | Each chapter is checked
+CR-91 | A label covered the end of the line above it | chapter 2, page 12 | both are visible | Labels one above another share the height
+CR-92 | One bubble is sometimes translated in two pieces | chapter 2, page 12 | one phrase | The text is visible, but the phrase does not come together
+CR-93 | The AI changes the meaning of some lines and the speaker's gender, differently from run to run | chapter 12, pages 10 and 12 | the exact meaning | Depends on the free AI. Holding a line opens the original
+QA-97 | A correct long translation of a short line was dropped: "OMG" (QF12) | a short bubble | the translation is in place | A line asked separately is allowed a long answer
+QA-98 | Abbreviations, times, addresses and short lowercase lines were spoiled (QF06, 07, 10) | "UN" in Russian, "10:30", "help me" | intact | —
+QA-99 | Undo erased the place in a chapter being reread and raised a lowered count (QF03, 04) | mark, reread, undo | everything is intact | A chapter you touched does not change
+QA-100 | Bubbles right next to each other caused a failure instead of a translation because of rounding (QG03) | a page with bubbles side by side | the page is drawn | The calculation has a margin for rounding. The tester: 252 drawings without failures
+SEC-70 | There is no PIN on entry: anyone who picks up the device sees history and rooms | open someone else's device | entry by PIN | 1.2.0: an entry code, lock_test. Files on disk are not encrypted, and the window says so
+QA-101 | Chapters do not download once the system has closed the app | a queue, minimise | they download in the background | 1.2.0: a system task finishes the queue, qa115_test. Not checked on a phone. Chapters from Mihon extensions wait for the app to start
+QA-102 | With a busy processor the window stays white for long | start right after a build | a splash screen | The same in 1.1.4 and 1.1.5, does not repeat when idle
+QA-103 | The seventh person in a conversation saw themselves speaking although the room had refused them | 6 are speaking, join as the seventh | a refusal and leaving the conversation | The test shared_test
+QA-104 | After "Delete all data" sources did not work until a restart | delete everything, open sources | they work | The engine is created anew. There is no separate test
+QA-105 | A download in progress created the erased folders again | download and delete everything | empty | Downloads are stopped first. There is no separate test
+QA-106 | An "all languages" source: a second request changed the language of chapters already received | Russian, then English | the earlier language | The test extensions_test
+QA-107 | Deleting a link turned sources off, while the text promised the opposite | remove a link | honest text | The behaviour is the same, the text was corrected
+QA-108 | In the background a chapter vanished from the queue if the server was busy | a 503 answer | it stays in the queue | The test qa115_test. Not checked on a phone
+QA-109 | After several breaks the connection no longer recovered | break the connection | all attempts every time | The code was checked, there was no live break
+QA-110 | Back on the lock acted on the screen under it | the lock, Back | it closes only the lock's question | Not checked on a phone
+QA-111 | A reread chapter counted as read today | reread | once | The test lock_test
+QA-112 | The name dictionary was passed to the AI only from English to Russian, and a name with a line break was not found | translation into English | the right pair | The test device_translate_test
+QA-113 | Right after being accepted to a server: "Only a moderator can open" | join by link and open a room at once | it opens | The full run found it: the member list arrives slightly later than the permission
+QA-114 | Moving the clock forward shortens the wait after wrong codes | change the time | the same wait | Accepted: the app has no clock it could trust
+CR-94 | A room promised to show a site by itself | open a site from a room | it is clear that it is not shown | A row with a "Show to the room" button
+CR-95 | You cannot start reading together from a title page | the title page menu | one action | "Read and watch together". There is no separate test
+CR-96 | "Repository" and "extension" in ordinary mode | the Sources section | clear without knowledge | "Add by link"
+CR-97 | Two contradictory messages without internet | search offline | one, and Retry | Search tests
+CR-98 | The earlier translation is described, conversations and sources are missing | Help | as it really is | Rewritten in two languages
+CR-99 | On a narrow screen Hidden is not fully visible | channels, width 360 | everything visible | The bar scrolls
+QA-115 | "Looking for chapters…" did not go away if the second chapter language did not load | a title page, MangaDex does not answer | the available chapters are shown | The test sources_screen_test found it
+QA-116 | The lock was removed even if erasing failed | "Forgot the code?", a locked file | the lock stays | The test lock_test
+QA-117 | A room in a server just created: "No internet connection" | create and open at once | it opens | It waits for the connection for up to 5 seconds, the test qa2_spaces_test
+QA-118 | After deleting all data, background downloads stopped working | delete everything, download a chapter | it finishes | Only the code was checked
+QA-119 | Chapters of an "all languages" source were fixed to the fallback language | your own request failed | the reading language | The test extensions_test
+QA-120 | Done in the name dictionary did not close the window after an error | clear a field, Done | it closes | Only the code was checked
+QA-121 | After the lock, Back could minimise the app | a title page, the lock, Back | the previous screen | Not checked on a phone
+QA-122 | The second episode did not start: the earlier one played, and the place was written to the new one | open an episode, press another | the other plays | The test qa120_test
+QA-123 | Bookmarks in chapters were lost on restoring | a bookmark in a chapter, a backup, a restore | the bookmark is in place | The test sec114_test
+QA-124 | A downloaded source chapter did not open from Downloads | a source chapter, Downloads | the chapter opens | The test qa120_test
+QA-125 | A second note on the same page silently disappeared | two bookmarks on a page | the new note replaces the earlier one | The test feat114_test
+QA-126 | One new video caused notifications about old ones | a channel, one new video | one notification | The test youtube_test
+QA-127 | A press with the app closed opened Home | close the app, press the notification | the chapter or the video | Not checked on a phone
+QA-128 | Changing the period withdrew an invitation already sent | send a link, choose another period | the earlier link works | The test feat114_test. A QR code that was shown does not count as sent
+QA-129 | Video search distinguished upper- and lowercase Russian letters | a Russian title in lowercase | finds it capitalised too | The test qa120_test
+QA-130 | An address entered during startup created a second browser | enter an address at once | one browser | Only the code was checked
+QA-131 | "Withdraw the request" did not withdraw it | a request, a withdrawal | the owner does not have it | The test qa2_spaces_test
+QA-132 | Leaving without internet did not reach the owner | leave offline | the owner learns of it when the connection returns | The test qa2_spaces_test, with a restart
+QA-133 | A manual choice of title was overwritten by recognition | correct a video during an update | the choice stays | The test youtube_test
+QA-134 | After editing the text there was nothing to start it with; a book was built whole | change the text; paste a book | there is a button, visible paragraphs are built | The test qa120_test for length, the button was checked by code
+QA-135 | No Retry when YouTube drops | a dropped connection | a button | Visible on the screen in tests
+QA-136 | "Refresh chapters" was silent offline | refresh offline | progress and a reason | Only the code was checked
+QA-137 | Typing pushed out the earlier undo steps | type a phrase, undo | the phrase is undone whole | The test regress_test
+QA-138 | On a very large window the list did not load further | a large window | it loads | Only the code was checked
+QA-139 | A collection showed the new name although it could not be saved | a name already taken | the earlier name | Only the code was checked
+QA-140 | The next chapter left full screen | full screen, the next chapter | full screen stays | Only the code was checked
+QA-141 | A cancelled chapter left invisible files | cancel a download | takes no space | The test qa115_test
+QA-142 | A correct YouTube key was lost if the window was closed during the check | close the window | the key is saved | Only the code was checked
+QA-143 | If the app was minimised, the connection to others dropped and the system muted the microphone | a conversation, minimise | the conversation goes on | A service with a notification and a Leave button. In the emulator, 28 seconds minimised without a break
+QA-144 | Small things from the report, no. 24–33: a server's picture, the end of screen sharing, resetting settings, an old invitation, stopping a recording, a channel address, com.ua sites, a repeated site, Back in anime, the answer to a request | see the report | fixed | Only the code was checked
+SEC-71 | A file download could finish writing after "Delete everything" | delete during a download | nothing is written | The test downloads_test
+SEC-72 | Consent did not mention the titles that go in a request | turn on suggestions | it says so | Text
+SEC-73 | Queries were saved with history off | turn history off, search | not saved, and erased | Only the code was checked
+SEC-74 | A screenshot remained in the recent apps list | the code, the recent list | the screen is hidden | Not checked on a phone
+SEC-75 | A site could ask for the camera, microphone and location | a site asks for access | refusal, as on Android | Only the code was checked
+SEC-76 | Keys from bookmark addresses and an adult's settings got into a backup | a backup | they are not there | The test sec114_test
+SEC-77 | A damaged code record opened entry; compressed and huge room messages; a source page address in the home network; CI actions not pinned | see the description | closed | Only the code was checked
+SEC-78 | Promises broader than the truth: conversation, backup, history | read them | stated exactly, including about Cloudflare and Google | Texts in two languages
+CR-100 | Notifications from channels the person did not choose | first launch | no notifications | The test flows_test
+CR-101 | An error opening a chapter without Retry, another source's chapter led to MangaDex | a chapter offline | Retry, the right link | Only the code was checked
+CR-102 | "Server" and technical words in ordinary mode | network errors | simple words | Error tests
+CR-103 | An unnecessary choice of room type, a pause mode, your own server for everyone | create a room | nothing extra | Removed
+CR-104 | The same thing in two Continue places | Home | once | Only the code was checked
+CR-105 | "Hide 17+ anime" is buried under Advanced, space was not counted in full | settings | in view, space in full | Only the code was checked
+CR-106 | "Is everyone ready?" and the countdown are two similar buttons | a room | one | Postponed
+QA-145 | On Android the reason for a site's refusal is always "not answering" | connect a site with a locked manga | the reason and an action are named | The test ext_reason_test
+QA-146 | There was nowhere to sign in to a site | a locked manga → "Sign in to your account" | a sign-in screen | Not checked with a real account
+CR-107 | Search passes off a site's refusal as "Nothing found" | search offline | the sites are named, there is Retry | Fixed
+CR-108 | "No chapters yet" next to "You need to sign in" | a locked manga | no button, the reason below | Fixed
+CR-109 | A slow site gets no result after connecting | an answer longer than 45 s | it says that the site is slow | Fixed
+CR-110 | Changing the language hides connected sites | a Russian site → English | the site is in place | Fixed
+CR-111 | It is hard to find how to disconnect a site | site settings | a button at the bottom | Fixed
+CR-112 | Join, Leave, Collector and Open a site are in the wrong places | English | the right words | Fixed
+CR-113 | Help does not match the program: voice, another site | read Help | it matches | Fixed
+CR-114 | General search says "Nothing found" while sites are still answering | search from Home | it waits for the sites | Fixed
+CR-115 | Watch opens search | an anime page | "Find episode 1" | Fixed
+SEC-79 | A site's password remains after erasing data and disconnecting | delete all data | settings files are erased | Only the code was checked
+SEC-80 | Someone else's backup leads an extension to another server | importing a backup | the address is dropped | The test ext_address_test
+SEC-81 | Another list passes an extension off as checked | a second list | the main one wins | Only the code was checked
+SEC-82 | Sign out does not erase cookies | sign out | cookies are erased | Only the code was checked
+SEC-83 | Another program chooses the first screen | extra route | the app chooses the screen | Only the code was checked
+SEC-84 | Secret fields are visible under More | site settings | hidden with dots | Fixed
+QA-147 | After connecting a site the title page says "disconnected" | connect and come back | the site is in place | Only the code was checked
+QA-148 | "Disconnect the site" leads to the site catalog | disconnect | the Read section | The test manga_test
+QA-149 | The loading bar does not go out after clearing | clear the field | it went out | Only the code was checked
+QA-150 | "To the chapter list" opens the wrong title page | finish a manga from a site | the site's title page | The test manga_test
+QA-151 | Chapters of a multilingual site disappear after changing the language offline | change the language | the chapters are in place | The test manga_test
+QA-152 | The reason an extension broke is lost | a broken extension | the reason is named | Only the code was checked
+QA-153 | "The sites did not answer" although some did | search | "Nothing found" and who is silent | Only the code was checked
+QA-154 | No Sign out after a failed sign-in | a site error on sign-in | there is a button | Only the code was checked
+QA-155 | Changing the language hides sites in a third language | chapters ja, ru → en | the sites are in place | Only the code was checked
+QA-156 | Genres are shown in Russian in the catalog and history | English | in English | Only the code was checked
+QA-157 | After changing the language there is no "Continue: episode N" | change the language | the button is in place | Only the code was checked
+QA-158 | Update, Undo, Redo and End are translated with the wrong words | English | the right words | Fixed
+QA-159 | The language from a backup turns on only halfway | restore with settings | the whole language at once | Only the code was checked
+QA-160 | Two sites at once: one goes unchecked | connect two | both are checked | Only the code was checked
+QA-161 | The heading "The site did not answer" for other reasons | 404, no chapters | a heading by reason | Fixed
+QA-162 | The first download of the reading program broke off while unpacking: on a clean computer no site could be connected | a clean folder, Download | the program is ready | Unpacking was moved into a separate function, a test of the first preparation, checked live
+QA-163 | A chapter from a room answered "The site no longer has this" if this manga had not been opened here yet | a friend connected the site for the first time | the same chapter | The link carries the manga's title, checked in two windows
+QA-164 | Old data, a new reading program: no site list, and Refresh does not bring it back | delete the program's folder, download it again | the list and sites are in place | They come back by themselves, there is a test
+QA-165 | Not one site from the Keiyoushi list opened: the extension crashed before the first request | connect any site on Android | titles and chapters | The CloudflareInterceptor interceptor and the zstd library were missing, and the build shrank classes the extensions need. Checked in the MuMu emulator, the test mihon_host_test
+QA-166 | One incompatible extension closed the whole app | open such a site | an error only for this site | LinkageError becomes an ordinary site error
+QA-167 | Desu and similar sites did not open chapters: the manga's service data was lost | Desu, any chapter | the chapter opens | The data is stored, checked after a restart
+QA-168 | MangaDex: pictures were rejected by the address check | a MangaDex chapter | the pages are visible | The address is parsed correctly
+QA-169 | A quick swipe did not turn the page | a long swipe in 60–150 ms | the next page | Zoom no longer takes one finger's movement, the test swipe_test
+QA-170 | Desu showed English titles in the Russian app | connect Desu | Russian titles | Connecting a Russian site turns on Russian titles; on Android a site's setting applies at once, without a restart
+QA-171 | Several chapters could be downloaded only through a hidden menu, and downloads are not visible in Read | open a manga | a button in view | A Download button, progress with cancel, the filter "Downloaded only", a Downloaded section
+QA-172 | A manga is locked behind sign-in, and looking for it on another site was not offered | Solo Leveling on ReadManga | a second button | "Find on another site"
+QA-173 | Download progress froze on the screen, Stop worked but the caption "Left to download" did not change | download all chapters, stop | the Download button returns at once | Every change signal is now different, there is a test
+QA-174 | The app closed as soon as sound started playing: reading aloud, your own video or file. It was so in every 1.2.x APK | a chapter, Listen | sound plays | The build tool threw away the notification icon. It is kept in keep.xml, and the build script will not release an APK without it
+QA-175 | Notifications about new chapters and releases did not turn on in the APK: the system did not find the same icon | turn on notifications | a notification arrives | The cause is shared with QA-174. The notification about a new chapter itself was not checked live
+QA-176 | An error in a sheet opened from the bottom was not visible: the message appeared under it | deny the microphone in a room | it is clear what happened | The message is above the sheet, a button "Open settings", the test room_sheet_test
+QA-177 | The floating room button covered Send | open a room with chat | the field and the button are free | There is no button while the room is open, reactions are shown at the top; a test
+QA-178 | Drawing strokes were taken for letters, and the voice read out stray marks and single letters | a long manhua page, Listen | only lines are read | Filtering by confidence and words, the test scribble_test on real data
+QA-179 | A server or room was deleted, but the open room stayed on the screen | delete a server during a conversation | everyone has left | The room watches the server, a test in spaces_test
+QA-180 | With the app minimised, recording went on but recorded silence | a recording, minimise | the recording is stopped, what was said is intact | It stops with an explanation; if the microphone was silent for the whole recording, it says so
+QA-181 | A folder did not accept a file: an empty file remained and "something went wrong" | save sound to Downloads in MuMu | a clear refusal | We offer another folder, and the empty file is removed. Saving to internal storage works
+QA-182 | The microphone and speaker were named in English, and speakerphone was turned on in two places | "Sound and microphone" | Russian names, one list | The names were translated, the extra switch removed
+QA-183 | The first Listen after startup did nothing, only the second worked | start, open a chapter, Listen | reading starts at once | The voice list waits until the downloaded set is checked. A test in voices_test, it fails on the old code
+QA-184 | A quiet recording looked empty on the track although it had sound | record a quiet phrase | you can see where people speak | The height is measured from the loudest place, a test in studio_test
+QA-185 | Full screen paused the video: both in narrations and on sites | open a video, "Full screen" | the video goes on playing | Android hides the page for a moment, and the site pauses by itself. That pause is lifted, one set by a person is not. Checked in the emulator
+QA-186 | Tabs from last time loaded by themselves, and video in them started playing | open an episode on YouTube, close, open another site | only the open tab plays | An earlier tab loads when it is opened. The test QCB in qa114_screens_test
+QA-187 | You could not choose an audio track, and subtitles were labelled "rus" | open a video with two tracks | a choice of voice-over and the language in words | The sheet "Sound and subtitles", a test in watch128_test
+QA-188 | Sites opened in the phone's language, not the app's | a phone in English, the app in Russian, YouTube | YouTube in Russian | The app's language is passed to the page and holds after rotation too
+QA-189 | The Save icon almost merged with the orange button | open a video on a site | the icon is visible | A dark icon on a light button
+QA-190 | On VK Video the place was not remembered: the player is hidden in a closed part of the page | watch an episode on VK, close, open again | "Continue watching" from this place | The video search goes into hidden parts and foreign frames; a search mark in the address does not create a second place
+QA-191 | English bubbles were recognised as rubbish ("rane a", "PSE") | open an English chapter, Translate | the lines are read correctly | Each bubble is read separately with the drawing around it covered: on 9 pages, 647 correct words of 712 instead of 521; `Balloons.kt`
+QA-192 | Drawing strokes turned into "Ss. ip Go" over the page | translate a real manga | only the lines are captioned | Scraps without normal words are filtered out, a test in ocr_test
+QA-193 | Your own English file was read as Russian, and pages could not be translated in place | open your own CBZ in English | the language is clear by itself, there is "Translate pages" | The language is determined from the page; an item under More
+QA-194 | When a link was opened, the header showed the name of the last site, not the open one | open a VK link after YouTube | "VK Video" | `_first` in web_player
+QA-195 | In full screen subtitles hid under the buttons | open a video with subtitles in full screen | the line is above the buttons | The margin depends on the buttons
+QA-196 | The built-in browser looked up site addresses with Cloudflare's servers past Access | turn on Tor, open a site, watch the processes' connections | all requests through the gateway | DNS in Edge is off, the gateway looks names up; the network process has no direct connections left
+QA-197 | The system part of Edge itself connects to Microsoft (an outlook.com certificate) past Access | open the built-in browser with Tor, watch the processes' connections | no connections past the gateway | Tried: turning off SmartScreen and Edge background services with switches, a DNS ban, a clean profile. The content is encrypted and unknown to us; Microsoft sees the real address. It could not be closed without changing the system. Android is not affected
+QA-198 | Anime were captioned with romanised Japanese titles | English, Watch | Attack on Titan | Shikimori's English title is used
+QA-199 | After turning Access on or off, rooms could wait for a connection for up to a minute | join a room, switch Access | a connection at once | `NetRoute.opened`, a test in spaces_attack_test
+QA-200 | The Snowflake bridge does not connect on this network: 3 minutes at 10% | Tor, Snowflake, Connect | a connection | On the same network obfs4, meek and Tor without a bridge work. The cause is probably the network; to be checked on another
+QA-201 | MangaLib and SlashLib cannot be read on a computer | connect MangaLib: "Timed out waiting for WebView" | readable without signing in | We answer the extension in advance that this is a guest; the live path to a page in app_sites_test
+QA-202 | A paid chapter opens empty or with an unclear error | a locked chapter: no pages; MangaLib gives the site's answer in English | it says that the chapter is paid | The reason "The chapter is locked on the site", and the whole site is not considered broken; extensions_test, ext_reason_test
+QA-203 | Sites blocked by the provider simply "do not answer" | open a site on blogspot.com | a hint about what will help | A caption in the list and a button "Turn on Access"; 31 sites on Windows and 35 on Android were checked through ByeDPI
+QA-204 | After files go missing, sites are visible but do not open | delete the extensions, leaving the data: "This chapter's site is not connected" | the sites come back | They come back by themselves, once, all at once; extensions_test, checked in the emulator
+QA-205 | With Tor on, some sites refuse and the reason is not named | Tor is on, open Senkuro: "This site does not let the app in" | it says that Access is the cause | "The site does not let you in through Access" and a button to it; sources_screen_test
+QA-206 | After connecting a site you found, the list under it is empty | find a site by name and connect it: "nothing found" | the ordinary list is visible | The search is cleared
+QA-207 | Sentences of a description stick together | Senkuro descriptions: no space after a full stop | spaces in place | A space after the mark; ext_reason_test
+SEC-86 | Picture server names went to the provider past Access | turn on Tor, read a chapter or a page in reading mode: the server's name is asked from the system | DNS through the chosen mode | With Access on, the gateway looks the name up; audit130_test, on Android the same check in Extensions.kt
+SEC-87 | "Delete all data" left VPN keys and proxy passwords | erase data: the file access.sealed and the folder access are in place | everything is erased | Access.wipe; audit130_test
+SEC-88 | Windows programs were started by a short name | put reg.exe next to a book and open the book: the planted one starts | only Windows' own programs | Full paths, and the book's folder is excluded from the search for programs and libraries; audit130_test
+SEC-89 | On an old Android System WebView pages went directly, and the app might not open | a WebView without a proxy setting, turn on Access | the page does not open, the reason is named | The error no longer prevents startup, and the browser and YouTube explain the reason. Not checked on such a device
+SEC-90 | Another list could replace a connected site with its own file of the same name | add a second list with a higher version, wait for an update | only the earlier list updates it | We remember where a site was installed from; extensions_test
+SEC-91 | A page already open could keep a connection past Access | open a video, turn on Access | the page reloads through it | The browser and YouTube reload. Traffic was not captured separately
+SEC-92 | The local gateway has no password: another program on the device can go through your VPN or proxy | find the port on 127.0.0.1 and send a request | only this app | A password on the gateway does not help: the ByeDPI and Tor ports have none. Tor Browser and Orbot work the same way. An ordinary web page cannot use it
+SEC-93 | A background update went on directly if Access was turned on during it | turn on Access during a channel update | requests stop | The setting is checked every second, and connections are broken. Not checked on a device
+SEC-94 | Outside links opened in the ordinary browser without a warning | turn on Access, open an external link | a question | The window "Open in the ordinary browser?"
+SEC-95 | Someone else's backup could set the server for new rooms | restore someone else's backup with settings | the server does not change | room_server is not taken from a backup
+SEC-96 | The port for a helper program is chosen in advance, and another could take it | a race of a fraction of a second | the port is certainly ours | The window is very short, and a harmful program would already have to be on the computer
+CR-116 | The reason a chapter is paid or locked did not reach the reader | open a paid chapter: "It does not open" and Retry | a reason and a way out | "The chapter is locked on the site" and "To the chapter list"; manga_test
+CR-117 | MangaLib connected earlier stayed unreadable | update the app without connecting anything new | readable at once | The "guest" answer is given at the first contact with the site; app_sites_test
+CR-118 | Bringing back missing sites broke on a network failure and did not work on Windows | files missing without internet; missing on Windows | a retry helps, the list is intact | The needed site first, the others after it, a disconnected one does not come back; extensions_test, app_sites_test
+CR-119 | The reason for a refusal was guessed wrongly | an address with the word login or premium, a TLS break | a connection problem differs from payment and sign-in | The connection is checked first; a chapter without pages is not called paid without a sign; ext_reason_test
+CR-120 | Advice on the error screen went in circles | a site with a check while Access is on; a silent site while it is on | advice depends on the method and the site | For ByeDPI and sites with a check, the ordinary reason; "Change the method"; after connecting the site opens by itself
+QA-208 | After connecting a site it is not clear that it is connected, and Read opens another | connect a second site from the middle of the list and press Read | the button leads to the new site | The button at the bottom is called "Read on …" with the site's name and opens it; manga_test
+QA-209 | The chosen site is not visible in the row | choose the last site in the row | the row stays on it | The row scrolls to the chosen one
+QA-210 | The cross in search resets the filters | a filter, search, the cross | only the words are erased | manga_test
+QA-211 | A site's protection page gets into "Continue reading" | open a site with DDoS-Guard | not saved | Such pages are neither saved nor shown
+QA-212 | A description begins with a rating and views | InkStory, Blue Lock | the plot first | Lines without plot move to the end; ext_reason_test
+QA-213 | Back on a tab closes the program | Read → Back | Home opens | manga_test
+QA-214 | There are no genres until you press Reset | Com-X, MangaBuff and more than 500 other sites | genres arrive by themselves | The sheet waits for them for up to 6 seconds and keeps the choice; manga_test
+QA-215 | A choice could go to the wrong genre | the site sent genres after the choice | matching by name | carryFilters; filters_test
+QA-216 | Thousands of tags in one heap | PureManga, 2211 tags | a search, 60 in view | manga_test
+QA-217 | An error reading filters on 23 sites | mangataro, inkr | filters open | Repeated live: 22 of 23, scanvf itself answers 404
+QA-218 | Unchecked sites stood on a par with working ones | "Show 18+ sites" | working ones first | 507 were visited on Windows and 504 on Android
+QA-219 | pandachaika and spyfakku do not show pictures | open a chapter | a picture | The address leads to the device itself; we do not lift home network protection for the sake of two sites
+CR-121 | Show during loading throws the count off and may crash the sheet | a quick choice | the choice is intact | The filter itself remembers its initial value; filters_test
+CR-122 | A genre that vanished from a drop-down list was lost silently | restarting the engine | a message | filters_test
+CR-123 | Reset worked only after the site answered | Reset and at once Show | at once | Erased on the spot; a separate button "Ask again"
+CR-124 | The translation merged different items | Popular and Most Views | the site's own words | filters_test
+CR-125 | The second page was taken by an unfinished word; Popular ignored the filters but showed their number | scrolling | an honest list | The query is remembered, Popular resets the filters
+SEC-97 | A banned collection is visible after Refresh | Refresh | not visible and cannot be installed | manga_test
+SEC-98 | Banned tags are visible in drop-down lists | a site with genres as a list | hidden | neverTag in every kind of filter; filters_test
+SEC-99 | Someone else's site name could lead into the home network | DNS answers 192.168.x.x | dropped | gate.dart, isHome; filters_test
+SEC-100 | Access turned off before the sites | "Delete all data" | the sites first | settings_screen.dart
+SEC-101 | For up to a second after Access is turned on, a background check may go directly | turn it on during a check | at once | Asked once a second; a check already started then stops
+CR-126 | On many sites, 18+ included, a genre, type or category cannot be excluded | a site with a genre list | exclusion works everywhere | Three states for every item, your own words, the choice is remembered; manga_test, filters_test, a live check
+CR-127 | A failed check was called "The site did not name genres", and the site received extra requests | a dropped connection | an honest reason | Refusals are counted for the whole list, a limit of 120 titles without scrolling, Retry
+CR-128 | If a title does not name its category, some works may remain | sites with categories only | everything removed | The program subtracts the category's own list, but pages on the site may not match
+SEC-102 | Genres of viewed works stayed in memory until closing | "Delete all data" | erased | TagMemory.clear
+CR-129 | A site promises to exclude a genre or type but still sends it | 12 of 60 sites with genres, 16 of 28 with types | nothing excluded is shown | The first 8 titles and the section's list are always compared; if the site was wrong, the program checks from then on; manga_test
+QA-220 | Filter names of MangaDex and of Turkish and Vietnamese sites stayed foreign | Filters | the program's language | filter_names, filters_test
+QA-221 | After connecting MangaDex there are fifty languages under Connected | connect MangaDex | the chosen languages | The rest are counted in one line
+QA-222 | Tags a site sorted by letter could not be excluded | HentaiClap, Tags, "C" | can be excluded | A nested group inherits the outer one's meaning; filters_test, manga_test
+SEC-103 | Works with banned tags were shown in the list until opened; 19 sites consisted of them by a fifth or more | the catalog of an 18+ site | do not show | A title is checked before it is shown, the _mostly list; manga_test, NEVER=1
+QA-223 | Tags sorted by letter were empty on Windows | HentaiClap, Tags | the tags are visible | The request goes one level deeper; a live try
+CR-130 | A site did not understand a filter, and the program hid ordinary works | Popular with an exclusion | do not hide too much | The section's list is compared with the ordinary one; manga_test
+CR-131 | With a silent site it said "hidden by your filters" | the site stopped answering | an honest reason | Its own text and a stop; read by the critic, not triggered live
+SEC-104 | A banned work could be opened through the host's chapter or from a site's row | a room, a row | does not open | A check in open, link and list
+CR-132 | A site that names no genres at all is checked only by title | about 25 sites of 386 | everything is checked | Otherwise such sites would be empty

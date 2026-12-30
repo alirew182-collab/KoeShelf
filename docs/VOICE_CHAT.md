@@ -1,5 +1,7 @@
 # Голосовой разговор в комнате
 
+**Русский** · [English](en/VOICE_CHAT.md)
+
 Код: `lib/features/rooms/call.dart` и `call_bar.dart`, знакомство участников — `server/lib/rooms.dart`.
 
 ## Как устроено

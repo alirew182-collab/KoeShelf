@@ -1,5 +1,7 @@
 # Tasks
 
+[Русский](../TASKS.md) · **English**
+
 - [x] 0–1. Audit of the computer, tools, environment
 - [x] 2. Database, theme, navigation — done when screens open at every size without overflow
 - [x] 3. Catalog, search, titles, library — the catalog answers in Russian, search works offline

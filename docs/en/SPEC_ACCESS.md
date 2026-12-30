@@ -1,5 +1,7 @@
 # The brief of 29 December 2026: languages, Access, finishing
 
+[Русский](../SPEC_ACCESS.md) · **English**
+
 Translated from the owner's own words. Before the stages, the owner asked for YouTube and VK Video, chapter translation and the Windows players to be checked and for whatever was found to be fixed.
 
 ROLE

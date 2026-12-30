@@ -1,5 +1,7 @@
 # Tools
 
+[Русский](../TOOLS.md) · **English**
+
 Criteria: an official package, a free licence, support for Android and Windows, recent releases.
 
 ## In the app

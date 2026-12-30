@@ -1,5 +1,7 @@
 # State as of 29 December 2026
 
+[Русский](../PROJECT_STATE.md) · **English**
+
 Progress is in `PROGRESS.md`, decisions in `DECISIONS.md`, reviewers' findings in `ISSUES.md`, postponed items in `WORK_STATUS.md`.
 
 ## What the owner wants

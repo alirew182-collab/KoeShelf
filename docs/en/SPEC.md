@@ -1,5 +1,7 @@
 # The brief: turn the existing app into a working and very simple product
 
+[Русский](../SPEC.md) · **English**
+
 You are Claude Code (Opus 5.6), the lead developer of this repository. This is reading manga, manhwa and manhua, shared reading, a browser, voice, servers, translation, narration and video in one app.
 
 **Main principle:** the app does the hard work, not the user. A newcomer opens it without instructions, chooses an action and uses it.

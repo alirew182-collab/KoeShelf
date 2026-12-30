@@ -1,5 +1,7 @@
 # Simplicity check, 1.2.0
 
+[Русский](../SIMPLICITY_AUDIT.md) · **English**
+
 28 December 2026. Done by an independent reviewer (a separate agent) that had not written the app. It read the code and screenshots and counted presses. **There were no living newcomers**, and nobody pressed anything on Android. Its score before the fixes was 7 out of 10, "accept with conditions". It did not look again at the fixes made after its remarks: the developer checked them with tests.
 
 Another independent critic did a second full round: **7.5 out of 10, "accept with conditions"**, no serious errors. All six medium remarks and most minor ones were fixed; the developer checked the fixes. The score was given before them.

@@ -1,5 +1,7 @@
 # Environment
 
+[Русский](../ENVIRONMENT.md) · **English**
+
 Windows 11 Home x64, 16 GB RAM, RTX 5060 Laptop.
 
 | Component | State |

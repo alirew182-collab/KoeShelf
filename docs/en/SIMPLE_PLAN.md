@@ -1,5 +1,7 @@
 # Simplification plan
 
+[Русский](../SIMPLE_PLAN.md) · **English**
+
 Written by an independent critic on 27 December 2026, who accepts the work by section 10. Old routes are kept; the ways into them change.
 
 1. **Menu.** Phone, at the bottom: Home · Read · Watch · Together · My stuff. Windows, on the left: the same plus Studio, with Settings fixed at the bottom; the menu does not scroll.

@@ -1,5 +1,7 @@
 # Architecture
 
+[Русский](../ARCHITECTURE.md) · **English**
+
 A Flutter app that needs no server. Screens read the database through Drift streams and the network only adds to the database, so everything saved keeps working offline.
 
 - `lib/app` — routes (`app.dart`), Riverpod providers, settings, background updates.

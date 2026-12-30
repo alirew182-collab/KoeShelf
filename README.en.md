@@ -80,8 +80,8 @@ powershell -File scripts/link_plugins.ps1
 flutter run
 ```
 
-`scripts/access/build.sh` builds the Access tools; `scripts/package_android.ps1 -Public` and `scripts/package_windows.ps1 -Public` make the release files. More: [architecture](docs/en/ARCHITECTURE.md), [environment](docs/en/ENVIRONMENT.md), [keys](docs/en/API_SETUP.md).
+`scripts/access/build.sh` builds the Access tools; `scripts/package_android.ps1 -Public` and `scripts/package_windows.ps1 -Public` make the release files. More: [architecture](docs/en/ARCHITECTURE.md), [environment](docs/en/ENVIRONMENT.md), [keys](docs/en/API_SETUP.md), [all documents](docs/en/README.md).
 
 ## Licences
 
-Third-party libraries and their licences are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). KoeShelf itself has no licence yet.
+Third-party libraries and their licences are listed in [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.en.md). KoeShelf itself has no licence yet.

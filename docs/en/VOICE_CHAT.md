@@ -1,5 +1,7 @@
 # Voice conversation in a room
 
+[Русский](../VOICE_CHAT.md) · **English**
+
 Code: `lib/features/rooms/call.dart` and `call_bar.dart`; participants are introduced by `server/lib/rooms.dart`.
 
 ## How it works
