@@ -392,7 +392,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                 Padding(
                   padding: EdgeInsets.fromLTRB(p, 4, p, 12),
                   child: Text(
-                    tr('Ещё на других языках: {0}. Чтобы увидеть их, добавьте язык выше.', [
+                    tr('Ещё на других языках: {0}. Чтобы увидеть их, отметьте язык ниже.', [
                       r.sources.length - joined.length,
                     ]),
                     style: t.textTheme.bodySmall,
