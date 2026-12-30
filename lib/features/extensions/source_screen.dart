@@ -48,11 +48,22 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   }
 
   /// Скрыто, не проверено (сайт не назвал жанры), пустых страниц подряд.
-  int hidden = 0, unsure = 0, dry = 0;
+  int hidden = 0, unsure = 0, failed = 0, dry = 0;
+
+  /// Карточек спрошено без прокрутки и отказов подряд: сайт не должен получать сотни запросов разом.
+  int asks = 0, misses = 0;
+  bool get blocked => misses > 7;
   final _seen = <String>{};
 
-  /// Подряд много страниц, где всё исключено: дальше ищем только по просьбе.
-  bool get paused => dry >= 4;
+  /// Адреса работ из исключённых разделов: их назвал сам сайт.
+  final _out = <String>{};
+
+  /// Много страниц, где почти всё исключено: дальше ищем только по просьбе.
+  bool get paused => !end && (dry >= 4 || asks >= 120);
+
+  /// Что ушло сайту и что осталось проверить самим.
+  List<ExtFilter>? sent;
+  late TagRules rest = rules;
 
   /// Слова, по которым показан список: набранное без «Найти» следующую страницу не меняет.
   String asked = '';
@@ -96,11 +107,18 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   void _reset([ExtList? m]) {
     epoch++;
     asked = _text.text.trim();
+    final give = (m ?? mode) == ExtList.search && (filters ?? clean) != null
+        ? rules.give(filters ?? clean!)
+        : null;
+    sent = give?.list;
+    // Вместе со словами многие сайты свои фильтры не учитывают: проверяем сами.
+    rest = asked.isEmpty ? give?.rest ?? rules : rules;
     setState(() {
       mode = m ?? mode;
       items = [];
       _seen.clear();
-      page = hidden = unsure = dry = 0;
+      _out.clear();
+      page = hidden = unsure = failed = dry = asks = misses = 0;
       end = loading = false;
       error = null;
     });
@@ -117,16 +135,11 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     try {
       final r = await ref
           .read(extensionsProvider)
-          .list(
-            widget.id,
-            mode,
-            page: page + 1,
-            query: asked,
-            filters: mode == ExtList.search ? filters : null,
-          );
+          .list(widget.id, mode, page: page + 1, query: asked, filters: mode == ExtList.search ? sent : null);
       if (e != epoch || !mounted) return;
       final fresh = r.items.where((m) => _seen.add(m.url)).toList(), had = items.length;
-      if (!await _sift(fresh, e)) return;
+      await _subtract(fresh);
+      if (e != epoch || !mounted || !await _sift(fresh, e)) return;
       page++;
       dry = items.length > had ? 0 : dry + 1;
       // Источник, который повторяет последнюю страницу, иначе крутил бы её вечно.
@@ -139,34 +152,56 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     if (error == null && !end) _fill();
   }
 
+  /// Карточка не всегда называет свой раздел. Поэтому спрашиваем у сайта и сами исключённые разделы.
+  Future<void> _subtract(List<ExtManga> fresh) async {
+    final tags = rest.tags.take(6).toList(), n = page + 1, engine = ref.read(extensionEngineProvider);
+    if (tags.isEmpty || fresh.isEmpty || blocked) return;
+    final words = asked;
+    try {
+      final base = clean ??= await engine.filters(widget.id);
+      await Future.wait([
+        for (final t in tags)
+          if (TagRules.only(base, t) case final f?)
+            engine
+                .list(widget.id, ExtList.search, page: n, query: words, filters: f)
+                .timeout(const Duration(seconds: 20))
+                .then((r) {
+                  final l = {for (final m in r.items) m.url};
+                  // Совпало всё — сайт фильтр не понял и прислал обычный список.
+                  if (!fresh.every((m) => l.contains(m.url))) _out.addAll(l);
+                }, onError: (_) {}),
+      ]);
+    } catch (_) {
+      // Останется проверка по карточкам.
+    }
+  }
+
   /// Показывает работы по мере проверки. false — список за это время сменили.
   Future<bool> _sift(List<ExtManga> l, int e) async {
-    final engine = ref.read(extensionEngineProvider), r = rules;
-    var misses = 0;
+    final engine = ref.read(extensionEngineProvider), r = rest;
     for (var i = 0; i < l.length; i += 4) {
       final part = l.sublist(i, min(i + 4, l.length));
-      final genres = await Future.wait([
+      // Жанры не нужны, если исключать нечего или всё ясно по названию.
+      final ask = [
         for (final m in part)
-          if (m.genres.isNotEmpty || r.isEmpty)
-            Future<List<String>?>.value(m.genres)
-          // Уже ясно по названию, или сайт раз за разом не отвечает: не тревожим его.
-          else if (misses > 7 || r.hides(m.title, null) == true)
-            Future<List<String>?>.value()
-          else
-            TagMemory.of(engine, m),
+          !r.isEmpty &&
+              !_out.contains(m.url) &&
+              r.hides(m.title, null) != true &&
+              (!blocked || TagMemory.has(m)),
+      ];
+      asks += part.indexed.where((x) => ask[x.$1] && !TagMemory.has(x.$2)).length;
+      final genres = await Future.wait([
+        for (final (k, m) in part.indexed)
+          ask[k] ? TagMemory.of(engine, m) : Future<List<String>?>.value(m.genres.isEmpty ? null : m.genres),
       ]);
       if (e != epoch || !mounted) return false;
       final pass = <ExtManga>[];
       for (final (k, m) in part.indexed) {
-        if (genres[k] == null) {
-          if (r.hides(m.title, null) == null) misses++;
-        } else {
-          misses = 0;
-        }
-        final no = r.hides(m.title, genres[k]);
+        if (ask[k]) misses = genres[k] == null ? misses + 1 : 0;
+        final no = _out.contains(m.url) ? true : r.hides(m.title, genres[k]);
         if (no != true) pass.add(m);
         if (no == true) hidden++;
-        if (no == null) unsure++;
+        if (no == null) genres[k] == null ? failed++ : unsure++;
       }
       setState(() => items = [...items, ...pass]);
     }
@@ -181,8 +216,10 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   final scroll = ScrollController();
 
   void _search() {
-    final any = _text.text.trim().isNotEmpty || filters != null;
-    _reset(any ? ExtList.search : ExtList.popular);
+    // Если сайт умеет исключать сам, спрашиваем его: так быстрее, чем проверять каждую работу.
+    final own = clean != null && rules.give(clean!).rest.count < rules.count;
+    final any = _text.text.trim().isNotEmpty || filters != null || own;
+    _reset(any ? ExtList.search : (mode == ExtList.latest ? mode : ExtList.popular));
   }
 
   Future<void> _filter() async {
@@ -217,6 +254,11 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
     setState(() => opening = true);
     final repo = ref.read(extensionsProvider), work = widget.work;
     final id = await guard(context, () async {
+      // Список жанров не называл: проверяем до открытия.
+      if (source?.adult == true || source?.mixed == true) {
+        final g = await TagMemory.of(ref.read(extensionEngineProvider), m);
+        if (TagRules().hides(m.title, g) == true) throw extError('never', '');
+      }
       if (work == null) return repo.open(m);
       await repo.link(work, m);
       return work;
@@ -270,6 +312,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
 
   Widget _catalog(double p, ExtSource s) => NotificationListener<ScrollNotification>(
     onNotification: (n) {
+      if (n is ScrollUpdateNotification && n.metrics.axis == Axis.vertical) asks = 0;
       if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 900 && error == null) {
         WidgetsBinding.instance.addPostFrameCallback((_) => mounted ? _more() : null);
       }
@@ -303,7 +346,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                               icon: const Icon(Icons.close_rounded),
                               onPressed: () {
                                 _text.clear();
-                                filters == null ? _reset(ExtList.popular) : _search();
+                                _search();
                               },
                             ),
                     ),
@@ -354,17 +397,25 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
             ),
           ),
         ),
-        if (hidden + unsure > 0)
+        if (hidden + unsure + failed > 0)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(p, 0, p, 12),
             sliver: SliverToBoxAdapter(
-              child: Text(
-                [
-                  if (hidden > 0) tr('Скрыто: {0}.', [hidden]),
-                  if (unsure > 0)
-                    tr('Сайт не назвал жанры или тип, поэтому показано как есть: {0}.', [unsure]),
-                ].join(' '),
-                style: Theme.of(context).textTheme.bodySmall,
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  Text(
+                    [
+                      if (hidden > 0) tr('Скрыто: {0}.', [hidden]),
+                      if (failed > 0) tr('Не удалось проверить, показано как есть: {0}.', [failed]),
+                      if (unsure > 0)
+                        tr('Сайт не назвал жанры или тип, поэтому показано как есть: {0}.', [unsure]),
+                    ].join(' '),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                  if (blocked) TextButton(onPressed: _reset, child: Text(tr('Повторить'))),
+                ],
               ),
             ),
           ),
@@ -395,15 +446,17 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                     text: tr('Просмотрено страниц: {0}. Можно искать дальше или исключить меньше.', [page]),
                     action: tr('Искать дальше'),
                     onAction: () {
-                      dry = 0;
+                      dry = asks = 0;
                       _more();
                     },
                   )
                 : items.isEmpty
                 ? EmptyState(
                     icon: Icons.search_off_rounded,
-                    title: tr('Ничего не нашлось'),
-                    text: tr('Попробуйте название на другом языке или часть названия.'),
+                    title: hidden > 0 ? tr('Всё найденное скрыто вашими фильтрами') : tr('Ничего не нашлось'),
+                    text: hidden > 0
+                        ? tr('Откройте «Фильтры» и уберите что-нибудь из исключённого.')
+                        : tr('Попробуйте название на другом языке или часть названия.'),
                   )
                 : const SizedBox.shrink(),
           ),

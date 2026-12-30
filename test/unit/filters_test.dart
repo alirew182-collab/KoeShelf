@@ -73,6 +73,8 @@ void main() {
     final r = TagRules()..add('Action (749)');
     expect(r.hides('Тест', ['Боевик']), isTrue);
     expect(r.hides('Тест', ['Acción']), isTrue);
+    expect(r.hides('Тест', ['Accion']), isTrue);
+    expect(TagRules(['Psicológico']).hides('Тест', ['Psicologico']), isTrue);
     expect(r.hides('Тест', ['Live action']), isFalse);
     expect(r.hides('Action', ['Драма']), isFalse, reason: 'пункт сайта в названии не ищется');
     expect(r.hides('Тест', null), isNull);
@@ -82,6 +84,27 @@ void main() {
     expect(TagRules([], ['гарем']).hides('Гаремник', ['Драма']), isFalse);
     expect(TagRules().hides('Тест', ['lolicon']), isTrue, reason: 'запретные метки убираются всегда');
     expect(TagRules().hides('Тест', null), isFalse);
+  });
+
+  test('слова в японских названиях, длинный мусор от сайта, запретное название', () {
+    expect(TagRules([], ['学園']).hides('私立学園物語', null), isTrue);
+    final w = Stopwatch()..start();
+    TagRules(['Drama']).hides('Тест', ['${' ' * 200000}(', for (var i = 0; i < 50000; i++) 'жанр $i']);
+    expect(w.elapsedMilliseconds, lessThan(500));
+    expect(TagRules().hides('Тест lolicon', null), isTrue);
+  });
+
+  test('у сайта можно спросить только исключённый раздел', () {
+    final l = [
+      ExtFilter('select', 'Order by', value: 0, values: ['Drama', 'New']),
+      ExtFilter('select', 'Category', value: 0, values: ['All', 'Drama (5)']),
+      ExtFilter('group', 'Tags', items: [ExtFilter('tri', 'Гарем', value: 0)..value = 2]),
+    ];
+    final a = TagRules.only(l, 'Драма')!;
+    expect([a[0].value, a[1].value, a[2].items.single.value], [0, 1, 0]);
+    expect(TagRules.only(l, 'Harem')![2].items.single.value, 1);
+    expect(TagRules.only(l, 'Меха'), isNull);
+    expect(l[1].value, 0, reason: 'выбор человека не тронут');
   });
 
   test('исключение по типу: сайт про тип промолчал — так и сказано', () {

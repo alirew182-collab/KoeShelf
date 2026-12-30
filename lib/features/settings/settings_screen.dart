@@ -25,6 +25,7 @@ import '../home/home_screen.dart';
 import '../player/local_player.dart';
 import '../player/local_player_screen.dart' show speedLabel;
 import '../../core/i18n.dart';
+import '../extensions/tag_rules.dart';
 import '../reader/compare_dialog.dart';
 import '../reader/terms.dart';
 import '../reader/translate.dart';
@@ -37,7 +38,7 @@ import '../speech/speech_bar.dart';
 import '../../core/device.dart';
 import '../access/access.dart';
 
-const appVersion = '1.4.0';
+const appVersion = '1.4.1';
 
 Future<int> _dirSize(Directory d) async {
   if (!d.existsSync()) return 0;
@@ -927,6 +928,7 @@ Future<void> wipeEverything(WidgetRef ref, {bool copies = false}) async {
   await speech.pause();
   // Сначала останавливаем сайты: без «Доступа» незаконченный запрос ушёл бы напрямую.
   await engine.close();
+  TagMemory.clear();
   await device.close();
   Object? stuck;
   try {

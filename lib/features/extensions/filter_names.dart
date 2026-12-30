@@ -2,17 +2,48 @@ import '../../core/i18n.dart';
 
 // Частые названия фильтров и жанров. Сайт получает своё слово, переводится только надпись.
 // Незнакомое остаётся как на сайте.
+const _marks = {
+  'àáâãäåāăąǎǟǡǻȁȃȧḁạảấầẩẫậắằẳẵặ': 'a',
+  'ḃḅḇ': 'b',
+  'çćĉċčḉ': 'c',
+  'ďḋḍḏḑḓđ': 'd',
+  'èéêëēĕėęěȅȇȩḕḗḙḛḝẹẻẽếềểễệ': 'e',
+  'ḟ': 'f',
+  'ĝğġģǧǵḡ': 'g',
+  'ĥȟḣḥḧḩḫẖ': 'h',
+  'ìíîïĩīĭįǐȉȋḭḯỉịı': 'i',
+  'ĵǰ': 'j',
+  'ķǩḱḳḵ': 'k',
+  'ĺļľḷḹḻḽł': 'l',
+  'ḿṁṃ': 'm',
+  'ñńņňǹṅṇṉṋ': 'n',
+  'òóôõöōŏőơǒǫǭȍȏȫȭȯȱṍṏṑṓọỏốồổỗộớờởỡợø': 'o',
+  'ṕṗ': 'p',
+  'ŕŗřȑȓṙṛṝṟ': 'r',
+  'śŝşšșṡṣṥṧṩ': 's',
+  'ţťțṫṭṯṱẗ': 't',
+  'ùúûüũūŭůűųưǔǖǘǚǜȕȗṳṵṷṹṻụủứừửữự': 'u',
+  'ṽṿ': 'v',
+  'ŵẁẃẅẇẉẘ': 'w',
+  'ẋẍ': 'x',
+  'ýÿŷȳẏẙỳỵỷỹ': 'y',
+  'źżžẑẓẕ': 'z',
+};
+final _plain = {
+  for (final e in _marks.entries)
+    for (final c in e.key.split('')) c: e.value,
+};
+
+/// Латиница без ударений: «acción» и «accion» — одно слово.
+String foldMarks(String s) => s.split('').map((c) => _plain[c] ?? c).join();
+
 String? _known(String s) => switch (s) {
   'жанры' ||
   'genres' ||
   'genre' ||
-  'géneros' ||
-  'género' ||
-  'genero' ||
-  'gêneros' ||
-  'gênero' ||
   'generos' ||
-  'thể loại' ||
+  'genero' ||
+  'the loai' ||
   'genre (any)' ||
   '题材' ||
   '類型' ||
@@ -39,20 +70,13 @@ String? _known(String s) => switch (s) {
   'год выхода' ||
   'year of released' ||
   'year' ||
-  'año' ||
-  'año de lanzamiento' ||
   'ano' ||
+  'ano de lanzamiento' ||
   'год выпуска' => tr('Год выхода'),
-  'категория' ||
-  'category' ||
-  'categories' ||
-  'categoria' ||
-  'categoría' ||
-  'categorias' ||
-  'категории' => tr('Категория'),
+  'категория' || 'category' || 'categories' || 'categoria' || 'categorias' || 'категории' => tr('Категория'),
   'язык' || 'language' || 'languages' || 'idioma' => tr('Язык'),
-  'аудитория' || 'demographic' || 'demographics' || 'demografía' || 'demografia' => tr('Аудитория'),
-  'материалы 18+' || 'adult content' || 'contenido adulto' || 'conteúdo adulto' => tr('Материалы 18+'),
+  'аудитория' || 'demographic' || 'demographics' || 'demografia' => tr('Аудитория'),
+  'материалы 18+' || 'adult content' || 'contenido adulto' || 'conteudo adulto' => tr('Материалы 18+'),
   'как сочетать жанры' || 'genre condition' || 'genre matching' => tr('Как сочетать жанры'),
   'все' || 'all' || 'todos' || 'todo' || 'tous' || 'semua' || 'any' || '<select>' => tr('Все'),
   'манга' || 'manga' => tr('Манга'),
@@ -65,32 +89,32 @@ String? _known(String s) => switch (s) {
   'completado' ||
   'finalizado' ||
   'completo' ||
-  'terminé' ||
+  'termine' ||
   'tamat' => tr('Завершён'),
   'на паузе' || 'hiatus' || 'on hiatus' || 'on hold' || 'en pausa' || 'en espera' => tr('На паузе'),
   'брошен' || 'canceled' || 'cancelled' || 'cancelado' || 'dropped' => tr('Брошен'),
-  'боевик' || 'action' || 'acción' || 'ação' || 'aksi' || 'экшен' || 'экшн' => tr('Боевик'),
+  'боевик' || 'action' || 'accion' || 'acao' || 'aksi' || 'экшен' || 'экшн' => tr('Боевик'),
   'приключения' || 'adventure' || 'aventura' || 'aventure' || 'petualangan' => tr('Приключения'),
-  'комедия' || 'comedy' || 'comedia' || 'comédia' || 'comédie' || 'komedi' => tr('Комедия'),
+  'комедия' || 'comedy' || 'comedia' || 'comedie' || 'komedi' => tr('Комедия'),
   'драма' || 'drama' || 'drame' => tr('Драма'),
-  'фэнтези' || 'fantasy' || 'fantasía' || 'fantasia' || 'fantastique' => tr('Фэнтези'),
+  'фэнтези' || 'fantasy' || 'fantasia' || 'fantastique' => tr('Фэнтези'),
   'романтика' || 'romance' => tr('Романтика'),
   'ужасы' || 'horror' || 'terror' || 'horreur' => tr('Ужасы'),
-  'детектив' || 'mystery' || 'misterio' || 'mistério' || 'mystère' || 'misteri' => tr('Детектив'),
-  'психология' || 'psychological' || 'psicológico' || 'psychologique' => tr('Психология'),
-  'фантастика' || 'sci-fi' || 'sci fi' || 'science fiction' || 'ciencia ficción' => tr('Фантастика'),
+  'детектив' || 'mystery' || 'misterio' || 'mystere' || 'misteri' => tr('Детектив'),
+  'психология' || 'psychological' || 'psicologico' || 'psychologique' => tr('Психология'),
+  'фантастика' || 'sci-fi' || 'sci fi' || 'science fiction' || 'ciencia ficcion' => tr('Фантастика'),
   'повседневность' || 'slice of life' || 'recuentos de la vida' || 'vida cotidiana' => tr('Повседневность'),
   'спорт' || 'sports' || 'sport' || 'deportes' || 'esportes' || 'deporte' => tr('Спорт'),
   'сверхъестественное' || 'supernatural' || 'sobrenatural' || 'surnaturel' => tr('Сверхъестественное'),
   'триллер' || 'thriller' || 'suspense' || 'suspenso' => tr('Триллер'),
-  'трагедия' || 'tragedy' || 'tragedia' || 'tragédia' => tr('Трагедия'),
-  'история' || 'historical' || 'histórico' || 'historique' || 'historia' => tr('История'),
+  'трагедия' || 'tragedy' || 'tragedia' => tr('Трагедия'),
+  'история' || 'historical' || 'historico' || 'historique' || 'historia' => tr('История'),
   'школа' || 'school life' || 'vida escolar' => tr('Школа'),
   'боевые искусства' || 'martial arts' || 'artes marciales' || 'artes marciais' => tr('Боевые искусства'),
   'меха' || 'mecha' => tr('Меха'),
   'гарем' || 'harem' => tr('Гарем'),
   'исекай' || 'isekai' => tr('Исекай'),
-  'музыка' || 'music' || 'música' => tr('Музыка'),
+  'музыка' || 'music' || 'musica' => tr('Музыка'),
   'сёнэн' || 'shounen' || 'shonen' => tr('Сёнэн'),
   'сёдзё' || 'shoujo' || 'shojo' => tr('Сёдзё'),
   'сэйнэн' || 'seinen' => tr('Сэйнэн'),
@@ -124,7 +148,9 @@ String? _order(String s) => switch (s) {
 String filterLabel(String s, {bool option = false}) {
   if (s.length > 60) return s;
   final m = RegExp(r'^([^(:：]*)[:：]?\s*(\(\d+\))?$').firstMatch(s);
-  final w = (m?[1] ?? s).trim().toLowerCase(), word = (option ? _order(w) : null) ?? _known(w);
+  final w = (m?[1] ?? s).trim().toLowerCase(),
+      k = foldMarks(w),
+      word = (option ? _order(k) : null) ?? _known(k);
   return word == null ? s : [word, ?m?[2]].join(' ');
 }
 

@@ -57,6 +57,7 @@ String? _pick(List<ExtFilter> l, RegExp title, RegExp want, {int skip = 0}) {
 
 Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) async {
   final r = <String, Object?>{};
+  var nth = 0;
   final first = await e.filters(source);
   final base = [for (final m in (await e.list(source, ExtList.search)).items) m.url];
   r['base'] = base.length;
@@ -84,6 +85,7 @@ Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) asyn
         break;
       }
       r['$key-what'] = what;
+      if (key == 'genre') nth = i;
       try {
         final got = [for (final m in (await e.list(source, ExtList.search, filters: f)).items) m.url];
         r['$key-n'] = got.length;
@@ -100,12 +102,21 @@ Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) asyn
   }
   // Исключение силами программы: у работ, найденных по жанру, этот жанр должен узнаваться в карточке.
   if (r['genre'] == 'работает') {
-    final f = await e.filters(source), what = _pick(f, _genre, _common)!;
+    final f = await e.filters(source), what = _pick(f, _genre, _common, skip: nth)!;
     final l = (await e.list(source, ExtList.search, filters: f)).items.take(4).toList();
     final rules = TagRules()..add(what.substring(what.indexOf(' / ') + 3));
     final got = [for (final m in l) rules.hides(m.title, await TagMemory.of(e, m))];
     r['hide'] = '${got.where((x) => x == true).length}/${got.length}';
     r['hide-unsure'] = got.where((x) => x == null).length;
+    // Второй способ: сколько работ обычного списка сайт сам относит к этому разделу.
+    final only = TagRules.only(await e.filters(source), rules.tags.single);
+    r['only'] = only == null
+        ? 'нет пункта'
+        : (await e.list(
+            source,
+            ExtList.search,
+            filters: only,
+          )).items.where((m) => l.any((x) => x.url == m.url)).length;
     r['hide-can'] = excludable(what.substring(0, what.indexOf(' / ')));
   }
   return r;

@@ -99,6 +99,7 @@ class FakeEngine implements ExtensionEngine {
 
   /// Жанры, которые сайт называет только в карточке; список их не отдаёт.
   Map<String, List<String>> tags = const {};
+  bool tagsFail = false;
 
   /// Свои фильтры теста и то, что в итоге ушло на сайт.
   List<ExtFilter> Function()? filterList;
@@ -186,6 +187,7 @@ class FakeEngine implements ExtensionEngine {
   @override
   Future<ExtManga> details(String source, String url, String title) async {
     _check(source, 'details');
+    if (tagsFail) throw extError('net', 'Тест: сайт не ответил');
     if (tags[url] case final g?) {
       final m = catalog.firstWhere((m) => m.url == url);
       return ExtManga(source, url, m.title, genres: g);

@@ -9,6 +9,7 @@ import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/extensions/manga_card_screen.dart';
 import 'package:koeshelf/features/extensions/extensions_repository.dart';
 import 'package:koeshelf/features/extensions/proven.dart';
+import 'package:koeshelf/features/extensions/tag_rules.dart';
 import 'package:koeshelf/features/reader/reader_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +26,10 @@ void go(WidgetTester t, String to) => GoRouter.of(t.element(find.byType(Scaffold
 void main() {
   setUpAll(loadFonts);
   setUp(() => provenInTest = (pkg) => pkg.startsWith('test.'));
-  tearDown(() => provenInTest = (_) => false);
+  tearDown(() {
+    provenInTest = (_) => false;
+    TagMemory.clear();
+  });
 
   testWidgets('сайт, который у нас не открылся, спрятан под кнопкой и находится по названию', (t) async {
     provenInTest = (pkg) => pkg == 'test.11';
@@ -163,6 +167,68 @@ void main() {
     await settle(t);
     expect(find.text(l[0].title), findsWidgets);
     expect(a.container.read(settingsProvider).raw['site_hide'], isNull);
+    await close(t);
+  });
+
+  testWidgets('сайт умеет исключать: просьба уходит ему, а в «Популярном» убирает программа', (t) async {
+    final e = FakeEngine(sources: const [ru])
+      ..filterList = () => [
+        ExtFilter(
+          'group',
+          'Жанры',
+          items: [ExtFilter('tri', 'Драма', value: 0), ExtFilter('tri', 'Боевик', value: 0)],
+        ),
+      ];
+    final l = e.catalog.toList();
+    e.tags = {
+      l[0].url: ['Драма'],
+      l[1].url: ['Комедия'],
+      l[2].url: ['Комедия'],
+    };
+    final a = await pumpApp(t, engine: e);
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    await t.tap(find.text('Фильтры'));
+    await settle(t);
+    await t.tap(find.text('Жанры'));
+    await settle(t);
+    final chip = find.widgetWithText(FilterChip, 'Драма');
+    await t.tap(chip);
+    await settle(t);
+    await t.tap(chip);
+    await settle(t);
+    await t.tap(find.text('Показать'));
+    await settle(t);
+    expect(e.sent!.single.items.first.value, 2);
+    expect(find.text('Фильтры: 1'), findsOneWidget);
+    expect(e.asked.where((x) => x.contains('details')), isEmpty, reason: 'сайт исключил сам');
+    await t.tap(find.text('Популярное'));
+    await settle(t);
+    expect(find.text('Фильтры: 1'), findsOneWidget);
+    expect(find.text(l[0].title), findsNothing);
+    expect(find.text(l[1].title), findsWidgets);
+    await close(t);
+  });
+
+  testWidgets('всё исключено: сказано почему, а не «Ничего не нашлось»; сбой проверки назван сбоем', (
+    t,
+  ) async {
+    final e = FakeEngine(sources: const [ru]);
+    e.tags = {
+      for (final m in e.catalog) m.url: ['Драма'],
+    };
+    final a = await pumpApp(t, engine: e, settings: {'site_hide': '{"11":{"t":[],"w":["драма"]}}'});
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.text('Всё найденное скрыто вашими фильтрами'), findsOneWidget);
+    TagMemory.clear();
+    e.tagsFail = true;
+    await t.tap(find.text('Популярное'));
+    await settle(t);
+    expect(find.text('Не удалось проверить, показано как есть: 3.'), findsOneWidget);
+    expect(find.text(e.catalog.first.title), findsWidgets);
     await close(t);
   });
 

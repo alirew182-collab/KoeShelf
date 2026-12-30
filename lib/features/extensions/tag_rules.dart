@@ -4,12 +4,16 @@ import '../../core/text/normalize.dart';
 import 'engine.dart';
 import 'filter_names.dart';
 import 'proven.dart';
+import 'source_filters.dart';
 
 /// Одно и то же слово на разных языках сайтов: «Action (12)», «Acción» и «Боевик» равны.
-String tagKey(String s) => normalize(filterLabel(tagName(s)));
+String tagKey(String s) => normalize(foldMarks(filterLabel(tagName(s)).toLowerCase()));
 
 /// Название пункта без числа работ.
-String tagName(String s) => s.replaceFirst(RegExp(r'\s*\([\d\s.,]+\)\s*$'), '').trim();
+String tagName(String s) {
+  final t = (s.length > 200 ? s.substring(0, 200) : s).trim();
+  return t.replaceFirst(RegExp(r'\([\d\s.,]+\)$'), '').trim();
+}
 
 /// Жанр, тип или категория: такое можно исключить самим, сверив с жанрами работы.
 bool excludable(String filter) =>
@@ -47,7 +51,8 @@ class TagRules {
   void drop(String tag) => tags.removeWhere((x) => tagKey(x) == tagKey(tag));
   void add(String tag) => has(tag) ? null : tags.add(tagName(tag));
 
-  static final _types = {
+  /// Не запоминаем: на другом языке программы слова другие.
+  static Set<String> get _types => {
     for (final s in ['manga', 'manhwa', 'manhua', 'comic', 'webtoon', 'doujinshi', 'oneshot', 'one shot'])
       tagKey(s),
   };
@@ -55,20 +60,55 @@ class TagRules {
   /// true — убрать, false — оставить, null — сайт не сказал, есть ли это в работе.
   /// [genres] — null, если узнать не удалось.
   bool? hides(String title, List<String>? genres) {
-    if (genres != null && genres.any(neverTag)) return true;
-    final keys = {for (final g in genres ?? const <String>[]) tagKey(g)}, name = ' ${normalize(title)} ';
+    final all = (genres ?? const <String>[]).take(300);
+    if (neverTag(title) || all.any(neverTag)) return true;
+    if (isEmpty) return false;
+    final keys = {for (final g in all) tagKey(g)}, name = ' ${normalize(foldMarks(title.toLowerCase()))} ';
     if (tags.any((t) => keys.contains(tagKey(t)))) return true;
     for (final w in words) {
-      final k = normalize(w);
+      final k = normalize(foldMarks(w.toLowerCase()));
       if (k.isEmpty) continue;
+      // В японском и китайском слова не разделены пробелами.
+      if (_solid.hasMatch(k) && name.contains(k)) return true;
       if (name.contains(' $k ') || keys.contains(tagKey(w)) || keys.any((x) => ' $x '.contains(' $k ')))
         return true;
     }
-    if (isEmpty) return false;
     if (keys.isEmpty) return null;
     // О типе сайты часто молчат, даже когда жанры названы.
-    final types = tags.where((t) => _types.contains(tagKey(t)));
-    return types.isNotEmpty && !keys.any(_types.contains) ? null : false;
+    final types = _types;
+    return tags.any((t) => types.contains(tagKey(t))) && !keys.any(types.contains) ? null : false;
+  }
+
+  static final _solid = RegExp(r'^[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]+$', unicode: true);
+
+  /// Что сайт исключит сам: [list] уходит ему, [rest] остаётся программе.
+  ({List<ExtFilter> list, TagRules rest}) give(List<ExtFilter> filters) {
+    final rest = copy(), out = [for (final f in filters) copyFilter(f)];
+    for (final g in out.where((f) => f.type == 'group' && excludable(f.name))) {
+      for (final x in g.items.where((x) => x.type == 'tri' && has(x.name))) {
+        x.value = 2;
+        rest.drop(x.name);
+      }
+    }
+    return (list: out, rest: rest);
+  }
+
+  /// Фильтры, где отмечен один этот пункт: так у сайта можно спросить всё, что надо убрать. null — пункта нет.
+  static List<ExtFilter>? only(List<ExtFilter> filters, String tag) {
+    final out = [for (final f in filters) copyFilter(f, clean: true)], key = tagKey(tag);
+    for (final f in out.where((f) => excludable(f.name))) {
+      if (f.type == 'select') {
+        final i = f.values.indexWhere((v) => tagKey(v) == key);
+        if (i < 0 || i == f.base) continue;
+        f.value = i;
+        return out;
+      }
+      for (final x in f.items.where((x) => (x.type == 'check' || x.type == 'tri') && tagKey(x.name) == key)) {
+        x.value = x.type == 'tri' ? 1 : true;
+        return out;
+      }
+    }
+    return null;
   }
 
   /// Выбор всех сайтов лежит в одной настройке: в копию он не попадает.
@@ -92,16 +132,28 @@ class TagRules {
 /// Жанры работ, которые уже спрашивали: повторный показ списка сайт не тревожит.
 class TagMemory {
   static final _known = <String, List<String>>{};
-  static void clear() => _known.clear();
+  static var _age = 0;
 
+  /// Вместе с данными: ответы, которые ещё в пути, тоже не запоминаем.
+  static void clear() {
+    _age++;
+    _known.clear();
+  }
+
+  static bool has(ExtManga m) => m.genres.isNotEmpty || _known.containsKey('${m.source}|${m.url}');
+
+  /// null — узнать не удалось; пусто — сайт жанров не назвал.
   static Future<List<String>?> of(ExtensionEngine engine, ExtManga m) async {
     if (m.genres.isNotEmpty) return m.genres;
     final key = '${m.source}|${m.url}', had = _known[key];
     if (had != null) return had;
+    final age = _age;
     try {
       final d = await engine.details(m.source, m.url, m.title).timeout(const Duration(seconds: 20));
+      final l = d.genres.take(300).toList();
+      if (age != _age) return l;
       if (_known.length > 5000) _known.clear();
-      return _known[key] = d.genres;
+      return _known[key] = l;
     } catch (_) {
       return null;
     }

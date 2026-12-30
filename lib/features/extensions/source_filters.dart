@@ -137,6 +137,7 @@ class _SheetState extends State<_Sheet> {
       loading = true;
       filters = [for (final f in filters) copyFilter(f, clean: true)];
       find.clear();
+      _word.clear();
       rules = TagRules();
       round++;
     });
@@ -179,23 +180,21 @@ class _SheetState extends State<_Sheet> {
     );
   }
 
-  /// Состояние пункта группы. [own] — исключает программа, если сайт умеет только отмечать.
-  int _state(ExtFilter x, bool own) => x.type == 'tri'
-      ? (x.value as int?) ?? 0
-      : x.value == true
-      ? 1
-      : own && rules.has(x.name)
-      ? 2
-      : 0;
+  /// Состояние пункта группы. [own] — исключённое хранится в [rules]: сайт получит его, если умеет исключать.
+  int _state(ExtFilter x, bool own) {
+    if (x.value == true || x.value == 1) return 1;
+    return x.value == 2 || own && rules.has(x.name) ? 2 : 0;
+  }
 
   void _turn(ExtFilter x, bool own) {
-    if (x.type == 'tri') {
-      x.value = (((x.value as int?) ?? 0) + 1) % 3;
-      return;
-    }
-    final was = _state(x, own);
-    x.value = was == 0;
-    was == 1 && own ? rules.add(x.name) : rules.drop(x.name);
+    final was = _state(x, own), tri = x.type == 'tri';
+    if (own) rules.drop(x.name);
+    x.value = switch (was) {
+      0 => tri ? 1 : true,
+      1 when tri && !own => 2,
+      _ => tri ? 0 : false,
+    };
+    if (own && was == 1) rules.add(x.name);
   }
 
   /// Много кнопок сразу: подсказка, поиск в длинном списке, выбранное всегда на виду.
@@ -264,7 +263,7 @@ class _SheetState extends State<_Sheet> {
     }
     return _tile(
       f.name,
-      changedFilters(f.items) + f.items.where((x) => x.type == 'check' && _state(x, own) == 2).length,
+      changedFilters(f.items) + f.items.where((x) => own && rules.has(x.name)).length,
       _chips(f.name, three ? tr('Нажмите один раз — обязательно, второй — исключить.') : '', [
         for (final (i, x) in f.items.indexed)
           (site: x.name, label: names[i], state: _state(x, own), next: () => _turn(x, own)),

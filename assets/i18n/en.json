@@ -2564,5 +2564,9 @@
   "Нажмите один раз — только это, второй — исключить. Исключить можно сколько угодно.": "Tap once for only this, twice to exclude it. You can exclude as many as you like.",
   "Не показывать": "Do not show",
   "Жанр или слово из названия": "A genre or a word from the title",
-  "Если сайт не умеет исключать сам, программа проверит жанры каждой работы. Список появится медленнее.": "If the site cannot exclude, the app checks the genres of every title. The list will appear more slowly."
+  "Если сайт не умеет исключать сам, программа проверит жанры каждой работы. Список появится медленнее.": "If the site cannot exclude, the app checks the genres of every title. The list will appear more slowly.",
+  "Не удалось проверить, показано как есть: {0}.": "Could not check, shown as is: {0}.",
+  "Всё найденное скрыто вашими фильтрами": "Your filters hide everything found",
+  "Откройте «Фильтры» и уберите что-нибудь из исключённого.": "Open “Filters” and remove some of the exclusions.",
+  "Такие работы программа не показывает.": "The app does not show titles like this."
 }
