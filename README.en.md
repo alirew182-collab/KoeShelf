@@ -18,9 +18,9 @@ Manga, manhwa, manhua, light novels, anime and narrations in one app. No sign-up
 
 | Device | File |
 |---|---|
-| Android, most phones | [APK arm64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.3/KoeShelf-1.4.3-android-arm64-debugkey.apk) |
-| Android, older phones | [APK armv7](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.3/KoeShelf-1.4.3-android-armv7-debugkey.apk) |
-| Windows 10 / 11 | [ZIP x64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.3/KoeShelf-1.4.3-windows-x64.zip) |
+| Android, most phones | [APK arm64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.4/KoeShelf-1.4.4-android-arm64-debugkey.apk) |
+| Android, older phones | [APK armv7](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.4/KoeShelf-1.4.4-android-armv7-debugkey.apk) |
+| Windows 10 / 11 | [ZIP x64](https://github.com/alirew182-collab/KoeShelf/releases/download/v1.4.4/KoeShelf-1.4.4-windows-x64.zip) |
 
 On Windows, unpack the archive and run `koeshelf.exe`. On Android, allow installs from this source: the app is not on Google Play and is signed with a debug key.
 

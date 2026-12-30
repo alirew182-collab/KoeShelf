@@ -2,7 +2,7 @@
 
 [Русский](../WORK_STATUS.md) · **English**
 
-Version 1.4.4 of 30 December 2026, files in `dist/1.4.4/`. GitHub still has 1.4.3, built without the key. Earlier versions are next to it, each in its own folder. They contain the AI key: only builds made with `-Public` may be given out.
+Version 1.4.4 of 30 December 2026, files in `dist/1.4.4/`. The same version is on GitHub, built without the key. Earlier versions are next to it, each in its own folder. They contain the AI key: only builds made with `-Public` may be given out.
 Full run for 1.4.4: 932 passed, 12 skipped (live checks), 0 failed.
 
 ## SPEC stages
