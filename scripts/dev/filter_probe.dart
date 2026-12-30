@@ -139,3 +139,23 @@ Future<Map<String, Object?>> probeFilters(ExtensionEngine e, String source) asyn
   }
   return r;
 }
+
+/// Сколько работ сайта носят запретные метки. В отчёт идут только числа, картинки не загружаются.
+Future<Map<String, Object?>> probeNever(ExtensionEngine e, String source) async {
+  final l = <ExtManga>[];
+  for (final (m, p) in const [(ExtList.popular, 1), (ExtList.popular, 2), (ExtList.latest, 1)]) {
+    try {
+      l.addAll((await e.list(source, m, page: p)).items.take(8));
+    } catch (_) {
+      // Нет второй страницы или новинок — хватит того, что есть.
+    }
+  }
+  final cards = await Future.wait([for (final m in l) TagMemory.of(e, m)]);
+  return {
+    'all': l.length,
+    'told': cards.where((c) => c != null && c.isNotEmpty).length,
+    'never': [for (final (i, m) in l.indexed) TagRules().hides(m.title, cards[i])]
+        .where((x) => x == true)
+        .length,
+  };
+}

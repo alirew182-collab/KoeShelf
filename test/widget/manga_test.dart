@@ -207,6 +207,31 @@ void main() {
     await close(t);
   });
 
+  testWidgets('сайт 18+: запретное не показывается и без фильтров, непроверенное тоже', (t) async {
+    const site = ExtSource('11', 'Тест 18', 'ru', adult: true);
+    final e = FakeEngine(sources: const [site]);
+    final l = e.catalog.toList();
+    e.tags = {
+      l[0].url: ['lolicon'],
+      l[1].url: ['Комедия'],
+      l[2].url: ['Комедия'],
+    };
+    final a = await pumpApp(t, engine: e, settings: {'adult_ok': '1'});
+    await live(t, () => a.container.read(extensionsProvider).install('test.11'));
+    go(t, '/source/11');
+    await settle(t);
+    expect(find.text(l[0].title), findsNothing);
+    expect(find.text(l[1].title), findsWidgets);
+    expect(find.textContaining('Скрыто'), findsNothing);
+    TagMemory.clear();
+    e.tagsFail = true;
+    await t.tap(find.text('Популярное'));
+    await settle(t);
+    expect(find.text(l[1].title), findsNothing);
+    expect(find.text('Не удалось проверить, поэтому не показано: 3.'), findsOneWidget);
+    await close(t);
+  });
+
   testWidgets('сайт обещал исключить, но не исключил: программа замечает и убирает сама', (t) async {
     final e = FakeEngine(sources: const [ru])
       ..filterList = () => [
@@ -359,6 +384,7 @@ void main() {
 
   test('сборники про несовершеннолетних не предлагаются', () {
     expect(neverOffered('eu.kanade.tachiyomi.extension.en.lolitest', 'Тест'), isTrue);
+    expect(neverOffered('eu.kanade.tachiyomi.extension.all.ahrigallery', 'Тест'), isTrue);
     expect(neverOffered('eu.kanade.tachiyomi.extension.en.mangadex', 'MangaDex'), isFalse);
   });
 

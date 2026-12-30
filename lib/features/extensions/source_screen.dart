@@ -53,6 +53,9 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
   /// Карточек спрошено без прокрутки и отказов подряд: сайт не должен получать сотни запросов разом.
   int asks = 0, misses = 0;
   bool get blocked => misses > 7;
+
+  /// На сайтах 18+ карточку сверяем до показа и без фильтров: запретное не должно мелькнуть даже обложкой.
+  bool get strict => source?.adult == true;
   final _seen = <String>{};
 
   /// Адреса работ из исключённых разделов: их назвал сам сайт.
@@ -188,7 +191,7 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       // Жанры не нужны, если исключать нечего или всё ясно по названию.
       final ask = [
         for (final m in part)
-          !r.isEmpty &&
+          (!r.isEmpty || strict) &&
               !_out.contains(m.url) &&
               r.hides(m.title, null) != true &&
               (!blocked || TagMemory.has(m)),
@@ -203,9 +206,18 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
       for (final (k, m) in part.indexed) {
         if (ask[k]) misses = genres[k] == null ? misses + 1 : 0;
         final no = _out.contains(m.url) ? true : r.hides(m.title, genres[k]);
-        if (no != true) pass.add(m);
-        if (no == true) hidden++;
-        if (no == true) rest = rules;
+        // Запретное скрываем молча и всегда: к выбору человека это не относится.
+        if (TagRules().hides(m.title, genres[k]) == true) continue;
+        if (no == true) {
+          hidden++;
+          rest = rules;
+          continue;
+        }
+        if (strict && genres[k] == null) {
+          failed++;
+          continue;
+        }
+        pass.add(m);
         if (no == null && rest.hides(m.title, genres[k]) == null) genres[k] == null ? failed++ : unsure++;
       }
       setState(() => items = [...items, ...pass]);
@@ -413,7 +425,13 @@ class _SourceScreenState extends ConsumerState<SourceScreen> {
                   Text(
                     [
                       if (hidden > 0) tr('Скрыто: {0}.', [hidden]),
-                      if (failed > 0) tr('Не удалось проверить, показано как есть: {0}.', [failed]),
+                      if (failed > 0)
+                        tr(
+                          strict
+                              ? 'Не удалось проверить, поэтому не показано: {0}.'
+                              : 'Не удалось проверить, показано как есть: {0}.',
+                          [failed],
+                        ),
                       if (unsure > 0)
                         tr('Сайт не назвал жанры или тип, поэтому показано как есть: {0}.', [unsure]),
                     ].join(' '),

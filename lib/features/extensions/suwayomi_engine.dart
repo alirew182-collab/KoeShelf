@@ -390,10 +390,11 @@ class SuwayomiEngine implements ExtensionEngine {
       '...on TextFilter{name text:default} ...on CheckBoxFilter{name check:default} '
       '...on TriStateFilter{name tri:default} ...on SortFilter{name values sort:default{index ascending}}';
 
+  /// Группа в группе: сайты раскладывают метки по буквам.
   @override
   Future<List<ExtFilter>> filters(String source) async {
     final d = await _ask(
-      'query(\$s:LongString!){source(id:\$s){filters{$_simple ...on GroupFilter{name filters{$_simple}}}}}',
+      'query(\$s:LongString!){source(id:\$s){filters{$_simple ...on GroupFilter{name filters{$_simple ...on GroupFilter{name filters{$_simple}}}}}}}',
       {'s': source},
     );
     ExtFilter of(Map<String, dynamic> j) {

@@ -10,6 +10,7 @@ import '../../core/i18n.dart';
 import '../../shared/widgets.dart';
 import '../../core/database/tables.dart';
 import 'engine.dart';
+import 'tag_rules.dart';
 import 'source_screen.dart';
 import 'source_trouble.dart';
 import 'languages.dart';
@@ -333,7 +334,8 @@ class _SourceRowState extends ConsumerState<_SourceRow> with AutomaticKeepAliveC
   Future<void> _load() async {
     if (error != null) setState(() => error = null);
     try {
-      items = (await ref.read(extensionsProvider).list(widget.source.id, ExtList.popular)).items;
+      final l = (await ref.read(extensionsProvider).list(widget.source.id, ExtList.popular)).items;
+      items = widget.source.adult ? await TagMemory.decent(ref.read(extensionEngineProvider), l) : l;
     } catch (e) {
       error = e;
     }

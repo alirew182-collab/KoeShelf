@@ -98,7 +98,11 @@ void main() {
               r['home'] = s.home;
               if (e['FILTERS'] == '1') {
                 step = 'filters';
-                r.addAll(await probeFilters(engine, s.id));
+                r.addAll(
+                  await (Platform.environment['NEVER'] == '1'
+                      ? probeNever(engine, s.id)
+                      : probeFilters(engine, s.id)),
+                );
                 continue;
               }
               step = 'list';

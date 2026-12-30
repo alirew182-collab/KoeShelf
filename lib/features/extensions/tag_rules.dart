@@ -154,6 +154,19 @@ class TagMemory {
 
   static bool has(ExtManga m) => m.genres.isNotEmpty || _known.containsKey('${m.source}|${m.url}');
 
+  /// Что можно показать с сайта 18+ в общем ряду или поиске: только проверенное и не запретное.
+  static Future<List<ExtManga>> decent(ExtensionEngine e, List<ExtManga> l) async {
+    final out = <ExtManga>[], some = l.take(12).toList();
+    for (var i = 0; i < some.length; i += 4) {
+      final part = some.skip(i).take(4).toList();
+      final tags = await Future.wait([for (final m in part) of(e, m)]);
+      for (final (k, m) in part.indexed) {
+        if (tags[k] != null && TagRules().hides(m.title, tags[k]) != true) out.add(m);
+      }
+    }
+    return out;
+  }
+
   /// null — узнать не удалось; пусто — сайт жанров не назвал.
   static Future<List<String>?> of(ExtensionEngine engine, ExtManga m) async {
     if (m.genres.isNotEmpty) return m.genres;

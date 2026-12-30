@@ -14,6 +14,7 @@ import '../catalog/remote_work.dart';
 import '../catalog/works_repository.dart';
 import 'android_engine.dart';
 import 'engine.dart';
+import 'tag_rules.dart';
 import 'proven.dart';
 import 'source_filters.dart';
 import 'store_index.dart';
@@ -487,7 +488,8 @@ class ExtensionsRepository extends ChangeNotifier {
         final s = queue.removeAt(0);
         try {
           final r = await list(s.id, ExtList.search, query: query).timeout(const Duration(seconds: 40));
-          if (!out.isClosed) out.add((s, r.items, null));
+          final l = s.adult ? await TagMemory.decent(engine, r.items) : r.items;
+          if (!out.isClosed) out.add((s, l, null));
         } catch (e) {
           if (!out.isClosed) out.add((s, const [], e));
         }
