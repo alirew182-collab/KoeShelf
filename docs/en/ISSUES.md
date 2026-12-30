@@ -8,7 +8,7 @@ Who found it: SEC — security review, QA — tester, CR — product critic, DEV
 
 Statuses: OPEN → IN_PROGRESS → READY_FOR_REVIEW → VERIFIED. If the second check failed: REOPENED. DEFERRED means postponed on purpose, with the reason in the fix. Only the person who checked sets VERIFIED, not the author of the fix.
 
-Now: BLOCKED — 1, DEFERRED — 5, FIXED — 120, OPEN — 25, READY_FOR_REVIEW — 80, VERIFIED — 230.
+Now: BLOCKED — 1, DEFERRED — 5, FIXED — 121, OPEN — 25, READY_FOR_REVIEW — 81, VERIFIED — 230.
 
 ## P0. Blocks startup or damages data
 
@@ -1984,6 +1984,14 @@ Now: BLOCKED — 1, DEFERRED — 5, FIXED — 120, OPEN — 25, READY_FOR_REVIEW
 - **Expected:** the text is saved
 - **Fix and evidence:** an edit was written half a second later, and nothing saved the project on exit. 1.4.3: the project screen saves edits on exit and when minimised, test W6 in regress_w_test
 
+### QA-226. After "Show 18+ sites" none of them can be seen
+
+- **Status:** FIXED
+- **Platform, module:** both; 18+ sites
+- **How to reproduce and what happened:** many languages or English, "Show 18+ sites"
+- **Expected:** the sites are visible
+- **Fix and evidence:** The list stopped at 80 rows, and 18+ sites stand below ordinary ones. 1.4.4: the "18+ only" filter and "Show more"; manga_test
+
 ## P3. Minor
 
 ### SEC-09. After a long break the room has no host
@@ -3401,6 +3409,14 @@ Now: BLOCKED — 1, DEFERRED — 5, FIXED — 120, OPEN — 25, READY_FOR_REVIEW
 - **How to reproduce and what happened:** the test program on a server without sound: open and close a project, open and close a second one — 0xC0000005 in libmpv-2.dll
 - **Expected:** it works without sound
 - **Fix and evidence:** mpv contacts a Windows sound library that the system has already unloaded. 1.4.2: the program keeps it loaded the whole time, CoIncrementMTAUsage in windows/runner/main.cpp. In the tests on a server without sound this removed the crash; the app itself has not been checked on a computer without sound
+
+### QA-227. While one site is being connected, the list of connected sites cannot be read
+
+- **Status:** READY_FOR_REVIEW
+- **Platform, module:** Windows; sites
+- **How to reproduce and what happened:** connect several sites at once
+- **Expected:** the list can be read
+- **Fix and evidence:** The engine refuses the whole list until the new site has its extension. 1.4.4: the request is repeated up to five times; found by a live run, no test of its own
 
 ## P4. Cosmetic
 

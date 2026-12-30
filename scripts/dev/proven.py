@@ -47,4 +47,10 @@ for a in args:
         lines.append(cur)
         out.append(f'const {var} =\n' + '\n'.join(f"    '{x}'" for x in lines) + ';\n')
         print(var, len(ks))
+# Платформу, которую сейчас не проверяли, переносим как есть.
+if had:
+    old = pathlib.Path('lib/features/extensions/proven_data.dart').read_text('utf-8')
+    for m in re.finditer(r"const (\w+) =\n.*?;\n", old, re.S):
+        if not any(x.startswith(f'const {m[1]} =') for x in out):
+            out.append(m[0])
 pathlib.Path('lib/features/extensions/proven_data.dart').write_text('\n'.join(out), 'utf-8', newline='\n')

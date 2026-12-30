@@ -12,7 +12,7 @@ Progress is in `PROGRESS.md`, decisions in `DECISIONS.md`, reviewers' findings i
 
 ## Now
 - Database: schema 5. Before an update the old one is saved as `koeshelf.sqlite.v<number>.bak`.
-- Version 1.4.3. Builds in `dist/1.4.3/` from 30 December: Windows x64 (zip), Android arm64 and armv7 (debug signature). Each version has its own folder `dist/<version>/`; the build scripts create it.
+- Version 1.4.4. Builds in `dist/1.4.4/` from 30 December: Windows x64 (zip), Android arm64 and armv7 (debug signature). Each version has its own folder `dist/<version>/`; the build scripts create it.
 - The version number is changed in `pubspec.yaml` and `appVersion` (`version_test` compares them).
 - The Windows build fails with "Building native assets failed" after a sudden shutdown: files full of zeros remain in `.dart_tool/hooks_runner`; delete their folders.
 - Full run for 1.4.0: 916 passed, 12 skipped (live checks), 0 failed.

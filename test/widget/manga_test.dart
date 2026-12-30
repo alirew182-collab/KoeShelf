@@ -117,6 +117,35 @@ void main() {
     await close(t);
   });
 
+  testWidgets('сайты 18+ не теряются под сотней обычных, длинный список раскрывается весь', (t) async {
+    final e = FakeEngine(
+      sources: [
+        for (var i = 100; i < 200; i++) ExtSource('$i', 'Тест обычный $i', 'ru'),
+        for (var i = 200; i < 290; i++) ExtSource('$i', 'Тест взрослый $i', 'ru', adult: true),
+      ],
+    );
+    await pumpApp(t, engine: e, route: '/sources', settings: {'adult_ok': '1'});
+    await settle(t);
+    final list = find.byType(Scrollable).first;
+    Future<void> press(String s) async {
+      await t.scrollUntilVisible(find.text(s), 600, scrollable: list, maxScrolls: 200);
+      await t.ensureVisible(find.text(s));
+      await settle(t, 2);
+      await t.tap(find.text(s));
+      await settle(t);
+    }
+
+    await press('Показать ещё: 20');
+    await press('Показать сайты 18+: 90');
+    await t.scrollUntilVisible(find.text('Только 18+'), -600, scrollable: list, maxScrolls: 200);
+    await t.scrollUntilVisible(find.text('Тест взрослый 200'), 100, scrollable: list);
+    expect(find.textContaining('Тест обычный'), findsNothing);
+    await press('Показать ещё: 10');
+    await t.scrollUntilVisible(find.text('Тест взрослый 289'), 600, scrollable: list, maxScrolls: 200);
+    expect(t.takeException(), isNull);
+    await close(t);
+  });
+
   testWidgets('сайт не умеет исключать: программа сама убирает жанры, тип и слова и помнит это', (t) async {
     final e = FakeEngine(sources: const [ru])
       ..filterList = () => [

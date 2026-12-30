@@ -2,6 +2,13 @@
 
 [Русский](../CHANGELOG.md) · **English**
 
+## 1.4.4, 30 December 2026
+
+- Connect a site: 18+ sites are no longer lost below hundreds of ordinary ones. After "Show 18+ sites" only they are shown; the "18+ only" button turns this off.
+- A long list of sites opens in full with "Show more". Before, only the first 80 were shown.
+- All reading sites were checked live again on Windows. 19 sites were added, 8 of them 18+, and 3 more open through Access. 13 that stopped answering moved behind the button.
+- Connecting two sites in a row no longer breaks loading of the list.
+
 ## 1.4.3, 30 December 2026
 
 - Studio: the last edit is saved even if you close the app, or minimise it on a phone, right after it. Before, an edit made in the last half second could be lost.

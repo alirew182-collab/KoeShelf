@@ -364,9 +364,18 @@ class SuwayomiEngine implements ExtensionEngine {
 
   @override
   Future<List<ExtSource>> sources() async {
-    final d = await _ask(
-      '{sources{nodes{id name lang supportsLatest contentWarning homeUrl extension{pkgName}}}}',
-    );
+    const q = '{sources{nodes{id name lang supportsLatest contentWarning homeUrl extension{pkgName}}}}';
+    late Map<String, dynamic> d;
+    for (var i = 0; ; i++) {
+      try {
+        d = await _ask(q);
+        break;
+      } on AppError catch (e) {
+        // Пока ставится другой сайт, у его строки ещё нет расширения, и движок отказывает во всём списке.
+        if (i == 5 || !e.detail.contains("/extension'")) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+      }
+    }
     final all = [
       for (final j in _maps((d['sources'] as Map)['nodes']))
         // Номер 0 — папка с файлами самого Suwayomi: свои файлы у нас открываются без неё.

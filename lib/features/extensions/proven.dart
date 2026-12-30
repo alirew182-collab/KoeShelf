@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'proven_data.dart';
 
 /// Сайты, которые мы открыли сами без входа: пришли список, главы, страница и картинка.
-/// Проверка — `test/live/russian_sites_test.dart` и `scripts/dev/android_sites.dart`, 29.12.2026.
+/// Проверка — `test/live/russian_sites_test.dart` и `scripts/dev/android_sites.dart`; Windows — 30.12.2026, Android — 29.12.2026.
 /// Сайты меняются, поэтому это подсказка, с чего начать, а не обещание.
 final _open = (Platform.isAndroid ? androidOpen : windowsOpen).trim().split(' ').toSet();
 
@@ -15,13 +15,13 @@ final _refuse = (Platform.isAndroid ? androidRefuse : windowsRefuse).trim().spli
 /// Молчат напрямую, но открылись через «Доступ»: их закрывает провайдер.
 final _access = (Platform.isAndroid ? androidAccess : windowsAccess).trim().split(' ').toSet();
 
-/// Сайты, где запретная метка стоит хотя бы на каждой пятой работе. Проверка 30.12.2026: `NEVER=1` в
+/// Сайты, где запретная метка стоит хотя бы на каждой шестой работе. Проверка 30.12.2026: `NEVER=1` в
 /// `test/live/russian_sites_test.dart`, считались только числа.
 const _mostly =
     'all.ahrigallery all.akuma all.asmhentai all.hentaiclap all.hentaiera '
     'all.hentaifox all.hentaipaw all.hentairox all.hentairun all.hentaizap '
     'all.rokuhentai en.hentaixcomic en.hm2d es.doujinhentai id.kanzenin '
-    'id.sasangeyou pt.superecchi vi.hentaivnreal vi.vinahentai';
+    'id.sasangeyou en.allporncomic pt.superecchi vi.hentaivnreal vi.vinahentai';
 final _mostlyNever = _mostly.split(' ').toSet();
 
 /// Сборники про несовершеннолетних, по названию или по содержанию. Не предлагаем и не подключаем.

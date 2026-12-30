@@ -35,6 +35,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
   var exts = <Ext>[];
   final busy = <String>{}, probing = <String>{};
   bool ready = false, loading = true, adult = false, more = false;
+
+  /// Оставить в списке только сайты 18+, и сколько строк списка показано.
+  bool only = false;
+  int limit = _page;
+  static const _page = 80;
   double? part;
   String? error;
 
@@ -237,7 +242,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         bool shown(Ext x) => _tested(x) || !_main(x);
         final counts = <String, int>{};
         for (final x in exts) {
-          if (!adult && x.adult || !more && !shown(x)) continue;
+          if (!adult && x.adult || only && !x.adult || !more && !shown(x)) continue;
           for (final l in r.langsOf(x)) {
             counts[l] = (counts[l] ?? 0) + 1;
           }
@@ -251,6 +256,7 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
           for (final x in exts)
             if (!x.installed &&
                 (adult || !x.adult) &&
+                (!only || x.adult) &&
                 mine(x) &&
                 (q.isEmpty ? more || shown(x) : normalize(x.name).contains(q)))
               x,
@@ -269,7 +275,11 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
         });
         final rest = more || q.isNotEmpty
             ? 0
-            : exts.where((x) => !x.installed && (adult || !x.adult) && mine(x) && !shown(x)).length;
+            : exts
+                  .where(
+                    (x) => !x.installed && (adult || !x.adult) && (!only || x.adult) && mine(x) && !shown(x),
+                  )
+                  .length;
         final last = r.sources.where((s) => s.id == added?.id).firstOrNull;
         final grown = adult
             ? 0
@@ -425,18 +435,40 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                   padding: EdgeInsets.fromLTRB(p, 0, p, 8),
                   child: TextField(
                     controller: _find,
-                    onChanged: (_) => setState(() {}),
+                    onChanged: (_) => setState(() => limit = _page),
                     decoration: InputDecoration(
                       hintText: tr('Название сайта'),
                       prefixIcon: const Icon(Icons.search_rounded),
                     ),
                   ),
                 ),
-                for (final x in offered.take(80)) _row(x, p),
-                if (offered.length > 80)
+                // Вместе с обычными сайты 18+ стоят в самом низу: без отбора до них не долистать.
+                if (adult)
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(p, 0, p, 8),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FilterChip(
+                        label: Text(tr('Только 18+')),
+                        selected: only,
+                        onSelected: (v) => setState(() {
+                          only = v;
+                          limit = _page;
+                        }),
+                      ),
+                    ),
+                  ),
+                for (final x in offered.take(limit)) _row(x, p),
+                if (offered.length > limit)
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: p, vertical: 8),
-                    child: Text(tr('Показаны первые 80. Уточните название.'), style: t.textTheme.bodySmall),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        onPressed: () => setState(() => limit += _page),
+                        child: Text(tr('Показать ещё: {0}', [offered.length - limit])),
+                      ),
+                    ),
                   ),
                 if (rest > 0 && !loading)
                   Padding(
@@ -465,7 +497,12 @@ class _SourcesScreenState extends ConsumerState<SourcesScreen> {
                       alignment: Alignment.centerLeft,
                       child: TextButton(
                         onPressed: () async {
-                          if (await _grown()) setState(() => adult = true);
+                          if (await _grown()) {
+                            setState(() {
+                              adult = only = true;
+                              limit = _page;
+                            });
+                          }
                         },
                         child: Text(tr('Показать сайты 18+: {0}', [grown])),
                       ),

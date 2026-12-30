@@ -1,7 +1,7 @@
 name: koeshelf
 description: "KoeShelf: каталог манги, манхвы и маньхуа с русской озвучкой"
 publish_to: 'none'
-version: 1.4.3+21
+version: 1.4.4+22
 
 environment:
   sdk: ^3.14.4
