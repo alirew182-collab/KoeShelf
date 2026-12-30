@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 
-/// Что сохранить перед выходом из программы: место в открытом видео.
+/// Что сохранить перед выходом из программы: место в открытом видео, правки в студии.
 final _pending = <Future<void> Function()>{};
 
 Future<void> saveBeforeExit() => Future.wait([for (final f in _pending.toList()) f()]);
 
-/// Экран с видео: место сохраняется при выходе, сворачивании и закрытии программы.
+/// Экран, которому есть что сохранить при выходе, сворачивании и закрытии программы: видео, проект студии.
 mixin KeepsPlace<T extends StatefulWidget> on State<T> {
   late final AppLifecycleListener _life;
 

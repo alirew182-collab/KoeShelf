@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:koeshelf/core/exit.dart';
 import 'package:koeshelf/app/providers.dart';
 import 'package:koeshelf/core/app_dir.dart';
 import 'package:koeshelf/core/database/database.dart';
@@ -197,7 +198,9 @@ void main() {
     await t.tap(find.widgetWithText(ListTile, 'Тест: длинная реплика'));
     await settle(t, 8);
     await t.tap(find.text('Записать'));
-    await settle(t, 8);
+    for (var i = 0; i < 10 && find.textContaining('Стоп').evaluate().isEmpty; i++) {
+      await settle(t, 8);
+    }
     expect(find.textContaining('Стоп'), findsOneWidget);
     final f = File(m.path!);
     expect(f.existsSync(), isTrue);
@@ -229,12 +232,36 @@ void main() {
     await t.tap(find.widgetWithText(ListTile, 'Тест: реплика'));
     await settle(t, 8);
     await t.tap(find.text('Записать'));
-    await settle(t, 14);
+    // Кнопка сменится, когда откроется микрофон: ждём её саму, а не время.
+    for (var i = 0; i < 10 && find.textContaining('Стоп').evaluate().isEmpty; i++) {
+      await settle(t, 14);
+    }
     await t.tap(find.textContaining('Стоп'));
     for (var i = 0; i < 10 && find.textContaining('Микрофон молчал').evaluate().isEmpty; i++) {
       await settle(t, 6);
     }
     expect(find.textContaining('Микрофон молчал'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('W6 программу закрыли сразу после правки: проект студии сохранён', (t) async {
+    final a = await pumpApp(t, seeded: false, size: phone);
+    final s = a.container.read(studioProvider);
+    final id = await live(t, () => s.create('Тест', dub: Dub()..lines.add(Line(id: 1, text: 'Тест: было'))));
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: a.container,
+        child: MaterialApp(home: ProjectScreen(id)),
+      ),
+    );
+    await settle(t, 20);
+    await t.tap(find.widgetWithText(ListTile, 'Тест: было'));
+    await settle(t, 8);
+    await t.enterText(find.widgetWithText(TextField, 'Тест: было'), 'Тест: стало');
+    // Полсекунды до обычного сохранения ещё не прошли, а окно уже закрывают.
+    await live(t, saveBeforeExit);
+    final saved = await live(t, () => s.get(id));
+    expect(Dub.parse(saved.data).lines.single.text, 'Тест: стало');
     await close(t);
   });
 

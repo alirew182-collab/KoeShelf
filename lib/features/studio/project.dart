@@ -295,7 +295,8 @@ final studioProvider = Provider(Studio.new);
 class Studio {
   Studio(this._ref);
   final Ref _ref;
-  AppDatabase get _db => _ref.read(dbProvider);
+  // Берётся один раз: проект закрывается и тогда, когда остальная программа уже выключена.
+  late final AppDatabase _db = _ref.read(dbProvider);
 
   Stream<List<DubProject>> watch() => (_db.select(
     _db.dubProjects,
@@ -720,8 +721,12 @@ class DubEditor extends ChangeNotifier {
   /// Убирает записи, на которые больше ничто не ссылается: ни проект, ни отмена.
   Future<void> close() async {
     closed = true;
-    await flush();
-    await player.dispose();
+    try {
+      await flush();
+    } finally {
+      // Плеер освобождается, даже если сохранить не удалось.
+      await player.dispose();
+    }
     final keep = {
       ...dub.pages,
       for (final l in dub.lines) ?l.file,

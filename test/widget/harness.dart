@@ -15,6 +15,7 @@ import 'package:koeshelf/core/database/database.dart';
 import 'package:koeshelf/core/network/safe_image.dart' show forgetTurns;
 import 'package:koeshelf/features/extensions/engine.dart';
 import 'package:koeshelf/features/player/local_player.dart';
+import 'package:media_kit/media_kit.dart' show NativePlayer;
 import 'package:material_ui/material_ui.dart';
 
 import '../fake_engine.dart';
@@ -227,6 +228,12 @@ Future<void> settle(WidgetTester t, [int n = 8]) async {
 Future<void> close(WidgetTester t) async {
   await t.pumpWidget(const SizedBox());
   await settle(t, 3);
+  // Замок media_kit общий на все плееры. Если тест закончится, пока плеер закрывается,
+  // его работа замрёт вместе с тестовым временем, и следующий плеер не дождётся очереди.
+  for (var free = 0, i = 0; free < 8 && i < 300; i++) {
+    await settle(t, 1);
+    free = NativePlayer.lock.locked ? 0 : free + 1;
+  }
   await t.pump(const Duration(seconds: 5));
   // Кеш картинок откладывает уборку на 10 секунд.
   await t.pump(const Duration(seconds: 11));

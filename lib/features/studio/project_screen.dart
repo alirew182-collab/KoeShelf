@@ -12,6 +12,7 @@ import 'package:path/path.dart' as p;
 
 import '../../app/providers.dart';
 import '../../core/errors.dart';
+import '../../core/exit.dart';
 import '../../core/i18n.dart';
 import '../../core/links.dart' show appChannel;
 import '../../core/media_check.dart';
@@ -63,7 +64,7 @@ class ProjectScreen extends ConsumerStatefulWidget {
   ConsumerState<ProjectScreen> createState() => _ProjectScreenState();
 }
 
-class _ProjectScreenState extends ConsumerState<ProjectScreen> {
+class _ProjectScreenState extends ConsumerState<ProjectScreen> with KeepsPlace {
   DubEditor? e;
   Object? failed;
   int at = 0, page = 0;
@@ -81,6 +82,10 @@ class _ProjectScreenState extends ConsumerState<ProjectScreen> {
     super.initState();
     _open();
   }
+
+  /// Программу закрывают или сворачивают: последняя правка ждать полсекунды не должна.
+  @override
+  Future<void> savePlace() async => e?.flush();
 
   Future<void> _open() async {
     try {

@@ -8,7 +8,7 @@ Who found it: SEC — security review, QA — tester, CR — product critic, DEV
 
 Statuses: OPEN → IN_PROGRESS → READY_FOR_REVIEW → VERIFIED. If the second check failed: REOPENED. DEFERRED means postponed on purpose, with the reason in the fix. Only the person who checked sets VERIFIED, not the author of the fix.
 
-Now: BLOCKED — 1, DEFERRED — 5, FIXED — 119, OPEN — 25, READY_FOR_REVIEW — 80, VERIFIED — 230.
+Now: BLOCKED — 1, DEFERRED — 5, FIXED — 120, OPEN — 25, READY_FOR_REVIEW — 80, VERIFIED — 230.
 
 ## P0. Blocks startup or damages data
 
@@ -1975,6 +1975,14 @@ Now: BLOCKED — 1, DEFERRED — 5, FIXED — 119, OPEN — 25, READY_FOR_REVIEW
 - **How to reproduce and what happened:** the site stopped answering
 - **Expected:** an honest reason
 - **Fix and evidence:** Its own text and a stop; read by the critic, not triggered live
+
+### QA-225. An edit in the studio is lost if the app is closed right away
+
+- **Status:** FIXED
+- **Platform, module:** both; studio
+- **How to reproduce and what happened:** change the text of a phrase and close the window within the same half second
+- **Expected:** the text is saved
+- **Fix and evidence:** an edit was written half a second later, and nothing saved the project on exit. 1.4.3: the project screen saves edits on exit and when minimised, test W6 in regress_w_test
 
 ## P3. Minor
 

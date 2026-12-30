@@ -2,6 +2,10 @@
 
 [Русский](../CHANGELOG.md) · **English**
 
+## 1.4.3, 30 December 2026
+
+- Studio: the last edit is saved even if you close the app, or minimise it on a phone, right after it. Before, an edit made in the last half second could be lost.
+
 ## 1.4.2, 30 December 2026
 
 - Windows: removed a possible cause of the app closing on a computer without a sound device when you close a player or a studio project.
