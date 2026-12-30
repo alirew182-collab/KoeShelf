@@ -1,6 +1,7 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
 #include <windows.h>
+#include <combaseapi.h>
 
 #include "flutter_window.h"
 #include "utils.h"
@@ -27,6 +28,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize COM, so that it is available for use in the library and/or
   // plugins.
   ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+
+  // mpv talks to the Windows audio library. Without a sound device the system may
+  // unload that library before mpv lets go of it, and closing a player crashes.
+  // Keeping the multithreaded apartment alive keeps the library loaded (QA-224).
+  CO_MTA_USAGE_COOKIE mta = nullptr;
+  ::CoIncrementMTAUsage(&mta);
 
   flutter::DartProject project(L"data");
 

@@ -2,8 +2,8 @@
 
 [Русский](../WORK_STATUS.md) · **English**
 
-Version 1.4.1 of 30 December 2026, files in `dist/1.4.1/`. Earlier versions are next to it, each in its own folder. They contain the AI key: only builds made with `-Public` may be given out.
-Full run for 1.4.1: 930 passed, 12 skipped (live checks), 0 failed.
+Version 1.4.2 of 30 December 2026, files in `dist/1.4.2/`; the latest on GitHub is 1.4.1. Earlier versions are next to it, each in its own folder. They contain the AI key: only builds made with `-Public` may be given out.
+Full run for 1.4.2: 930 passed, 12 skipped (live checks), 0 failed.
 
 ## SPEC stages
 
@@ -33,6 +33,7 @@ The text is in [SPEC_ACCESS.md](SPEC_ACCESS.md).
 - Checked on Windows and in the Android emulator: ByeDPI, Tor, Auto; on Android also a dropped connection and a restart. VPN was checked on our own WireGuard server.
 - Done: surveyed all non-18+ sites in all languages, fixed MangaLib and SlashLib on Windows, paid chapters, return of lost sites.
 - Done: a critic and a security review looked at 1.3.0 separately from the developer. Fixed SEC-86–SEC-91, SEC-93–SEC-95, CR-116–CR-120. They did not look at the fixes again.
+- Done (1.4.2): Windows keeps the sound library loaded, so closing a player without a sound device does not crash the program (QA-224). The app itself has not been checked on a computer without sound.
 - Done (1.4.1): excluding genres, types and categories, 18+ included; checking 18+ titles before showing them; 19 sites removed. The critic and security reviewed the code twice, a tester went through Android. The fixes from the second pass were not reviewed again.
 - Remaining: CR-128, CR-132, SEC-92 (the gateway has no password against other programs on the device), SEC-96.
 - Not checked: a real Proton VPN file, WARP, Tor bridges on Android, a real phone. Not solved: QA-197, QA-200.

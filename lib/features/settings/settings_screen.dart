@@ -38,7 +38,7 @@ import '../speech/speech_bar.dart';
 import '../../core/device.dart';
 import '../access/access.dart';
 
-const appVersion = '1.4.1';
+const appVersion = '1.4.2';
 
 Future<int> _dirSize(Directory d) async {
   if (!d.existsSync()) return 0;

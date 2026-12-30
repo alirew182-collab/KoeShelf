@@ -2,6 +2,10 @@
 
 [Русский](../CHANGELOG.md) · **English**
 
+## 1.4.2, 30 December 2026
+
+- Windows: removed a possible cause of the app closing on a computer without a sound device when you close a player or a studio project.
+
 ## 1.4.1, 30 December 2026
 
 - Genres, types and categories can be excluded on any site that has them, 18+ included. If the site cannot do it, the app removes the unwanted titles itself.
