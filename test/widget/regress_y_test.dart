@@ -194,7 +194,10 @@ void main() {
     // ignore: avoid_print
     print('Y2 проект: одно перестроение ${sw.elapsedMilliseconds} мс');
     await t.pumpWidget(const SizedBox());
-    await settle(t, 3);
+    // Большой проект закрывается дольше: на медленном компьютере трёх шагов мало.
+    await settle(t, 30);
+    // Проигрыватель освобождает память через пять секунд после закрытия.
+    await t.pump(const Duration(seconds: 6));
   });
 
   test('Y3 копия библиотеки из 5000 произведений', () async {
